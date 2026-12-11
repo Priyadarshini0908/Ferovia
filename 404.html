@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Ferovia</title><meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+  // Pretty links such as /Ferovia/batches -> /Ferovia/#/batches (the app uses hash routing).
+  (function () {
+    var base = location.pathname.split("/").slice(0, 2).join("/") + "/";
+    var rest = location.pathname.slice(base.length).replace(/\/+$/, "");
+    var known = ["dashboard", "batches", "twin", "afie", "alerts", "profile", "login", "register"];
+    var first = rest.split("/")[0];
+    location.replace(base + (known.indexOf(first) >= 0 ? "#/" + rest : "") + location.search);
+  })();
+</script></head><body style="background:#060D26;color:#fff;font-family:sans-serif">Redirecting to Ferovia...</body></html>

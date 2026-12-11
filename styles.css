@@ -35,3 +35,24 @@ svg.chart{width:100%;height:210px;background:var(--surface);border:1px solid var
 .spin{width:28px;height:28px;border:3px solid var(--border);border-top-color:var(--teal);border-radius:50%;animation:s 1s linear infinite;margin:16px auto}@keyframes s{to{transform:rotate(360deg)}}
 .empty{text-align:center;padding:18px}.dialog{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:9}.dialog .card{max-width:340px}
 @media(min-width:760px){.nav{position:sticky;top:0;bottom:auto;border-top:0;border-bottom:1px solid var(--border)}.shell{padding-bottom:30px}}
+
+/* ---- design system v2: icons, wordmark, banners, photos, sync chip, motion ---- */
+.nav button{display:flex;flex-direction:column;align-items:center;gap:2px;transition:background .2s,color .2s,transform .15s}
+.nav button svg{width:22px;height:22px}.nav button:active{transform:scale(.94)}
+.topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.wordmark{display:flex;align-items:center;gap:8px;font-weight:700;font-size:22px}
+.wordmark span{background:linear-gradient(90deg,#2DD4BF,#A78BFA,#FB7185);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sync{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.sync i{width:8px;height:8px;border-radius:50%;background:var(--muted);display:inline-block}
+.sync.ok{color:#34D399}.sync.ok i{background:#34D399;box-shadow:0 0 0 3px rgba(52,211,153,.2)}
+.sync.warn{color:#FBBF24}.sync.warn i{background:#FBBF24}.sync.bad{color:#FB7185}.sync.bad i{background:#FB7185}
+img.banner{display:block;width:100%;height:auto;max-height:130px;object-fit:cover;border-radius:16px;margin:8px 0 12px}
+.photo{position:relative;border-radius:16px;overflow:hidden;margin:0 0 12px;max-height:150px}
+.photo img{display:block;width:100%;height:150px;object-fit:cover}
+.photo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,13,38,0),rgba(6,13,38,.92))}
+.photo span{position:absolute;left:12px;bottom:10px;z-index:1;font-weight:600;font-size:14px}
+.hero{position:relative;overflow:hidden}.hero .hero-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.9}.hero>*:not(.hero-bg){position:relative}
+.kpi .l{display:flex;align-items:center;justify-content:space-between}.kpi .l svg{color:var(--accent)}
+.card,.kpi,.btn{transition:transform .15s,box-shadow .2s}.kpi:hover,.card:hover{transform:translateY(-1px)}
+.shell>*{animation:fadein .28s ease both}@keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.shell>*{animation:none}*{transition:none!important}}
