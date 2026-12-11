@@ -12,3 +12,4 @@ anthropic==0.125.0
 Pillow==13.0.0
 pytest==9.0.3
 pytest-django==4.14.0
+psycopg[binary]==3.3.10

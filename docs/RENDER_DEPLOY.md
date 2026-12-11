@@ -31,8 +31,28 @@ Origin only: no `/Ferovia` path, no trailing slash. Several origins are comma-se
 `curl -i -X OPTIONS https://<service>.onrender.com/api/auth/login/ -H "Origin: https://priyadarshini0908.github.io" -H "Access-Control-Request-Method: POST"` must show `access-control-allow-origin: https://priyadarshini0908.github.io`.
 The Android app is unaffected (native apps don't use CORS).
 
+## Persistent database (Render Postgres) - stops batches disappearing
+The default SQLite file lives on Render's ephemeral disk and is lost on every restart, sleep or redeploy (every push to `main` redeploys). Use Postgres:
+
+**If your web service was created by hand (service `ferovia-backend-...`):**
+1. Render dashboard -> **New +** -> **PostgreSQL**. Name `ferovia-db`, database `ferovia`, **Region = the same region as the web service**, Instance type **Free** -> **Create Database**.
+2. Wait until it shows *Available*, then open it -> **Connections** -> copy **Internal Database URL** (starts with `postgres://`, host `dpg-...-a`; internal = faster, no SSL setup).
+3. Web service -> **Environment** -> **Add Environment Variable**: `DATABASE_URL` = the internal URL -> **Save changes**. Render redeploys.
+4. The build runs `migrate` (creates the tables in Postgres) and `seed_demo` (creates demo users and 8 sample batches; idempotent - user-created batches are never touched, and seeded batches are re-synced to their seed values on each deploy).
+5. Check: log in on the web app / phone, create a batch, then Render -> **Manual Deploy** -> *Deploy latest commit* and confirm the batch is still there.
+
+**If you use the blueprint (`render.yaml`):** it already declares `ferovia-db` and wires `DATABASE_URL` via `fromDatabase`; just **Apply** the blueprint.
+
+Notes:
+- The old SQLite data is not migrated (it was demo/test data); you start from the seeded demo state.
+- Everybody must log in again (new database = new user rows/tokens).
+- Free Postgres on Render is time-limited (currently 30 days, then it must be upgraded or it is deleted) and small; check the dashboard banner for the exact expiry date and re-create/export before your demo date if needed.
+- The app code is unchanged: Django reads `DATABASE_URL` (`psycopg` driver added in `backend/requirements.txt`, connection reuse via `DB_CONN_MAX_AGE`, default 60 s).
+- Not verified here: no local Postgres was available; tests (94) ran on SQLite and the URL parsing/driver import was checked. The first Render deploy with `DATABASE_URL` is the real test.
+- Uploaded photos are still stored on the ephemeral disk (not in Postgres).
+
 ## Free-tier caveats (be upfront in the viva)
 - The instance sleeps after ~15 min idle; the first request takes ~30-60 s.
-- SQLite lives on the ephemeral disk: **data resets on every redeploy/restart** (seed_demo re-creates users and sample batches). For persistence use a Render Postgres + `DATABASE_URL`.
+- Without `DATABASE_URL`, SQLite lives on the ephemeral disk: **data resets on every redeploy/restart**. Use the Postgres section above.
 - Uploaded photos are also ephemeral.
 - Never run destructive tests or heavy load against it; E2E/DAST/load run on the CI-local backend.
