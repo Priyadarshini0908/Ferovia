@@ -9,6 +9,16 @@ This repository is structured to satisfy three QA & Engineering evaluation brief
 
 ---
 
+## Install the app (scan to download)
+
+<img src="docs/qr/ferovia-apk-qr.png" alt="QR code: download Ferovia APK" width="220">
+
+Scan with the phone camera, or open
+`https://github.com/Priyadarshini0908/Ferovia/releases/latest/download/ferovia.apk`.
+The APK talks to the live backend `https://ferovia-backend-knl6.onrender.com/` (free tier: the first request after idle takes ~30-60 s).
+Android will ask to allow "Install unknown apps" for the browser. Demo logins: see `docs/RENDER_DEPLOY.md` (accounts `admin@`, `operator@`, `viewer@ferovia.local`).
+The link only works for people who can see the repository: the repo must be **public** (see `docs/RELEASE.md`).
+
 ## Locked Tech Stack
 
 | Layer | Technology |

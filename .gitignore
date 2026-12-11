@@ -50,3 +50,4 @@ Thumbs.db
 .vscode/
 backend/load-test.sqlite3
 load-tests/server.log
+dist/
