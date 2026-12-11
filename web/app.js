@@ -86,6 +86,8 @@
     ai: (b) => raw("api/ai/recommend/", { method: "POST", json: b }),
     alerts: (sev) => raw("api/alerts/" + (sev ? "?severity=" + encodeURIComponent(sev) : "")),
     unread: () => raw("api/alerts/unread-count/"),
+    analytics: (variable) => raw("api/dashboard/analytics/?variable=" + encodeURIComponent(variable)),
+    glossary: () => raw("api/glossary/"),
     markRead: (id) => raw(`api/alerts/${id}/mark-read/`, { method: "POST" }),
   };
 
@@ -204,6 +206,37 @@
     });
     return svg;
   }
+  // Trajectories of each production batch over elapsed hours on top of the golden-batch envelope (green band = min-max, dashed = mean).
+  function trajectoryChart(hours, env, batches, id) {
+    const lines = batches.filter((b) => !b.is_golden && b.has_readings);
+    const vals = lines.flatMap((b) => b.series).concat(env ? env.min.concat(env.max) : []).filter((v) => v != null);
+    if (!vals.length || hours.length < 2) return h("div", { class: "card muted", ...T(id) }, "No readings yet");
+    const svg = h("svg", { class: "chart", viewBox: `0 0 ${W} ${H}`, role: "img", ...T(id) });
+    let lo = Math.min(...vals), hi = Math.max(...vals);
+    const pad = (hi - lo > 1e-9 ? hi - lo : 1) * 0.08; lo -= pad; hi += pad;
+    axes(svg, lo, hi);
+    const x0 = hours[0], x1 = hours[hours.length - 1];
+    const px = (x) => PL + ((W - PL - PR) * (x - x0)) / (x1 - x0), py = (y) => PT + (H - PT - PB) * (1 - (y - lo) / (hi - lo));
+    [0, 0.5, 1].forEach((f) => { const xv = x0 + (x1 - x0) * f; svg.append(h("text", { x: px(xv), y: H - PB + 16, "text-anchor": "middle", fill: "#94A3B8", "font-size": 10 }, xv.toFixed(0) + " h")); });
+    if (env) {
+      const idx = hours.map((_, i) => i).filter((i) => env.min[i] != null && env.max[i] != null);
+      if (idx.length > 1) {
+        const up = idx.map((i) => `${px(hours[i]).toFixed(1)},${py(env.max[i]).toFixed(1)}`);
+        const dn = idx.slice().reverse().map((i) => `${px(hours[i]).toFixed(1)},${py(env.min[i]).toFixed(1)}`);
+        svg.append(h("polygon", { points: up.concat(dn).join(" "), fill: "#22C55E", "fill-opacity": 0.18 }));
+        svg.append(h("path", { d: idx.filter((i) => env.mean[i] != null).map((i, k) => (k ? "L" : "M") + px(hours[i]).toFixed(1) + "," + py(env.mean[i]).toFixed(1)).join(""), fill: "none", stroke: "#22C55E", "stroke-width": 2, "stroke-dasharray": "8 6" }));
+      }
+    }
+    lines.forEach((b, k) => {
+      let d = "", open = false;
+      b.series.forEach((v, i) => {
+        if (v == null || i >= hours.length) { open = false; return; }
+        d += (open ? "L" : "M") + px(hours[i]).toFixed(1) + "," + py(v).toFixed(1); open = true;
+      });
+      svg.append(h("path", { d, fill: "none", stroke: PALETTE[k % PALETTE.length], "stroke-width": 2.5, "stroke-linejoin": "round" }));
+    });
+    return svg;
+  }
   const legend = (items) => h("div", { class: "legend" }, items.map(([c, t]) => h("span", {}, h("i", { style: `background:${c}` }), t)));
 
   // ---------- views ----------
@@ -281,15 +314,68 @@
           h("a", { href: "#/login", ...T("register_back_btn") }, "Back to sign in"))))));
   };
 
+  const dstate = { organism: "", variable: "product_g_l" };
+  const VARIABLES = [["product_g_l", "Product (g/L)"], ["glucose_g_l", "Glucose (g/L)"], ["od600", "OD600 (AU)"], ["temperature", "Temperature (°C)"], ["ph", "pH"], ["dissolved_oxygen", "Dissolved O2 (%)"]];
+  const fmt = (v, nd = 2, unit = "") => (v == null ? "–" : Number(v).toFixed(nd) + (unit ? " " + unit : ""));
+
+  function openGlossary() {
+    const body = h("div", { class: "muted" }, "Loading...");
+    const dlg = h("div", { class: "dialog", ...T("glossary_dialog") }, h("div", { class: "card", style: "max-width:560px;max-height:80vh;overflow:auto" },
+      h("h2", T("glossary_title_text"), "Glossary"), body,
+      h("div", { class: "row" }, h("button", { class: "btn ghost", ...T("glossary_close_btn"), onclick: () => dlg.remove() }, "Close"))));
+    document.body.append(dlg);
+    api.glossary().then((g) => body.replaceChildren(...g.terms.map((t, i) => h("div", { style: "margin:8px 0", ...T(`glossary_item_${i}_text`) },
+      h("b", { style: "color:#2DD4BF" }, t.term + (t.unit ? `  [${t.unit}]` : "")), h("div", { class: "muted" }, t.definition)))))
+      .catch((e) => body.replaceChildren(errBox(e.message, "glossary_error_banner")));
+  }
+
+  function analyticsSection(an, rerun) {
+    const sec = h("div", { ...T("dashboard_analytics_section") });
+    sec.append(h("div", { class: "row", style: "justify-content:space-between;align-items:center" }, h("h2", T("dashboard_analytics_title_text"), "Process analytics (per organism)"),
+      h("button", { class: "btn ghost", ...T("dashboard_glossary_btn"), onclick: openGlossary }, "Glossary")));
+    const orgs = an.organisms;
+    if (!orgs.length) { sec.append(emptyState("No process data yet. Add readings to a batch.", "dashboard_analytics_empty_text")); return sec; }
+    const org = orgs.find((o) => o.organism === dstate.organism) || orgs[0];
+    dstate.organism = org.organism;
+    const sel = select("Organism", "dashboard_organism_dropdown", orgs.map((o) => [o.organism, o.organism]), org.organism, "dashboard_organism_dropdown");
+    sel.querySelector("select").onchange = (e) => { dstate.organism = e.target.value; rerun(); };
+    const m = (k) => (org.summary[k] || {}).mean;
+    sec.append(sel, h("div", { class: "muted", ...T("dashboard_analytics_note_text") },
+      `KPIs are averaged only within ${org.organism} (${(org.summary.titre || {}).n || 0} production batches, ${org.golden_count} golden reference batches); organisms are never mixed.`));
+    sec.append(h("div", { class: "grid" },
+      kpi("Yp/s (g/g)", fmt(m("yp_s"), 3), "dashboard_yps_card", "#2DD4BF"), kpi("Yx/s (g/g)", fmt(m("yx_s"), 3), "dashboard_yxs_card", "#A78BFA"),
+      kpi("Titre (g/L)", fmt(m("titre"), 2), "dashboard_titre_card", "#FBBF24"), kpi("Productivity (g/L/h)", fmt(m("productivity"), 3), "dashboard_qp_card", "#38BDF8"),
+      kpi("Time in spec (%)", fmt(m("pct_in_spec_overall"), 1), "dashboard_inspec_card", "#22C55E"),
+      kpi("Mean |ΔT| (°C) / |ΔpH|", `${fmt(m("mean_abs_dev_temperature"), 2)} / ${fmt(m("mean_abs_dev_ph"), 2)}`, "dashboard_dev_card", "#FB7185")));
+    const vsel = select("Variable", "dashboard_variable_dropdown", VARIABLES, dstate.variable, "dashboard_variable_dropdown");
+    vsel.querySelector("select").onchange = (e) => { dstate.variable = e.target.value; rerun(); };
+    const lines = org.batches.filter((b) => !b.is_golden && b.has_readings);
+    sec.append(h("h2", T("dashboard_trajectory_title_text"), "Trajectory vs golden envelope"), vsel,
+      trajectoryChart(org.hours, org.envelope, org.batches, "dashboard_trajectory_chart"),
+      h("div", { class: "legend", ...T("dashboard_trajectory_legend_text") },
+        h("span", {}, h("i", { style: "background:#22C55E" }), org.envelope ? "golden min-max band, dashed = mean" : "no golden batch"),
+        ...lines.map((b, k) => h("span", {}, h("i", { style: `background:${PALETTE[k % PALETTE.length]}` }), b.batch_code))));
+    sec.append(h("h2", T("dashboard_batch_kpis_title_text"), `Batches in ${org.organism}`));
+    org.batches.forEach((b, i) => sec.append(h("div", { class: "card item", ...T(`dashboard_batch_${i}_row`) },
+      h("div", {}, h("b", { style: "color:#2DD4BF" }, b.batch_code), "  ", b.is_golden ? h("span", { style: "color:#FBBF24", ...T(`dashboard_batch_${i}_golden_text`) }, "★ golden ") : "", chip(b.status, `dashboard_batch_${i}_status_chip`)),
+      b.has_readings ? h("div", { class: "muted", ...T(`dashboard_batch_${i}_kpi_text`) }, `Yp/s ${fmt(b.kpis.yp_s, 3)} g/g · Yx/s ${fmt(b.kpis.yx_s, 3)} g/g · titre ${fmt(b.kpis.titre, 2)} g/L · Qp ${fmt(b.kpis.productivity, 3)} g/L/h`) : h("div", { class: "muted" }, "No readings"),
+      b.has_readings ? h("div", { class: "muted", ...T(`dashboard_batch_${i}_spec_text`) }, `In spec ${fmt(b.spec.pct_in_spec_overall, 1)} % · max |ΔT| ${fmt(b.spec.max_abs_dev_temperature, 1)} °C · max |ΔpH| ${fmt(b.spec.max_abs_dev_ph, 2)}`) : "")));
+    return sec;
+  }
+
   views.dashboard = () => {
     const host = h("div");
     shell("dashboard", h("h1", T("dashboard_title_text"), "Dashboard"), banner("ill_dashboard.svg", "dashboard_banner_image"), photo("photo_tanks.webp", "Live fermentation overview", "dashboard_photo_image"), host);
     const run = (q) => loadInto(host, "dashboard_loading_indicator", "dashboard_error_banner", async (el) => {
-      const d = await api.dashboard();
+      const [d, anRes] = await Promise.all([api.dashboard(), api.analytics(dstate.variable).catch((e) => ({ error: e.message }))]);
+      const an = anRes && !anRes.error ? anRes : null;
+      const org = an && (an.organisms.find((o) => o.organism === dstate.organism) || an.organisms[0]);
+      const om = (k) => (org && org.summary[k] ? org.summary[k].mean : null);
       el.append(h("div", { class: "grid" },
         kpi("Total batches", d.total_batches, "dashboard_total_card", "#2DD4BF"), kpi("Active", d.active_batches, "dashboard_active_card", "#A78BFA"),
-        kpi("Completed", d.completed_batches, "dashboard_completed_card", "#38BDF8"), kpi("Avg yield", Number(d.avg_product_yield).toFixed(1), "dashboard_yield_card", "#FBBF24"),
-        kpi("Avg temp °C", Number(d.avg_temperature).toFixed(1), "dashboard_temp_card", "#FB7185"), kpi("Avg pH", Number(d.avg_ph).toFixed(2), "dashboard_ph_card", "#A78BFA")));
+        kpi("Completed", d.completed_batches, "dashboard_completed_card", "#38BDF8"), kpi(`Titre g/L (${org ? org.organism.split(" ")[0].slice(0, 12) : "organism"})`, fmt(om("titre"), 1), "dashboard_yield_card", "#FBBF24"),
+        kpi("Mean |ΔT| °C", fmt(om("mean_abs_dev_temperature"), 2), "dashboard_temp_card", "#FB7185"), kpi("Mean |ΔpH|", fmt(om("mean_abs_dev_ph"), 2), "dashboard_ph_card", "#A78BFA")));
+      el.append(an ? analyticsSection(an, () => run(true)) : h("div", {}, h("h2", T("dashboard_analytics_title_text"), "Process analytics (per organism)"), errBox(anRes ? anRes.error : "Analytics unavailable", "dashboard_analytics_error_banner")));
       const keys = Object.keys(d.status_breakdown);
       el.append(h("h2", T("dashboard_status_title_text"), "Batch status"), barChart(keys, keys.map((k) => d.status_breakdown[k]), "dashboard_status_chart"),
         h("div", { class: "muted", ...T("dashboard_status_legend_text") }, keys.map((k) => `${k}: ${d.status_breakdown[k]}`).join("  ")));

@@ -2,7 +2,7 @@
 
 from rest_framework import serializers
 
-from .models import Batch
+from .models import Batch, BatchReading
 
 
 class BatchSerializer(serializers.ModelSerializer):
@@ -31,6 +31,7 @@ class BatchSerializer(serializers.ModelSerializer):
             "ended_at",
             "notes",
             "photo",
+            "is_golden",
             "created_by",
             "created_by_email",
             "created_at",
@@ -64,3 +65,15 @@ class BatchSerializer(serializers.ModelSerializer):
                 {"ended_at": "End time cannot be earlier than start time."}
             )
         return attrs
+
+
+class BatchReadingSerializer(serializers.ModelSerializer):
+    """Time-series reading of a batch (batch is taken from the URL)."""
+
+    class Meta:
+        model = BatchReading
+        fields = [
+            "id", "timestamp", "temperature", "ph", "dissolved_oxygen", "od600",
+            "glucose_g_l", "product_g_l", "volume_l",
+        ]
+        read_only_fields = ["id"]

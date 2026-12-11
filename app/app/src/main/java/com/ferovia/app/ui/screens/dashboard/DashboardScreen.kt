@@ -17,7 +17,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import com.ferovia.app.data.remote.dto.DashboardSummaryDto
+import com.ferovia.app.data.remote.dto.*
 import com.ferovia.app.data.repository.ApiResult
 import com.ferovia.app.data.repository.FeroviaRepository
 import com.ferovia.app.ui.components.*
@@ -34,6 +34,15 @@ data class DashboardUiState(
     val loading: Boolean = true,
     val error: String? = null,
     val data: DashboardSummaryDto? = null,
+    val analytics: AnalyticsDto? = null,
+    val analyticsLoading: Boolean = false,
+    val analyticsError: String? = null,
+    val organism: String = "",
+    val variable: String = "product_g_l",
+    val glossaryOpen: Boolean = false,
+    val glossary: GlossaryDto? = null,
+    val glossaryLoading: Boolean = false,
+    val glossaryError: String? = null,
 )
 
 @HiltViewModel
@@ -45,10 +54,41 @@ class DashboardViewModel @Inject constructor(private val repo: FeroviaRepository
     fun load() = viewModelScope.launch {
         _state.update { it.copy(loading = true, error = null) }
         when (val r = repo.dashboard()) {
-            is ApiResult.Success -> _state.update { DashboardUiState(false, null, r.data) }
+            is ApiResult.Success -> _state.update { it.copy(loading = false, error = null, data = r.data) }
             is ApiResult.Error -> _state.update { it.copy(loading = false, error = r.message) }
         }
+        loadAnalytics()
     }.let { }
+
+    private suspend fun loadAnalytics() {
+        _state.update { it.copy(analyticsLoading = true, analyticsError = null) }
+        when (val r = repo.analytics(_state.value.variable)) {
+            is ApiResult.Success -> _state.update {
+                val keep = it.organism.takeIf { o -> r.data.organisms.any { x -> x.organism == o } }
+                it.copy(analyticsLoading = false, analytics = r.data, organism = keep ?: r.data.organisms.firstOrNull()?.organism.orEmpty())
+            }
+            is ApiResult.Error -> _state.update { it.copy(analyticsLoading = false, analyticsError = r.message) }
+        }
+    }
+
+    fun selectOrganism(o: String) = _state.update { it.copy(organism = o) }
+
+    fun selectVariable(v: String) {
+        _state.update { it.copy(variable = v) }
+        viewModelScope.launch { loadAnalytics() }
+    }
+
+    fun openGlossary() {
+        _state.update { it.copy(glossaryOpen = true, glossaryError = null, glossaryLoading = it.glossary == null) }
+        viewModelScope.launch {
+            when (val r = repo.glossary()) {
+                is ApiResult.Success -> _state.update { it.copy(glossary = r.data, glossaryLoading = false) }
+                is ApiResult.Error -> _state.update { it.copy(glossaryLoading = false, glossaryError = r.message) }
+            }
+        }
+    }
+
+    fun closeGlossary() = _state.update { it.copy(glossaryOpen = false) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -57,6 +97,7 @@ fun DashboardScreen(vm: DashboardViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     ReloadOnResume { vm.load() }
     LivePoll { vm.load() }
+    if (s.glossaryOpen) GlossaryDialog(s.glossary, s.glossaryLoading, s.glossaryError, vm::closeGlossary)
     PullToRefreshBox(isRefreshing = s.loading, onRefresh = { vm.load() }, modifier = Modifier.fillMaxSize().background(NavyBackground)) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -69,18 +110,23 @@ fun DashboardScreen(vm: DashboardViewModel = hiltViewModel()) {
         LoadState(s.loading, s.error, "dashboard", vm::load)
         PhotoCard(com.ferovia.app.R.drawable.photo_tanks, "Live fermentation overview", "dashboard_photo_image", height = 110.dp)
         val d = s.data ?: return@Column
+        val org = s.analytics?.organisms?.firstOrNull { it.organism == s.organism }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             KpiCard("Total batches", d.totalBatches.toString(), "dashboard_total_card", Modifier.weight(1f), TealPrimary, Icons.Filled.Biotech)
             KpiCard("Active", d.activeBatches.toString(), "dashboard_active_card", Modifier.weight(1f), VioletAccent, Icons.Filled.PlayCircle)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             KpiCard("Completed", d.completedBatches.toString(), "dashboard_completed_card", Modifier.weight(1f), SkySecondary, Icons.Filled.CheckCircle)
-            KpiCard("Avg yield", "%.1f".format(d.avgProductYield), "dashboard_yield_card", Modifier.weight(1f), AmberAccent, Icons.Filled.TrendingUp)
+            KpiCard("Titre g/L (${org?.organism?.substringBefore(" ")?.take(12) ?: "organism"})", fmt(org?.mean("titre"), 1), "dashboard_yield_card", Modifier.weight(1f), AmberAccent, Icons.Filled.TrendingUp)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            KpiCard("Avg temp °C", "%.1f".format(d.avgTemperature), "dashboard_temp_card", Modifier.weight(1f), CoralAccent, Icons.Filled.Thermostat)
-            KpiCard("Avg pH", "%.2f".format(d.avgPh), "dashboard_ph_card", Modifier.weight(1f), VioletAccent, Icons.Filled.WaterDrop)
+            KpiCard("Mean |ΔT| °C", fmt(org?.mean("mean_abs_dev_temperature"), 2), "dashboard_temp_card", Modifier.weight(1f), CoralAccent, Icons.Filled.Thermostat)
+            KpiCard("Mean |ΔpH|", fmt(org?.mean("mean_abs_dev_ph"), 2), "dashboard_ph_card", Modifier.weight(1f), VioletAccent, Icons.Filled.WaterDrop)
         }
+        AnalyticsSection(
+            s.analytics, s.organism, s.variable, s.analyticsLoading, s.analyticsError,
+            onOrganism = vm::selectOrganism, onVariable = vm::selectVariable, onGlossary = vm::openGlossary, onRetry = vm::load,
+        )
         SectionTitle("Batch status", "dashboard_status_title_text")
         FeroviaBarChart(
             labels = d.statusBreakdown.keys.toList(),

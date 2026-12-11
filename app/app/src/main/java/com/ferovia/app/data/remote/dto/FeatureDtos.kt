@@ -169,3 +169,63 @@ data class PhotoUploadResponse(
 data class SyncDto(
     val token: String = "",
 )
+
+// ---- scientific analytics (GET /api/dashboard/analytics/, /api/glossary/) ----
+data class KpiMeanDto(val mean: Double? = null, val n: Int = 0, val unit: String = "")
+
+data class BatchKpisDto(
+    @SerializedName("yp_s") val ypS: Double? = null,
+    @SerializedName("yx_s") val yxS: Double? = null,
+    val titre: Double? = null,
+    val productivity: Double? = null,
+    @SerializedName("duration_h") val durationH: Double? = null,
+)
+
+data class BatchSpecDto(
+    @SerializedName("pct_in_spec_overall") val pctOverall: Double? = null,
+    @SerializedName("pct_in_spec_temperature") val pctTemperature: Double? = null,
+    @SerializedName("pct_in_spec_ph") val pctPh: Double? = null,
+    @SerializedName("pct_in_spec_dissolved_oxygen") val pctDo: Double? = null,
+    @SerializedName("mean_abs_dev_temperature") val meanDevTemperature: Double? = null,
+    @SerializedName("max_abs_dev_temperature") val maxDevTemperature: Double? = null,
+    @SerializedName("mean_abs_dev_ph") val meanDevPh: Double? = null,
+    @SerializedName("max_abs_dev_ph") val maxDevPh: Double? = null,
+)
+
+data class AnalyticsBatchDto(
+    val id: Int = 0,
+    @SerializedName("batch_code") val batchCode: String = "",
+    val name: String = "",
+    val status: String = "",
+    @SerializedName("is_golden") val isGolden: Boolean = false,
+    @SerializedName("has_readings") val hasReadings: Boolean = false,
+    val kpis: BatchKpisDto = BatchKpisDto(),
+    val spec: BatchSpecDto = BatchSpecDto(),
+    val series: List<Double?> = emptyList(),
+)
+
+data class EnvelopeDto(
+    val min: List<Double?> = emptyList(),
+    val mean: List<Double?> = emptyList(),
+    val max: List<Double?> = emptyList(),
+)
+
+data class OrganismAnalyticsDto(
+    val organism: String = "",
+    @SerializedName("batch_count") val batchCount: Int = 0,
+    @SerializedName("golden_count") val goldenCount: Int = 0,
+    val summary: Map<String, KpiMeanDto> = emptyMap(),
+    val hours: List<Double> = emptyList(),
+    val envelope: EnvelopeDto? = null,
+    val batches: List<AnalyticsBatchDto> = emptyList(),
+)
+
+data class AnalyticsDto(
+    val variable: String = "product_g_l",
+    val unit: String = "",
+    val organisms: List<OrganismAnalyticsDto> = emptyList(),
+)
+
+data class GlossaryTermDto(val term: String = "", val unit: String = "", val definition: String = "")
+
+data class GlossaryDto(val terms: List<GlossaryTermDto> = emptyList())

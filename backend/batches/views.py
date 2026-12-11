@@ -5,6 +5,7 @@ from datetime import datetime, time
 from django.db import transaction
 from django.db.models import Avg, Count, Q
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
 from django.utils.timezone import is_naive, make_aware
 from rest_framework import status, viewsets
@@ -16,8 +17,9 @@ from rest_framework.views import APIView
 
 from core.permissions import IsOperatorOrAdmin, IsOperatorOrAdminForWrite
 
-from .models import Batch, BatchStatus
-from .serializers import BatchSerializer
+from . import science
+from .models import Batch, BatchReading, BatchStatus
+from .serializers import BatchReadingSerializer, BatchSerializer
 from .uploads import parse_and_validate_csv, validate_and_sanitize_photo
 
 ALLOWED_ORDERING_FIELDS = {
@@ -200,7 +202,15 @@ class BatchCsvImportView(APIView):
             for idx, row in enumerate(rows, start=2):
                 serializer = BatchSerializer(data=row)
                 if serializer.is_valid():
-                    created_batches.append(serializer.save(created_by=request.user))
+                    batch = serializer.save(created_by=request.user)
+                    created_batches.append(batch)
+                    # the imported row's current values become the batch's first time-series reading
+                    BatchReading.objects.create(
+                        batch=batch, timestamp=timezone.now(), temperature=batch.current_temperature,
+                        ph=batch.current_ph, dissolved_oxygen=batch.dissolved_oxygen,
+                        glucose_g_l=batch.substrate_concentration, product_g_l=batch.product_yield,
+                        volume_l=batch.volume_liters,
+                    )
                 else:
                     row_errors.append({"row": idx, "errors": serializer.errors})
             if row_errors:
@@ -212,4 +222,172 @@ class BatchCsvImportView(APIView):
                 "batches": BatchSerializer(created_batches, many=True).data,
             },
             status=status.HTTP_201_CREATED,
+        )
+
+
+READING_CSV_COLUMNS = {"timestamp", "temperature", "ph", "dissolved_oxygen", "glucose_g_l", "product_g_l", "volume_l"}
+MAX_BULK_READINGS = 500
+
+
+class BatchReadingsView(APIView):
+    """List (all roles) or add (Operator/Admin) time-series readings of one batch.
+
+    POST accepts one reading object or a JSON list of up to 500 readings (all-or-nothing).
+    """
+
+    permission_classes = [IsAuthenticated, IsOperatorOrAdminForWrite]
+
+    def get(self, request, pk: int):
+        batch = get_object_or_404(Batch, pk=pk)
+        qs = batch.readings.all()
+        since = request.query_params.get("since", "").strip()
+        if since:
+            dt = parse_datetime(since)
+            if dt is None:
+                raise ValidationError({"since": "Invalid ISO-8601 datetime."})
+            if is_naive(dt):
+                dt = make_aware(dt)
+            qs = qs.filter(timestamp__gt=dt)
+        data = BatchReadingSerializer(qs, many=True).data
+        return Response({"batch_id": batch.id, "count": len(data), "results": data})
+
+    def post(self, request, pk: int):
+        batch = get_object_or_404(Batch, pk=pk)
+        many = isinstance(request.data, list)
+        if many and len(request.data) > MAX_BULK_READINGS:
+            raise ValidationError({"detail": f"At most {MAX_BULK_READINGS} readings per request."})
+        serializer = BatchReadingSerializer(data=request.data, many=many)
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
+            serializer.save(batch=batch)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+class BatchReadingsCsvImportView(APIView):
+    """Import readings for one batch from CSV (columns: timestamp,temperature,ph,dissolved_oxygen,glucose_g_l,
+    product_g_l,volume_l and optional od600). All-or-nothing."""
+
+    permission_classes = [IsAuthenticated, IsOperatorOrAdmin]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request, pk: int):
+        batch = get_object_or_404(Batch, pk=pk)
+        rows = parse_and_validate_csv(
+            request.FILES.get("file"), required_cols=READING_CSV_COLUMNS, max_rows=MAX_BULK_READINGS
+        )
+        errors, objs = [], []
+        for idx, row in enumerate(rows, start=2):
+            ser = BatchReadingSerializer(data=row)
+            if ser.is_valid():
+                objs.append(BatchReading(batch=batch, **ser.validated_data))
+            else:
+                errors.append({"row": idx, "errors": ser.errors})
+        if errors:
+            raise ValidationError({"rows": errors})
+        BatchReading.objects.bulk_create(objs)
+        return Response({"created_count": len(objs)}, status=status.HTTP_201_CREATED)
+
+
+def _batch_science(batch: Batch, points: list[science.Point]) -> dict:
+    return {
+        "kpis": science.yield_kpis(points),
+        "spec": science.spec_kpis(points, batch.target_temperature, batch.target_ph, science.do_min_for(batch.organism)),
+    }
+
+
+class BatchKpiView(APIView):
+    """Yield KPIs (with units), % time in spec and setpoint deviation computed from one batch's readings."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk: int):
+        batch = get_object_or_404(Batch, pk=pk)
+        points = science.to_points(batch.readings.all())
+        return Response(
+            {
+                "batch_id": batch.id,
+                "batch_code": batch.batch_code,
+                "organism": batch.organism,
+                "is_golden": batch.is_golden,
+                "units": {"yp_s": "g/g", "yx_s": "g/g", "titre": "g/L", "productivity": "g/L/h", "duration_h": "h"},
+                **_batch_science(batch, points),
+            }
+        )
+
+
+class GlossaryView(APIView):
+    """Definitions of every KPI shown in the apps (single source of truth for web and Android)."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        return Response({"terms": science.GLOSSARY, "spec": science.DEFAULT_SPEC})
+
+
+def _mean(vals):
+    vals = [v for v in vals if v is not None]
+    return (round(sum(vals) / len(vals), 3), len(vals)) if vals else (None, 0)
+
+
+class DashboardAnalyticsView(APIView):
+    """KPIs grouped by organism (never averaged across organisms) and trajectories vs the golden envelope.
+
+    ?variable= one of temperature, ph, dissolved_oxygen, od600, glucose_g_l, product_g_l (default product_g_l).
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        variable = request.query_params.get("variable", "product_g_l").strip() or "product_g_l"
+        if variable not in science.PLOT_VARIABLES:
+            raise ValidationError({"variable": f"Unsupported variable. Use one of: {', '.join(science.PLOT_VARIABLES)}."})
+
+        batches = list(Batch.objects.prefetch_related("readings").order_by("organism", "-is_golden", "batch_code"))
+        groups: dict[str, list] = {}
+        for b in batches:
+            groups.setdefault(b.organism.strip().lower(), []).append(b)
+
+        organisms = []
+        for _, members in sorted(groups.items()):
+            loaded = [(b, science.to_points(b.readings.all())) for b in members]
+            max_h = max((pts[-1].t for _, pts in loaded if pts), default=0.0)
+            hours = science.time_grid(max_h)
+            gold_series = [
+                science.interpolate(pts, variable, hours) for b, pts in loaded if b.is_golden and pts
+            ]
+            entries = []
+            for b, pts in loaded:
+                sci = _batch_science(b, pts)
+                entries.append(
+                    {
+                        "id": b.id, "batch_code": b.batch_code, "name": b.name, "status": b.status,
+                        "is_golden": b.is_golden, "target_temperature": b.target_temperature,
+                        "target_ph": b.target_ph, "has_readings": bool(pts),
+                        **sci, "series": science.interpolate(pts, variable, hours),
+                    }
+                )
+            prod = [e for e in entries if not e["is_golden"] and e["has_readings"]]
+            summary = {}
+            for key, unit in (("yp_s", "g/g"), ("yx_s", "g/g"), ("titre", "g/L"), ("productivity", "g/L/h")):
+                m, n = _mean([e["kpis"][key] for e in prod])
+                summary[key] = {"mean": m, "n": n, "unit": unit}
+            for key, unit in (
+                ("pct_in_spec_overall", "%"), ("pct_in_spec_temperature", "%"), ("pct_in_spec_ph", "%"),
+                ("pct_in_spec_dissolved_oxygen", "%"), ("mean_abs_dev_temperature", "deg C"), ("mean_abs_dev_ph", "pH"),
+            ):
+                m, n = _mean([e["spec"][key] for e in prod])
+                summary[key] = {"mean": m, "n": n, "unit": unit}
+            organisms.append(
+                {
+                    "organism": members[0].organism.strip(),
+                    "batch_count": len(members),
+                    "golden_count": sum(1 for b in members if b.is_golden),
+                    "summary": summary,
+                    "hours": hours,
+                    "envelope": science.envelope(gold_series) if gold_series else None,
+                    "batches": entries,
+                }
+            )
+        return Response(
+            {"variable": variable, "unit": science.PLOT_VARIABLES[variable], "spec": science.DEFAULT_SPEC, "organisms": organisms}
         )

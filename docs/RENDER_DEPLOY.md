@@ -38,7 +38,7 @@ The default SQLite file lives on Render's ephemeral disk and is lost on every re
 1. Render dashboard -> **New +** -> **PostgreSQL**. Name `ferovia-db`, database `ferovia`, **Region = the same region as the web service**, Instance type **Free** -> **Create Database**.
 2. Wait until it shows *Available*, then open it -> **Connections** -> copy **Internal Database URL** (starts with `postgres://`, host `dpg-...-a`; internal = faster, no SSL setup).
 3. Web service -> **Environment** -> **Add Environment Variable**: `DATABASE_URL` = the internal URL -> **Save changes**. Render redeploys.
-4. The build runs `migrate` (creates the tables in Postgres) and `seed_demo` (creates demo users and 8 sample batches; idempotent - user-created batches are never touched, and seeded batches are re-synced to their seed values on each deploy).
+4. The build runs `migrate` (creates the tables in Postgres) and `seed_demo` (creates demo users, 8 sample batches, 14 golden reference batches (2 per organism) and their synthetic time-series readings (see docs/SCIENCE.md); idempotent - user-created batches are never touched, and seeded batches are re-synced to their seed values on each deploy).
 5. Check: log in on the web app / phone, create a batch, then Render -> **Manual Deploy** -> *Deploy latest commit* and confirm the batch is still there.
 
 **If you use the blueprint (`render.yaml`):** it already declares `ferovia-db` and wires `DATABASE_URL` via `fromDatabase`; just **Apply** the blueprint.

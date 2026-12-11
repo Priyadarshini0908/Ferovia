@@ -1,0 +1,211 @@
+"""Process-science calculations on BatchReading time series (pure functions, no DB access).
+
+Definitions are documented in docs/SCIENCE.md. Concentrations are g/L, time is hours since the first reading.
+"""
+
+from __future__ import annotations
+
+from bisect import bisect_left
+from dataclasses import dataclass
+
+# ---- specification limits used for "% time in spec" (documented in docs/SCIENCE.md) ----
+TEMP_TOLERANCE_C = 1.0      # |T - setpoint| <= 1.0 deg C
+PH_TOLERANCE = 0.2          # |pH - setpoint| <= 0.2
+DO_MIN_PERCENT = 20.0       # dissolved oxygen >= 20 % air saturation (no setpoint, lower limit only)
+
+# OD600 -> dry cell weight (g DCW/L per OD unit). A *typical* value; real calibration is strain/instrument specific.
+OD_TO_DCW = 0.4
+
+# minimum substrate consumed (g/L) before a yield per substrate is reported (avoids dividing by ~0)
+MIN_SUBSTRATE_DELTA = 0.5
+
+PLOT_VARIABLES = {
+    "temperature": "deg C",
+    "ph": "pH",
+    "dissolved_oxygen": "% air sat.",
+    "od600": "AU",
+    "glucose_g_l": "g/L",
+    "product_g_l": "g/L",
+}
+
+
+@dataclass
+class Point:
+    t: float  # hours since first reading
+    temperature: float
+    ph: float
+    dissolved_oxygen: float
+    od600: float | None
+    glucose_g_l: float
+    product_g_l: float
+    volume_l: float
+
+
+def to_points(readings) -> list[Point]:
+    """Convert ordered BatchReading rows (or dicts) to Points with elapsed hours."""
+    rows = list(readings)
+    if not rows:
+        return []
+    t0 = rows[0].timestamp
+    return [
+        Point(
+            t=(r.timestamp - t0).total_seconds() / 3600.0,
+            temperature=r.temperature, ph=r.ph, dissolved_oxygen=r.dissolved_oxygen, od600=r.od600,
+            glucose_g_l=r.glucose_g_l, product_g_l=r.product_g_l, volume_l=r.volume_l,
+        )
+        for r in rows
+    ]
+
+
+def _r(x: float | None, nd: int = 3) -> float | None:
+    return None if x is None else round(x, nd)
+
+
+def yield_kpis(points: list[Point]) -> dict:
+    """Yp/s, Yx/s, titre and volumetric productivity from first/last readings.
+
+    * Yp/s (g/g)   = (P_end - P_0) / (S_0 - S_end)           product formed per substrate consumed
+    * Yx/s (g/g)   = (X_end - X_0) / (S_0 - S_end)           X = OD600 * OD_TO_DCW (estimate; needs OD600)
+    * titre (g/L)   = P_end                                   product concentration at the last reading
+    * Qp (g/L/h)    = (P_end - P_0) / (t_end - t_0)           volumetric productivity
+    Concentration-based (batch-mode) approximation: feed streams are not in the readings, so fed-batch yields
+    are only indicative. Returns null for anything that cannot be computed from the data.
+    """
+    out = {"yp_s": None, "yx_s": None, "titre": None, "productivity": None, "duration_h": None, "readings": len(points)}
+    if len(points) < 2:
+        if points:
+            out["titre"] = _r(points[-1].product_g_l)
+        return out
+    first, last = points[0], points[-1]
+    dur = last.t - first.t
+    out["duration_h"] = _r(dur, 2)
+    out["titre"] = _r(last.product_g_l)
+    d_s = first.glucose_g_l - last.glucose_g_l
+    d_p = last.product_g_l - first.product_g_l
+    if d_s >= MIN_SUBSTRATE_DELTA:
+        out["yp_s"] = _r(d_p / d_s)
+        if first.od600 is not None and last.od600 is not None:
+            out["yx_s"] = _r((last.od600 - first.od600) * OD_TO_DCW / d_s)
+    if dur > 0:
+        out["productivity"] = _r(d_p / dur)
+    return out
+
+
+# Organisms with a different dissolved-oxygen lower limit (microaerophilic).
+ORGANISM_DO_MIN = {"lactobacillus plantarum": 5.0}
+
+
+def do_min_for(organism: str) -> float:
+    return ORGANISM_DO_MIN.get((organism or "").strip().lower(), DO_MIN_PERCENT)
+
+
+def spec_kpis(points: list[Point], target_temperature: float, target_ph: float, do_min: float = DO_MIN_PERCENT) -> dict:
+    """Time-weighted % time in spec and deviation from setpoint.
+
+    Each reading represents the interval until the next reading (the last one reuses the previous interval).
+    Deviation = |measured - setpoint|: mean (time-weighted) and maximum.
+    """
+    keys = ("temperature", "ph", "dissolved_oxygen", "overall")
+    out = {f"pct_in_spec_{k}": None for k in keys}
+    out.update({"mean_abs_dev_temperature": None, "max_abs_dev_temperature": None,
+                "mean_abs_dev_ph": None, "max_abs_dev_ph": None})
+    if not points:
+        return out
+    if len(points) == 1:
+        w = [1.0]
+    else:
+        w = [points[i + 1].t - points[i].t for i in range(len(points) - 1)]
+        w.append(w[-1])
+    total = sum(w) or 1.0
+    in_t = in_p = in_o = in_all = 0.0
+    dev_t = dev_p = 0.0
+    for p, wi in zip(points, w):
+        ok_t = abs(p.temperature - target_temperature) <= TEMP_TOLERANCE_C
+        ok_p = abs(p.ph - target_ph) <= PH_TOLERANCE
+        ok_o = p.dissolved_oxygen >= do_min
+        in_t += wi * ok_t
+        in_p += wi * ok_p
+        in_o += wi * ok_o
+        in_all += wi * (ok_t and ok_p and ok_o)
+        dev_t += wi * abs(p.temperature - target_temperature)
+        dev_p += wi * abs(p.ph - target_ph)
+    out["pct_in_spec_temperature"] = _r(100 * in_t / total, 1)
+    out["pct_in_spec_ph"] = _r(100 * in_p / total, 1)
+    out["pct_in_spec_dissolved_oxygen"] = _r(100 * in_o / total, 1)
+    out["pct_in_spec_overall"] = _r(100 * in_all / total, 1)
+    out["mean_abs_dev_temperature"] = _r(dev_t / total)
+    out["max_abs_dev_temperature"] = _r(max(abs(p.temperature - target_temperature) for p in points))
+    out["mean_abs_dev_ph"] = _r(dev_p / total, 3)
+    out["max_abs_dev_ph"] = _r(max(abs(p.ph - target_ph) for p in points), 3)
+    return out
+
+
+def interpolate(points: list[Point], variable: str, hours: list[float]) -> list[float | None]:
+    """Linear interpolation of a variable at the given elapsed hours; None outside the batch's time range."""
+    series = [(p.t, getattr(p, variable)) for p in points if getattr(p, variable) is not None]
+    if not series:
+        return [None] * len(hours)
+    ts = [t for t, _ in series]
+    out: list[float | None] = []
+    for h in hours:
+        if h < ts[0] - 1e-9 or h > ts[-1] + 1e-9:
+            out.append(None)
+            continue
+        i = bisect_left(ts, h)
+        if i == 0:
+            out.append(_r(series[0][1]))
+        elif i >= len(ts):
+            out.append(_r(series[-1][1]))
+        else:
+            (t0, v0), (t1, v1) = series[i - 1], series[i]
+            out.append(_r(v0 if t1 == t0 else v0 + (v1 - v0) * (h - t0) / (t1 - t0)))
+    return out
+
+
+def time_grid(max_hours: float, n: int = 25) -> list[float]:
+    if max_hours <= 0:
+        return [0.0]
+    step = max_hours / (n - 1)
+    return [round(i * step, 3) for i in range(n)]
+
+
+def envelope(golden_series: list[list[float | None]]) -> dict:
+    """Per-time-point min / mean / max across golden batches (None where fewer than one golden batch has data).
+
+    With only two golden batches per organism the band is simply the range between them; it is a reference
+    corridor, not a statistical confidence interval (documented in docs/SCIENCE.md).
+    """
+    n = len(golden_series[0]) if golden_series else 0
+    lo, mean, hi = [], [], []
+    for i in range(n):
+        vals = [s[i] for s in golden_series if s[i] is not None]
+        if vals:
+            lo.append(_r(min(vals)))
+            hi.append(_r(max(vals)))
+            mean.append(_r(sum(vals) / len(vals)))
+        else:
+            lo.append(None)
+            hi.append(None)
+            mean.append(None)
+    return {"min": lo, "mean": mean, "max": hi}
+
+
+GLOSSARY = [
+    {"term": "Yp/s", "unit": "g/g", "definition": "Product yield on substrate: grams of product formed per gram of substrate (glucose) consumed. (P_end - P_0) / (S_0 - S_end), concentration-based; indicative only for fed-batch runs because feed is not in the readings."},
+    {"term": "Yx/s", "unit": "g/g", "definition": "Biomass yield on substrate: grams of dry cell weight formed per gram of substrate consumed. Biomass is estimated from OD600 x 0.4 g/L per OD unit (typical factor, needs per-strain calibration); not reported without OD600."},
+    {"term": "Titre", "unit": "g/L", "definition": "Product concentration at the last reading of the run (end-of-run titre)."},
+    {"term": "Volumetric productivity", "unit": "g/L/h", "definition": "Product formed per litre of broth per hour: (P_end - P_0) / elapsed hours. Qp."},
+    {"term": "% time in spec", "unit": "%", "definition": "Share of run time (time-weighted) with temperature within +/-1.0 deg C and pH within +/-0.2 of setpoint and dissolved oxygen at or above 20 % (5 % for the microaerophilic Lactobacillus plantarum). 'Overall' requires all three at once."},
+    {"term": "Deviation from setpoint", "unit": "deg C / pH", "definition": "Absolute difference between measured value and setpoint: time-weighted mean and maximum over the run."},
+    {"term": "Golden batch", "unit": "", "definition": "A completed reference run that met specification. Two golden batches per organism define the reference envelope (min-max corridor) that other runs of the same organism are compared against."},
+    {"term": "Envelope", "unit": "", "definition": "Corridor between the lowest and highest golden-batch value at each elapsed hour. With two golden batches it is their range, not a statistical confidence interval."},
+    {"term": "OD600", "unit": "AU", "definition": "Optical density at 600 nm, a quick proxy for cell density."},
+    {"term": "DO", "unit": "% air saturation", "definition": "Dissolved oxygen as a percentage of air saturation."},
+]
+
+DEFAULT_SPEC = {
+    "temperature_tolerance_c": TEMP_TOLERANCE_C,
+    "ph_tolerance": PH_TOLERANCE,
+    "dissolved_oxygen_min_percent": DO_MIN_PERCENT,
+    "od600_to_dcw_g_l": OD_TO_DCW,
+}

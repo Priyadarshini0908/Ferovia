@@ -141,6 +141,21 @@ def main():
         d = r.json()
         rec("dashboard fields", all(k in d for k in ("total_batches", "status_breakdown", "temperature_trend", "ph_trend", "yield_trend")), list(d))
 
+    # ---- scientific analytics (readings-based) ----
+    r = check("dashboard analytics (viewer)", "GET", "api/dashboard/analytics/", V)
+    if r:
+        d = r.json()
+        rec("analytics grouped by organism with unit + envelope", bool(d["organisms"]) and d["unit"] == "g/L" and all("summary" in o and "hours" in o for o in d["organisms"]), d["unit"])
+        names = [o["organism"].strip().lower() for o in d["organisms"]]
+        rec("analytics has one group per organism (no mixing)", len(names) == len(set(names)), names)
+        rec("every organism with golden batches has an envelope", all(o["envelope"] for o in d["organisms"] if o["golden_count"]), [(o["organism"], o["golden_count"]) for o in d["organisms"]])
+    check("analytics variable=ph", "GET", "api/dashboard/analytics/?variable=ph", V)
+    check("analytics bad variable -> 400", "GET", "api/dashboard/analytics/?variable=bogus", V, expect=(400,))
+    r = check("glossary", "GET", "api/glossary/", V)
+    if r:
+        terms = {t["term"]: t for t in r.json()["terms"]}
+        rec("glossary defines Yp/s, Yx/s, titre, productivity with units", all(k in terms and terms[k]["unit"] for k in ("Yp/s", "Yx/s", "Titre", "Volumetric productivity")), list(terms))
+
     # ---- batches CRUD + filters ----
     r = check("batches list (viewer)", "GET", "api/batches/", V)
     before = r.json()["count"] if r else 0
@@ -153,6 +168,20 @@ def main():
         created.append(bid)
         r = check("batch appears for admin (cross-client visibility)", "GET", f"api/batches/{bid}/", A)
         check("batch duplicate code -> 400", "POST", "api/batches/", O, expect=(400,), json={**BATCH, "batch_code": code})
+        rd = {"timestamp": "2026-01-01T08:00:00Z", "temperature": 30.0, "ph": 5.0, "dissolved_oxygen": 60, "od600": 1.0, "glucose_g_l": 50, "product_g_l": 0.0, "volume_l": 100}
+        rd2 = {**rd, "timestamp": "2026-01-01T18:00:00Z", "glucose_g_l": 30, "product_g_l": 8, "od600": 11}
+        check("reading create forbidden for viewer (403)", "POST", f"api/batches/{bid}/readings/", V, expect=(403,), json=rd)
+        check("reading invalid pH -> 400", "POST", f"api/batches/{bid}/readings/", O, expect=(400,), json={**rd, "ph": 15})
+        check("readings bulk create (operator)", "POST", f"api/batches/{bid}/readings/", O, expect=(201,), json=[rd, rd2])
+        r = check("readings list (viewer)", "GET", f"api/batches/{bid}/readings/", V)
+        rec("readings persisted", bool(r) and r.json()["count"] == 2)
+        r = check("batch KPIs", "GET", f"api/batches/{bid}/kpis/", V)
+        if r:
+            k = r.json()["kpis"]
+            rec("KPIs computed from readings (Yp/s 0.4 g/g, titre 8 g/L, Qp 0.8 g/L/h)", (k["yp_s"], k["titre"], k["productivity"]) == (0.4, 8.0, 0.8), k)
+        csv_body = "timestamp,temperature,ph,dissolved_oxygen,glucose_g_l,product_g_l,volume_l\n2026-01-02T08:00:00Z,30,5,60,25,9,100\n"
+        check("readings CSV import (operator)", "POST", f"api/batches/{bid}/readings/import-csv/", O, expect=(201,), files={"file": ("r.csv", csv_body.encode(), "text/csv")})
+        check("readings CSV bad column -> 400", "POST", f"api/batches/{bid}/readings/import-csv/", O, expect=(400,), files={"file": ("r.csv", b"timestamp,temperature\n1,2\n", "text/csv")})
         check("batch update PUT (operator)", "PUT", f"api/batches/{bid}/", O, json={**BATCH, "batch_code": code, "name": "Smoke renamed", "status": "paused"})
         r = check("batch update visible", "GET", f"api/batches/{bid}/", V)
         rec("batch rename+status persisted", bool(r) and r.json()["name"] == "Smoke renamed" and r.json()["status"] == "paused")

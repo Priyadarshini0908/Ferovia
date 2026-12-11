@@ -64,6 +64,10 @@ class Batch(models.Model):
     ended_at = models.DateTimeField(null=True, blank=True)
     notes = models.TextField(blank=True)
     photo = models.ImageField(upload_to="batch_photos/", null=True, blank=True)
+    is_golden = models.BooleanField(
+        default=False,
+        help_text="Reference ('golden') batch: a completed run that met specification; used to build the per-organism envelope.",
+    )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -79,3 +83,25 @@ class Batch(models.Model):
 
     def __str__(self) -> str:
         return f"{self.batch_code} - {self.name}"
+
+
+class BatchReading(models.Model):
+    """One time-stamped process measurement of a batch (the time-series behind KPIs and trajectories)."""
+
+    batch = models.ForeignKey(Batch, on_delete=models.CASCADE, related_name="readings")
+    timestamp = models.DateTimeField()
+    temperature = models.FloatField(validators=[MinValueValidator(-10.0), MaxValueValidator(120.0)])  # deg C
+    ph = models.FloatField(validators=[MinValueValidator(0.0), MaxValueValidator(14.0)])
+    dissolved_oxygen = models.FloatField(validators=[MinValueValidator(0.0), MaxValueValidator(100.0)])  # % air saturation
+    od600 = models.FloatField(null=True, blank=True, validators=[MinValueValidator(0.0), MaxValueValidator(1000.0)])  # optical density, AU
+    glucose_g_l = models.FloatField(validators=[MinValueValidator(0.0), MaxValueValidator(1000.0)])  # substrate, g/L
+    product_g_l = models.FloatField(validators=[MinValueValidator(0.0), MaxValueValidator(500.0)])  # product titre, g/L
+    volume_l = models.FloatField(validators=[MinValueValidator(0.1), MaxValueValidator(500000.0)])  # working volume, L
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["timestamp", "id"]
+        indexes = [models.Index(fields=["batch", "timestamp"])]
+
+    def __str__(self) -> str:
+        return f"{self.batch.batch_code} @ {self.timestamp:%Y-%m-%d %H:%M}"

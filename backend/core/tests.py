@@ -240,9 +240,9 @@ def test_seed_demo_creates_users_and_batches_idempotently(monkeypatch):
     assert User.objects.filter(role=UserRole.ADMIN).count() == 1
     assert User.objects.filter(role=UserRole.OPERATOR).count() == 1
     assert User.objects.filter(role=UserRole.VIEWER).count() == 1
-    assert Batch.objects.count() == 8
+    assert Batch.objects.count() == 22  # 8 demo batches + 2 golden reference batches x 7 organisms
 
     # Running a second time remains idempotent
     call_command("seed_demo", stdout=out)
     assert User.objects.count() == 3
-    assert Batch.objects.count() == 8
+    assert Batch.objects.count() == 22  # 8 demo batches + 2 golden reference batches x 7 organisms

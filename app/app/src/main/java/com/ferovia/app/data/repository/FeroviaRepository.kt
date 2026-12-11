@@ -93,6 +93,8 @@ class FeroviaRepository @Inject constructor(
         }
     } catch (e: IOException) { _online.value = false; null } catch (e: Exception) { null }
 
+    suspend fun analytics(variable: String) = cachedCall("analytics_$variable", AnalyticsDto::class.java, "Failed to load analytics.") { api.analytics(variable) }
+    suspend fun glossary() = cachedCall("glossary", GlossaryDto::class.java, "Failed to load glossary.") { api.glossary() }
     suspend fun dashboard() = cachedCall("dashboard", DashboardSummaryDto::class.java, "Failed to load dashboard.") { api.dashboard() }
 
     suspend fun batches(

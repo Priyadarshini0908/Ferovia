@@ -3,13 +3,28 @@
 from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 
-from .views import BatchCsvImportView, BatchPhotoUploadView, BatchViewSet, DashboardSummaryView
+from .views import (
+    BatchCsvImportView,
+    BatchKpiView,
+    BatchPhotoUploadView,
+    BatchReadingsCsvImportView,
+    BatchReadingsView,
+    BatchViewSet,
+    DashboardAnalyticsView,
+    DashboardSummaryView,
+    GlossaryView,
+)
 
 router = SimpleRouter()
 router.register("batches", BatchViewSet, basename="batch")
 
 urlpatterns = [
     path("dashboard/summary/", DashboardSummaryView.as_view(), name="dashboard-summary"),
+    path("dashboard/analytics/", DashboardAnalyticsView.as_view(), name="dashboard-analytics"),
+    path("glossary/", GlossaryView.as_view(), name="glossary"),
+    path("batches/<int:pk>/readings/", BatchReadingsView.as_view(), name="batch-readings"),
+    path("batches/<int:pk>/readings/import-csv/", BatchReadingsCsvImportView.as_view(), name="batch-readings-import"),
+    path("batches/<int:pk>/kpis/", BatchKpiView.as_view(), name="batch-kpis"),
     path("batches/import-csv/", BatchCsvImportView.as_view(), name="batch-import-csv"),
     path("batches/<int:pk>/upload-photo/", BatchPhotoUploadView.as_view(), name="batch-upload-photo"),
     path("", include(router.urls)),

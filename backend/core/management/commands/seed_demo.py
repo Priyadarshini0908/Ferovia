@@ -6,7 +6,8 @@ from datetime import timedelta
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
-from batches.models import Batch, BatchStatus
+from batches import seed_series
+from batches.models import Batch, BatchReading, BatchStatus
 from core.models import User, UserRole
 from intelligence.afie import evaluate_telemetry
 from intelligence.models import Alert
@@ -247,6 +248,8 @@ class Command(BaseCommand):
             )
         )
 
+        self._seed_time_series(operator_user, now)
+
         created_alerts = 0
         for batch in Batch.objects.all():
             elapsed = 0.0
@@ -271,3 +274,60 @@ class Command(BaseCommand):
                     created_alerts += 1
 
         self.stdout.write(self.style.SUCCESS(f"Seeded AFIE alerts: {created_alerts} created."))
+
+    def _seed_time_series(self, operator_user, now):
+        """Readings for every seeded batch (except the planned one) + 2 golden reference batches per organism.
+
+        Seeded batches are regenerated deterministically on each run; user-created batches are never touched.
+        The seeded batches' current_* fields are then synced to their last reading so cards and charts agree.
+        """
+        total = 0
+        golden_codes = []
+        # golden reference batches: two per organism
+        for organism, prof in seed_series.PROFILES.items():
+            for label, quality in seed_series.GOLD_QUALITY.items():
+                code = f"GOLD-{prof['code']}-{label}"
+                golden_codes.append(code)
+                started = now - timedelta(days=7, hours=0 if label == "A" else 6)
+                batch, _ = Batch.objects.update_or_create(
+                    batch_code=code,
+                    defaults=dict(
+                        name=f"Golden reference {label} - {organism}",
+                        organism=organism, status=BatchStatus.COMPLETED, is_golden=True,
+                        volume_liters=prof["V"], target_temperature=prof["T"], target_ph=prof["pH"],
+                        started_at=started, ended_at=started + timedelta(hours=prof["dur"]),
+                        notes=f"Reference run for {prof['product']}; met specification.", created_by=operator_user,
+                    ),
+                )
+                rows = seed_series.generate(
+                    prof, prof["dur"], seed_series.rng_for(code), q=quality,
+                    golden_wobble=0.12 if label == "B" else 0.0,
+                )
+                BatchReading.objects.filter(batch=batch).delete()
+                BatchReading.objects.bulk_create(seed_series.build_readings(batch, rows, started))
+                self._sync_current(batch, rows)
+                total += len(rows)
+
+        # the seeded production batches
+        for batch in Batch.objects.filter(batch_code__in=list(seed_series.SCENARIOS)):
+            sc = dict(seed_series.SCENARIOS[batch.batch_code])
+            prof = seed_series.PROFILES.get(batch.organism)
+            if prof is None or batch.started_at is None:
+                continue
+            hours = sc.pop("hours")
+            prof = dict(prof, T=batch.target_temperature, pH=batch.target_ph)
+            rows = seed_series.generate(prof, hours, seed_series.rng_for(batch.batch_code), volume=batch.volume_liters, **sc)
+            BatchReading.objects.filter(batch=batch).delete()
+            BatchReading.objects.bulk_create(seed_series.build_readings(batch, rows, batch.started_at))
+            self._sync_current(batch, rows)
+            total += len(rows)
+        self.stdout.write(self.style.SUCCESS(f"Seeded time series: {total} readings, {len(golden_codes)} golden batches."))
+
+    @staticmethod
+    def _sync_current(batch, rows):
+        last = rows[-1]
+        Batch.objects.filter(pk=batch.pk).update(
+            current_temperature=last["temperature"], current_ph=last["ph"], dissolved_oxygen=last["dissolved_oxygen"],
+            substrate_concentration=last["glucose_g_l"], product_yield=last["product_g_l"],
+            biomass_concentration=round((last["od600"] or 0) * 0.4, 2) if last["od600"] is not None else batch.biomass_concentration,
+        )

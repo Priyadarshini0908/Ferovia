@@ -55,6 +55,12 @@ interface FeroviaApiService {
     @GET("api/sync/")
     suspend fun sync(@retrofit2.http.Header("If-None-Match") etag: String?): Response<SyncDto>
 
+    @GET("api/dashboard/analytics/")
+    suspend fun analytics(@retrofit2.http.Query("variable") variable: String): Response<AnalyticsDto>
+
+    @GET("api/glossary/")
+    suspend fun glossary(): Response<GlossaryDto>
+
     @GET("api/dashboard/summary/")
     suspend fun dashboard(): Response<DashboardSummaryDto>
 

@@ -96,7 +96,7 @@ def validate_and_sanitize_photo(uploaded_file) -> SimpleUploadedFile:
     return SimpleUploadedFile(name=safe_name, content=raw, content_type=content_type or f"image/{pil_format.lower()}")
 
 
-def parse_and_validate_csv(uploaded_file) -> list[dict]:
+def parse_and_validate_csv(uploaded_file, required_cols=None, max_rows: int = 200) -> list[dict]:
     """Validate uploaded CSV file and return parsed row dicts."""
     if uploaded_file is None:
         raise ValidationError({"file": "No CSV file provided."})
@@ -124,7 +124,7 @@ def parse_and_validate_csv(uploaded_file) -> list[dict]:
     if not reader.fieldnames:
         raise ValidationError({"file": "CSV header row is missing."})
 
-    required_cols = {"batch_code", "name", "organism"}
+    required_cols = set(required_cols or {"batch_code", "name", "organism"})
     missing_cols = required_cols - set(reader.fieldnames)
     if missing_cols:
         raise ValidationError(
@@ -133,8 +133,8 @@ def parse_and_validate_csv(uploaded_file) -> list[dict]:
 
     rows = []
     for idx, row in enumerate(reader, start=2):
-        if idx > 202:
-            raise ValidationError({"file": "CSV import is limited to 200 rows per upload."})
+        if idx > max_rows + 2:
+            raise ValidationError({"file": f"CSV import is limited to {max_rows} rows per upload."})
         cleaned = {}
         for k, v in row.items():
             if k is None:
