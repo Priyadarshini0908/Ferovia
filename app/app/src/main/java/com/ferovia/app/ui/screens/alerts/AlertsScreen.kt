@@ -40,7 +40,6 @@ class AlertsViewModel @Inject constructor(
     val session: StateFlow<UserSession> = tokens.sessionFlow.stateIn(viewModelScope, SharingStarted.Eagerly, UserSession())
     private val _s = MutableStateFlow(AlertsState())
     val state: StateFlow<AlertsState> = _s.asStateFlow()
-    init { load() }
 
     fun load() { viewModelScope.launch {
         _s.update { it.copy(loading = true, error = null) }
@@ -67,6 +66,7 @@ private val SEVERITY_OPTIONS = listOf("" to "All", "critical" to "Critical", "wa
 fun AlertsScreen(vm: AlertsViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val session by vm.session.collectAsStateWithLifecycle()
+    ReloadOnResume { vm.load() }
     Column(Modifier.fillMaxSize().background(NavyBackground).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Alerts", color = TealPrimary, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.testTag("alerts_title_text"))
         FeroviaDropdown("Severity", s.severity, SEVERITY_OPTIONS, "alerts_severity_dropdown", vm::setSeverity)

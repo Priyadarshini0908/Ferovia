@@ -43,7 +43,6 @@ class BatchListViewModel @Inject constructor(
     val state: StateFlow<BatchListState> = _s.asStateFlow()
     private var job: Job? = null
 
-    init { load(1) }
 
     fun load(page: Int = _s.value.page) {
         job?.cancel()
@@ -96,7 +95,6 @@ class BatchDetailViewModel @Inject constructor(
     private val _s = MutableStateFlow(BatchDetailState())
     val state: StateFlow<BatchDetailState> = _s.asStateFlow()
 
-    init { load() }
 
     fun load() { viewModelScope.launch {
         _s.update { it.copy(loading = true, error = null) }

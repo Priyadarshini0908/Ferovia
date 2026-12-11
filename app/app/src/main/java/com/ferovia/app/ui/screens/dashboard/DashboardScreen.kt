@@ -37,7 +37,6 @@ class DashboardViewModel @Inject constructor(private val repo: FeroviaRepository
     private val _state = MutableStateFlow(DashboardUiState())
     val state: StateFlow<DashboardUiState> = _state.asStateFlow()
 
-    init { load() }
 
     fun load() = viewModelScope.launch {
         _state.update { it.copy(loading = true, error = null) }
@@ -51,6 +50,7 @@ class DashboardViewModel @Inject constructor(private val repo: FeroviaRepository
 @Composable
 fun DashboardScreen(vm: DashboardViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
+    ReloadOnResume { vm.load() }
     Column(
         Modifier.fillMaxSize().background(NavyBackground).verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),

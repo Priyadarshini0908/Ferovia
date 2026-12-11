@@ -54,6 +54,7 @@ fun BatchListScreen(
 ) {
     val s by vm.state.collectAsStateWithLifecycle()
     val session by vm.session.collectAsStateWithLifecycle()
+    ReloadOnResume { vm.load() }
     val ctx = LocalContext.current
     val csvPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         uri?.let { u -> readUri(ctx, u)?.let { (n, _, b) -> vm.importCsv(n, b) } }
@@ -128,6 +129,7 @@ fun BatchDetailScreen(
 ) {
     val s by vm.state.collectAsStateWithLifecycle()
     val session by vm.session.collectAsStateWithLifecycle()
+    ReloadOnResume { vm.load() }
     val ctx = LocalContext.current
     var confirm by remember { mutableStateOf(false) }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->

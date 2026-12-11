@@ -36,6 +36,16 @@ import com.patrykandpatrick.vico.compose.chart.line.lineChart
 import com.patrykandpatrick.vico.core.entry.ChartEntryModelProducer
 import com.patrykandpatrick.vico.core.entry.FloatEntry
 
+/**
+ * Reloads data every time the screen (re)enters the foreground. ViewModels survive navigation, so loading only in
+ * `init` left lists stale after saving/deleting/editing (e.g. a newly created batch missing from the list).
+ */
+@Composable
+fun ReloadOnResume(action: () -> Unit) {
+    val current by rememberUpdatedState(action)
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { current() }
+}
+
 @Composable
 fun KpiCard(label: String, value: String, tag: String, modifier: Modifier = Modifier, accent: Color = TealPrimary) {
     val shape = RoundedCornerShape(16.dp)
