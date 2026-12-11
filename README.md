@@ -1,0 +1,50 @@
+# Ferovia (FermentIQ)
+
+AI-powered fermentation monitoring platform built as a **native Android application** (Kotlin + Jetpack Compose) backed by a **Django REST Framework** API.
+
+This repository is structured to satisfy three QA & Engineering evaluation briefs:
+- **Brief A:** Android Appium E2E Automation + GitHub Actions CI/CD + GitHub Pages Reporting
+- **Brief B:** Backend Security Assessment (SAST, DAST, Dependency Scanning, Functional API Testing)
+- **Brief C:** Performance & Load Testing (k6 primary execution + Artillery & JMeter scripts)
+
+---
+
+## Locked Tech Stack
+
+| Layer | Technology |
+|---|---|
+| **Android App** | Kotlin, Jetpack Compose (Material 3), MVVM, Hilt, Retrofit + OkHttp, Room, DataStore, Vico, Navigation Compose (`minSdk 26`) |
+| **Backend API** | Django, Django REST Framework, SimpleJWT (with token blacklist), SQLite, `drf-spectacular`, `django-cors-headers`, `django-environ`, Gunicorn, WhiteNoise |
+| **AI Integration** | Anthropic Python SDK (`anthropic`), backend-only (`ANTHROPIC_MODEL` via env, deterministic rule-based fallback when `ANTHROPIC_API_KEY` is unset) |
+| **E2E Automation** | Python, `pytest`, `Appium-Python-Client` (UiAutomator2), POM, `pytest-xdist`, `pytest-rerunfailures`, `pytest-html`, `pytest-json-report`, `openpyxl` |
+| **API / Security** | `pytest` + `requests`, Semgrep, Bandit, Trivy, Gitleaks, OWASP Dependency-Check, `pip-audit`, OWASP ZAP baseline |
+| **Load Testing** | k6 (executed), Artillery, JMeter |
+| **CI/CD & Hosting** | GitHub Actions, GitHub Pages (`gh-pages`), Render (`render.yaml`) |
+
+---
+
+## Repository Structure
+
+```text
+.
+├── app/                          # Native Android Kotlin/Compose project
+├── backend/                      # Django REST API + Digital Twin + AFIE + AI service
+├── automation/                   # Appium E2E framework (POM, 400+ tests, report generators)
+├── api-tests/                    # Functional API & DAST pytest suites
+├── security/                     # SAST/DAST configs, checklists, security catalog & report scripts
+├── load-tests/                   # k6, Artillery, and JMeter load test scripts
+├── docs/                         # Architecture, applicability, test IDs, repo & runbooks
+├── scripts/                      # Shared CI/CD helper scripts & pass/fail gates
+├── .github/workflows/            # CI pipelines (android-e2e, security-review, load-test, pages)
+├── Test Results/                 # Generated E2E Excel, HTML, JSON, Markdown, Screenshots, Logs
+├── Vulnerability Test Results/   # Generated Security & Performance reports and Excel workbooks
+├── .env.example                  # Environment variable template
+├── PROGRESS.md                   # Phase-by-phase build & verification log
+└── README.md
+```
+
+---
+
+## Project Status
+
+See [`PROGRESS.md`](PROGRESS.md) for current phase status, executed commands, real outputs, and pending manual steps.

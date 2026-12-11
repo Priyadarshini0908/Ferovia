@@ -1,0 +1,101 @@
+# Ferovia (FermentIQ) — Build & QA Progress Log
+
+**Current Phase:** P1 — Backend Core (Complete)  
+**Next Phase:** P2 — Backend Features (waiting for `"next"` confirmation)
+
+---
+
+## Phase Tracker
+
+| Phase | Scope | Status | Notes |
+|---|---|---|---|
+| **P0** | Understanding, repo tree, README skeleton, PROGRESS.md, `.gitignore`, `.env.example`, `docs/APPLICABILITY.md`, risks/assumptions | **Done** | Verified local CLI availability; no feature code written |
+| **P1** | Backend core: models, JWT, roles, throttling, batch CRUD/search/filter, profile, `seed_demo`, unit tests | **Done** | 17/17 pytest tests passed; migrations & `seed_demo` verified |
+| **P2** | Backend features: Digital Twin (RK4), AFIE, alerts, AI endpoint + fallback, uploads/CSV, OpenAPI, tests | Pending | — |
+| **P3** | Android foundation: theme, nav, DI, network, token handling, login/register/profile | Pending | — |
+| **P4** | Android features: dashboard charts, batches, Digital Twin, AFIE, alerts, upload | Pending | — |
+| **P5** | Offline handling (Room) + full `testTag` audit + `docs/TEST_IDS.md` | Pending | — |
+| **P6** | Appium framework + `tc` marker + report generators + first 50 tests run on emulator | Pending | — |
+| **P7** | Appium suite scaled to 400+ tests module by module | Pending | — |
+| **P8** | `.github/workflows/android-e2e.yml` (sharded emulators + merge job + gate + step summary) | Pending | — |
+| **P9** | GitHub Pages (`latest/`, `history/`, `trends.html`, `index.html`) + live verification | Pending | — |
+| **P10** | Security: discovery, endpoint inventory, SAST, dependency scans | Pending | — |
+| **P11** | Security: DAST, 100+ functional API tests, fix findings, 400+ security catalog, reports | Pending | — |
+| **P12** | Performance: k6 (executed), Artillery, JMeter, 4 test types, `performance-report.md`, `load-test.yml` | Pending | — |
+| **P13** | `.github/workflows/security-review.yml` + Render deployment + Render smoke check | Pending | — |
+| **P14** | Final docs (local/CI guides, troubleshooting, repo config, viva demo checklist) | Pending | — |
+
+---
+
+## P0 Execution Record
+
+### Files Created
+- `.gitignore`
+- `.env.example`
+- `README.md`
+- `PROGRESS.md`
+- `docs/APPLICABILITY.md`
+- Directory skeleton (with `.gitkeep` placeholders):
+  - `app/`, `backend/`, `api-tests/`, `security/`, `load-tests/`, `scripts/`, `.github/workflows/`
+  - `automation/{pages,tests,data,drivers,reports,screenshots,logs,config,utils,listeners,runners,resources}/`
+  - `Test Results/{Excel,HTML,JSON,Screenshots,Logs,Summary}/`
+  - `Vulnerability Test Results/`
+
+### Commands Run & Real Output
+1. Tool & SDK availability check:
+   - `git`: `C:\Program Files\Git\cmd\git.exe` (Note: `D:\First_Project` is not currently a git repository)
+   - `python`: `C:\Program Files\Python313\python.exe` (Python 3.13.12)
+   - `node`: `C:\Program Files\nodejs\node.exe`
+   - `npm`: `C:\Program Files\nodejs\npm.ps1`
+   - `java`: `C:\Program Files (x86)\Common Files\Oracle\Java\java8path\java.exe` (Java 8 path; JDK 17 not in PATH)
+   - `adb`, `emulator`, `appium`, `k6`, `docker`, `semgrep`, `trivy`, `gitleaks`: **NOT FOUND** in PATH
+   - Android SDK at `C:\Users\Priyadarshini\AppData\Local\Android\Sdk`: **False** (not present)
+2. Workspace inspection:
+   - Existing unrelated items observed in `D:\First_Project`: `SmartReagentTracker/`, `bio project`, `b]` (left untouched).
+
+---
+
+## Risks & Assumptions
+
+1. **Local Android Build & Emulator Gap (High):** JDK 17, Android SDK (`adb`, `emulator`), and Appium are not installed on this Windows host yet. Building the APK locally or running the P6/P7 Appium tests locally will require installing JDK 17 + Android Studio/SDK + Appium (or running on GitHub Actions Ubuntu runners with KVM).
+2. **Local Security & Load Tooling Gap (Medium):** `k6`, `docker`, `semgrep`, `trivy`, and `gitleaks` are not currently installed in PATH. Either they must be installed locally (e.g., via `winget`/`choco`/Docker or `pip` for Bandit/Semgrep where supported on Windows) or executed in GitHub Actions Linux runners. Note: `semgrep` has limited native Windows support (often run via WSL/Docker or CI Linux runners).
+3. **Python 3.13 Compatibility (Medium):** Local Python is `3.13.12`. All backend (`Django`, `djangorestframework`, `anthropic`, etc.) and automation (`Appium-Python-Client`, `pytest`, `openpyxl`) package pins must support Python 3.13 (and match CI Python version, e.g., 3.12/3.13).
+4. **Git Initialization & Existing Workspace Files (Low):** `D:\First_Project` is not yet a git repository and contains an unrelated folder (`SmartReagentTracker/`) plus empty files (`bio project`, `b]`). Before pushing to GitHub, these should either be cleaned up/excluded or Ferovia initialized cleanly in git.
+5. **Render Free-Tier Sleep & SQLite Ephemerality (Medium):** Render free tier spins down after inactivity (causing cold-start latency for load tests/DAST) and resets local SQLite disk on redeploy/restart. Therefore, CI E2E, destructive DAST, and primary load tests will target the CI-local Gunicorn/Django instance with seeded throwaway SQLite, while Render receives non-destructive smoke checks only.
+6. **Anthropic API Key Availability (Low):** If `ANTHROPIC_API_KEY` is absent in local/CI environments, `/api/ai/recommend/` must cleanly use the deterministic rule-based fallback (`"source": "fallback"`), keeping all tests runnable without paid API credits.
+7. **400+ Appium & 400+ Security Test Runtime Budget (Medium):** Running 400–500 Appium tests sequentially on one emulator would exceed reasonable CI timeouts. Matrix sharding across 3–4 parallel emulator jobs in `android-e2e.yml` and fast API setup/teardown are essential.
+
+---
+
+## P1 Execution Record
+
+### Files Created
+- `backend/requirements.txt`, `backend/pytest.ini`, `backend/conftest.py`, `backend/manage.py`
+- `backend/ferovia/{__init__.py,settings.py,urls.py,wsgi.py,asgi.py}`
+- `backend/core/{__init__.py,apps.py,models.py,permissions.py,throttles.py,serializers.py,views.py,urls.py,admin.py,tests.py}`
+- `backend/core/management/commands/seed_demo.py`
+- `backend/core/migrations/0001_initial.py`
+- `backend/batches/{__init__.py,apps.py,models.py,pagination.py,serializers.py,views.py,urls.py,admin.py,tests.py}`
+- `backend/batches/migrations/{0001_initial.py,0002_initial.py}`
+
+### Implemented Capabilities
+- Custom `core.User` model (`email` login, `role`: `admin` / `operator` / `viewer`, profile fields `full_name`, `organization`, `bio`).
+- JWT authentication (`SimpleJWT` with refresh rotation + `token_blacklist`), `POST /api/auth/register/` (always forces `viewer` role), `POST /api/auth/login/` (rate-limited via `LoginRateThrottle`), `POST /api/auth/refresh/`, `POST /api/auth/logout/` (refresh blacklisting).
+- `GET/PATCH /api/auth/profile/`, `POST /api/auth/change-password/`, `AdminUserViewSet` at `/api/auth/users/` (`IsAdminRole` only).
+- `batches.Batch` model + `/api/batches/` CRUD (`IsOperatorOrAdminForWrite`), pagination (`page_size=20`, `max=100`), search (`?search=`), filters (`?status=`, `?organism=`, `?date_from=`, `?date_to=`), allowlisted `?ordering=`, and `GET /api/dashboard/summary/`.
+- `GET /api/health/` public liveness endpoint.
+- `manage.py seed_demo` reading `SEED_ADMIN_PASSWORD`, `SEED_OPERATOR_PASSWORD`, `SEED_VIEWER_PASSWORD` from env and seeding 3 role users + 8 sample batches idempotently.
+
+### Commands Run & Real Output
+1. `backend\.venv\Scripts\pip.exe install -r backend\requirements.txt`:
+   - Installed Django `5.1.15`, DRF `3.15.2`, `djangorestframework-simplejwt` `5.5.1`, `django-cors-headers` `4.9.0`, `django-environ` `0.12.1`, `drf-spectacular` `0.28.0`, `gunicorn` `23.0.0`, `whitenoise` `6.12.0`, `anthropic` `0.125.0`, `Pillow` `11.3.0`, `pytest` `8.4.2`, `pytest-django` `4.14.0`.
+2. `manage.py makemigrations core batches`, `manage.py check`, `manage.py migrate`:
+   - `System check identified no issues (0 silenced).`
+   - Applied all migrations (`admin`, `auth`, `batches`, `contenttypes`, `core`, `sessions`, `token_blacklist`).
+3. `backend\.venv\Scripts\pytest.exe backend`:
+   - `17 passed, 16 warnings in 30.61s` (all 17 tests in `backend/core/tests.py` and `backend/batches/tests.py` passed).
+4. `manage.py seed_demo` (with env vars set):
+   - `Created admin user: admin@ferovia.local`
+   - `Created operator user: operator@ferovia.local`
+   - `Created viewer user: viewer@ferovia.local`
+   - `Seeded batches: 8 created, 0 updated.`

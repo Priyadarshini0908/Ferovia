@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+*.keystore
+*.jks
+
+# Django / Backend
+backend/db.sqlite3
+backend/staticfiles/
+backend/media/
+
+# Android / Gradle
+app/.gradle/
+app/build/
+app/*/build/
+app/local.properties
+*.apk
+*.aab
+*.ap_
+*.dex
+.idea/
+*.iml
+
+# Automation / Logs / Transient Outputs
+automation/logs/*.log
+automation/screenshots/*.png
+automation/.pytest_cache/
+*.log
+
+# Node / Load Testing
+node_modules/
+load-tests/results/
+
+# OS / Editors
+.DS_Store
+Thumbs.db
+.vscode/
