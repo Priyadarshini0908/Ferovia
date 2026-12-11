@@ -166,7 +166,8 @@ jobs:
   report:
     name: Merge results, reports, gate, Pages
     needs: [build, e2e]
-    if: always() && needs.build.result == 'success'
+    # !cancelled(): a superseded/cancelled run must NOT publish a bogus "0 executed" build to the history.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     concurrency:
