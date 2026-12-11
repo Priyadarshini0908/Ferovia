@@ -203,6 +203,12 @@ class AlertListView(generics.ListAPIView):
         elif is_read:
             raise ValidationError({"is_read": "Must be 'true' or 'false'."})
 
+        state = params.get("state", "").strip()
+        if state:
+            if state not in ("open", "closed"):
+                raise ValidationError({"state": "Must be 'open' or 'closed'."})
+            queryset = queryset.filter(state=state)
+
         batch_id = params.get("batch", "").strip()
         if batch_id:
             if not batch_id.isdigit():
@@ -210,6 +216,25 @@ class AlertListView(generics.ListAPIView):
             queryset = queryset.filter(batch_id=int(batch_id))
 
         return queryset
+
+
+class AfieEvaluateBatchView(APIView):
+    """Run AFIE Layer 1 (organism/phase-aware rules, hysteresis, de-duplication) on the batch's readings not yet evaluated.
+
+    Advisory only: it creates/updates/closes alerts and never changes the batch. Idempotent.
+    """
+
+    permission_classes = [IsAuthenticated, IsOperatorOrAdmin]
+
+    def post(self, request, pk: int):
+        from batches.models import Batch
+
+        from .afie_l1 import evaluate_new_readings
+
+        batch = get_object_or_404(Batch.objects.select_related("organism_ref"), pk=pk)
+        summary = evaluate_new_readings(batch)
+        open_alerts = Alert.objects.filter(batch=batch, state="open").exclude(variable="")
+        return Response({"batch_id": batch.id, **summary, "open_alerts": AlertSerializer(open_alerts, many=True).data})
 
 
 class AlertUnreadCountView(APIView):

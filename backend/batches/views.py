@@ -234,6 +234,13 @@ SAMPLE_CSV_COLUMNS = {"time_h"}
 MAX_BULK_READINGS = 500
 
 
+def _run_afie(batch: Batch) -> None:
+    """Evaluate the AFIE Layer 1 rules on newly added readings (advisory alerts only; never changes the batch)."""
+    from intelligence.afie_l1 import evaluate_new_readings
+
+    evaluate_new_readings(batch)
+
+
 class _SeriesView(APIView):
     """List (all roles) or add (Operator/Admin) rows of a per-batch series; POST takes one object or a list of up to 500."""
 
@@ -265,6 +272,7 @@ class _SeriesView(APIView):
         with transaction.atomic():
             serializer.save(batch=batch, **self.extra)
         batch.refresh_current()
+        _run_afie(batch)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
@@ -301,6 +309,7 @@ class _SeriesCsvView(APIView):
             raise ValidationError({"rows": errors})
         self.model.objects.bulk_create(objs)
         batch.refresh_current()
+        _run_afie(batch)
         return Response({"created_count": len(objs)}, status=status.HTTP_201_CREATED)
 
 

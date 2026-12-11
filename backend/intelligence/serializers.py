@@ -104,5 +104,14 @@ class AlertSerializer(serializers.ModelSerializer):
             "threshold_value",
             "is_read",
             "created_at",
+            "variable",
+            "state",
+            "level",
+            "occurrences",
+            "first_time_h",
+            "last_time_h",
+            "last_seen_at",
+            "closed_at",
+            "phase",
         ]
         read_only_fields = ["id", "created_at"]

@@ -3,6 +3,7 @@
 from django.urls import path
 
 from .views import (
+    AfieEvaluateBatchView,
     AfieEvaluateView,
     AfieRulesView,
     AiRecommendView,
@@ -21,6 +22,7 @@ urlpatterns = [
     path("digital-twin/v2/whatif/", TwinV2WhatIfView.as_view(), name="digital-twin-v2-whatif"),
     path("digital-twin/simulate/", DigitalTwinSimulateView.as_view(), name="digital-twin-simulate"),
     path("afie/rules/", AfieRulesView.as_view(), name="afie-rules"),
+    path("afie/evaluate-batch/<int:pk>/", AfieEvaluateBatchView.as_view(), name="afie-evaluate-batch"),
     path("afie/evaluate/", AfieEvaluateView.as_view(), name="afie-evaluate"),
     path("ai/recommend/", AiRecommendView.as_view(), name="ai-recommend"),
     path("alerts/", AlertListView.as_view(), name="alert-list"),

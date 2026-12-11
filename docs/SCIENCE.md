@@ -281,3 +281,22 @@ Computed from **samples** (first and last sample with the needed variable). Unit
 * **Batch selection**: parameters come from the batch's organism preset (unless a named preset is chosen), S0/X0/P0 from the first sample (else the batch's S0/X0 fields), T from the recorded readings (extended model); the recorded samples are overlaid on the curves.
 * **What-if** (`POST /api/digital-twin/v2/whatif/`): the baseline and a variant with changed S0, X0, T (extended only), mu_max, Ks and/or Yxs are simulated; the response gives the change in final titre (g/L and %), volumetric productivity (g/L/h) and **time to 95 % substrate use** (h, linearly interpolated, null if not reached). Both apps have six sliders (range: 0.25-3x S0, 0.25-4x X0, +/-10 deg C, 0.25-2x mu_max, 0.25-4x Ks, 0.5-1.5x Yxs around the baseline) and show baseline (solid) and what-if (dashed) curves. These are scenario comparisons with unfitted parameters, not forecasts.
 * The UI states that pH and DO are not part of the model.
+
+
+# AFIE Layer 1 (spec Part 7, Layer 1 only)
+Code: `backend/intelligence/afie_l1.py`, `backend/batches/phases.py`. **Advisory only**: it creates, updates and closes alerts, it never changes a batch or setpoint.
+Runs automatically when readings are added (API / CSV) and on `POST /api/afie/evaluate-batch/<id>/` (Operator/Admin). Each reading is evaluated once (pointer on the batch), so re-running is idempotent.
+The older stateless `/api/afie/evaluate/` (fixed thresholds, used by the AFIE screen) is unchanged and is NOT organism-aware.
+
+| Variable | Range (band) | Margin to close |
+|---|---|---|
+| temperature | setpoint +/- 1.0 deg C. Above the organism's T_max: always Critical. Below T_min: at least High | 0.5 deg C |
+| pH | setpoint +/- half the organism's pH range (yeast 0.5, E. coli 0.2, A. niger 0.75; +/-0.2 without a preset) | 0.1 pH |
+| dissolved oxygen | lower limit = organism DO_min (30 % for the aerobic presets) | 5 %-points (**my choice**, the spec gives no DO margin) |
+
+* **Skipped DO rules**: anaerobic and microaerophilic organisms, presets with DO alerts off (yeast, Lactobacillus), and facultative organisms outside the lag phase (yeast fermenting ethanol).
+* **Phase** only decides whether the DO rule applies; the temperature and pH bands do not change with the phase (my reading of "phase-aware"; the spec does not define phase-specific ranges).
+* **De-duplication**: one open alert per (batch, variable); a repeat increments `occurrences`, updates `last_seen_at`, `last_time_h`, the value and the level. A value back inside the band but not by the margin keeps the alert open and is not counted. After closing, a new excursion opens a new alert.
+* **Level** (Low, Medium, High, Critical): excess = distance beyond the band edge / reference width (T 1.0 deg C, pH half-width, DO 10 %-points): < 0.5 low, < 1 medium, < 2 high, otherwise critical; out of range >= 1 h raises one step, >= 3 h two steps; never downgraded within an episode. `severity` (info / warning / critical, used by the app filters) is derived: low -> info, medium and high -> warning, critical -> critical. The cut-offs are my choice, not from the spec.
+* **Phase detection** (`phases.py`): mu_obs = ln(X2/X1)/(t2 - t1) between consecutive biomass samples; mu_max from the organism preset. Exponential: mu_obs >= 0.5 mu_max; deceleration: 0.1 to 0.5; lag: mu_obs < 0.1 mu_max before any exponential interval; stationary: |mu_obs| < 0.1 mu_max after growth; death: the last two intervals both below -0.1 mu_max (the spec says "< 0 for 2 intervals"; the -0.1 mu_max band stops a noisy plateau being called death). Batch.phase shows planned / completed / aborted from the status, otherwise the detected phase (unknown with fewer than 2 biomass samples).
+* **Not implemented**: Layer 2 (model-based anomaly vs golden-batch fits), Layer 3 (trend forecast, CUSUM), refit excluding anomalies. The apps do not show level / occurrences / phase yet (API fields exist: `level`, `occurrences`, `state`, `phase`, `variable`).

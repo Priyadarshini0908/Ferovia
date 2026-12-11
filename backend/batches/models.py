@@ -126,6 +126,7 @@ class Batch(models.Model):
     started_at = models.DateTimeField(null=True, blank=True)
     ended_at = models.DateTimeField(null=True, blank=True)
     notes = models.TextField(blank=True)
+    afie_last_reading_id = models.PositiveIntegerField(default=0, editable=False, help_text="highest Reading id already evaluated by the AFIE rules")
     kpi_snapshot = models.JSONField(null=True, blank=True, editable=False, help_text="KPIs frozen when the batch was set to Completed")
     kpi_frozen_at = models.DateTimeField(null=True, blank=True, editable=False)
     photo = models.ImageField(upload_to="batch_photos/", null=True, blank=True)
