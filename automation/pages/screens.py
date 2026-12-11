@@ -1,0 +1,259 @@
+"""Page objects for every screen. Locators come from docs/TEST_IDS.md (testTag == resource-id)."""
+from automation.pages.base_page import BasePage
+
+
+class LoginPage(BasePage):
+    TITLE = "login_title_text"
+    EMAIL = "login_email_input"
+    PASSWORD = "login_password_input"
+    SUBMIT = "login_submit_btn"
+    ERROR = "login_error_banner"
+    REGISTER = "login_register_btn"
+
+    def wait_loaded(self):
+        self.wait_visible(self.TITLE, 30)
+        return self
+
+    def login(self, email, password):
+        self.type(self.EMAIL, email)
+        self.type(self.PASSWORD, password)
+        self.hide_keyboard()
+        self.tap(self.SUBMIT)
+
+    def error_text(self):
+        return self.wait_visible(self.ERROR).text
+
+    def is_login_screen(self):
+        return self.is_visible(self.TITLE)
+
+
+class RegisterPage(BasePage):
+    TITLE = "register_title_text"
+    FULLNAME = "register_fullname_input"
+    EMAIL = "register_email_input"
+    ORG = "register_org_input"
+    PASSWORD = "register_password_input"
+    CONFIRM = "register_confirm_password_input"
+    SUBMIT = "register_submit_btn"
+    ERROR = "register_error_banner"
+    BACK = "register_back_btn"
+
+    def fill(self, full_name, email, org, password, confirm):
+        self.type(self.FULLNAME, full_name)
+        self.type(self.EMAIL, email)
+        self.type(self.ORG, org)
+        self.type(self.PASSWORD, password)
+        self.type(self.CONFIRM, confirm)
+        self.hide_keyboard()
+
+    def submit(self):
+        self.tap(self.SUBMIT)
+
+    def error_text(self):
+        return self.wait_visible(self.ERROR).text
+
+
+class NavBar(BasePage):
+    TABS = {"dashboard": "nav_dashboard_tab", "batches": "nav_batches_tab", "twin": "nav_digital_twin_tab",
+            "afie": "nav_afie_tab", "alerts": "nav_alerts_tab", "profile": "nav_profile_tab"}
+    TITLES = {"dashboard": "dashboard_title_text", "batches": "batches_title_text", "twin": "twin_title_text",
+              "afie": "afie_title_text", "alerts": "alerts_title_text", "profile": "profile_title_text"}
+    BADGE = "nav_alerts_badge_text"
+
+    def go(self, name):
+        self.tap(self.TABS[name])
+        self.wait_visible(self.TITLES[name])
+
+    def visible(self) -> bool:
+        return self.is_visible(self.TABS["dashboard"])
+
+    def badge_count(self):
+        if not self.is_visible(self.BADGE, 4):
+            return 0
+        return int(self.find(self.BADGE).text or 0)
+
+
+class DashboardPage(BasePage):
+    CARDS = ["dashboard_total_card", "dashboard_active_card", "dashboard_completed_card",
+             "dashboard_yield_card", "dashboard_temp_card", "dashboard_ph_card"]
+    CHARTS = ["dashboard_status_chart", "dashboard_temp_chart", "dashboard_ph_chart", "dashboard_yield_chart"]
+
+    def wait_loaded(self):
+        self.wait_visible("dashboard_total_card", 25)
+        return self
+
+    def card_text(self, tag):
+        return self.wait_visible(tag).text or self.attr(tag, "content-desc") or ""
+
+
+class BatchesPage(BasePage):
+    SEARCH = "batches_search_input"
+    ADD = "batches_add_btn"
+    IMPORT_CSV = "batches_import_csv_btn"
+    FILTER_TOGGLE = "batches_filter_toggle_btn"
+    COUNT = "batches_count_text"
+    EMPTY = "batches_empty_text"
+    LIST = "batches_list"
+    NEXT = "batches_next_btn"
+    PREV = "batches_prev_btn"
+    PAGE = "batches_page_text"
+    STATUS_DD = "batches_status_dropdown"
+    ORGANISM = "batches_organism_input"
+    CLEAR = "batches_clear_filters_btn"
+
+    def wait_loaded(self):
+        self.wait_visible("batches_title_text")
+        self._wait(25).until(lambda d: self.exists("batches_item_0_card") or self.exists(self.EMPTY) or self.exists("batches_error_banner"))
+        return self
+
+    def search(self, term):
+        self.type(self.SEARCH, term)
+        self.hide_keyboard()
+
+    def count(self) -> int:
+        return int(self.wait_visible(self.COUNT).text.split()[0])
+
+    def wait_count(self, n, timeout=15):
+        self._wait(timeout).until(lambda d: int(d.find_element("id", self.COUNT).text.split()[0]) == n)
+
+    def item_codes(self):
+        out, i = [], 0
+        while self.exists(f"batches_item_{i}_code_text"):
+            out.append(self.find(f"batches_item_{i}_code_text").text)
+            i += 1
+        return out
+
+    def open_first(self):
+        self.tap("batches_item_0_card")
+
+    def open_filters(self):
+        if not self.exists("batches_filters_panel"):
+            self.tap(self.FILTER_TOGGLE)
+            self.wait_visible("batches_filters_panel")
+
+    def filter_status(self, value):
+        self.open_filters()
+        self.tap(self.STATUS_DD)
+        self.tap(f"{self.STATUS_DD}_option_{value or 'all'}_btn")
+
+    def page_number(self) -> int:
+        return int(self.wait_visible(self.PAGE).text.split()[-1])
+
+
+class BatchFormPage(BasePage):
+    FIELDS = {"code": "batch_form_code_input", "name": "batch_form_name_input", "organism": "batch_form_organism_input",
+              "notes": "batch_form_notes_input"}
+    NUMS = ["volume", "target_temp", "current_temp", "target_ph", "current_ph", "do", "substrate", "biomass", "yield"]
+    SAVE = "batch_form_save_btn"
+    CANCEL = "batch_form_cancel_btn"
+    ERROR = "batch_form_error_banner"
+    STATUS_DD = "batch_form_status_dropdown"
+
+    def wait_loaded(self):
+        self.wait_visible("batch_form_title_text")
+        return self
+
+    def fill(self, code=None, name=None, organism=None, **nums):
+        if code is not None:
+            self.type(self.FIELDS["code"], code)
+        if name is not None:
+            self.type(self.FIELDS["name"], name)
+        if organism is not None:
+            self.type(self.FIELDS["organism"], organism)
+        for k, v in nums.items():
+            self.type(f"batch_form_{k}_input", str(v))
+        self.hide_keyboard()
+
+    def set_status(self, value):
+        self.tap(self.STATUS_DD)
+        self.tap(f"{self.STATUS_DD}_option_{value}_btn")
+
+    def save(self):
+        self.tap(self.SAVE)
+
+    def error_text(self):
+        return self.wait_visible(self.ERROR).text
+
+
+class BatchDetailPage(BasePage):
+    CODE = "batch_detail_code_text"
+    EDIT = "batch_detail_edit_btn"
+    DELETE = "batch_detail_delete_btn"
+    UPLOAD = "batch_detail_upload_photo_btn"
+    BACK = "batch_detail_back_btn"
+
+    def wait_loaded(self):
+        self.wait_visible(self.CODE, 20)
+        return self
+
+    def delete_confirm(self):
+        self.tap(self.DELETE)
+        self.wait_visible("batch_detail_delete_dialog")
+        self.tap("batch_detail_delete_confirm_btn")
+
+
+class TwinPage(BasePage):
+    RUN = "twin_run_btn"
+    ERROR = "twin_error_banner"
+    CHART = "twin_chart"
+
+    def set(self, **vals):
+        for k, v in vals.items():
+            self.type(f"twin_{k}_input", str(v))
+        self.hide_keyboard()
+
+    def run(self):
+        self.tap(self.RUN)
+
+
+class AfiePage(BasePage):
+    EVALUATE = "afie_evaluate_btn"
+    AI = "afie_ai_btn"
+    OVERALL = "afie_overall_text"
+    ERROR = "afie_error_banner"
+
+    def set(self, **vals):
+        for k, v in vals.items():
+            self.type(f"afie_{k}_input", str(v))
+        self.hide_keyboard()
+
+    def evaluate(self):
+        self.tap(self.EVALUATE)
+
+
+class AlertsPage(BasePage):
+    DD = "alerts_severity_dropdown"
+    LIST = "alerts_list"
+
+    def wait_loaded(self):
+        self.wait_visible("alerts_title_text")
+        self._wait(20).until(lambda d: self.exists("alerts_item_0_card") or self.exists("alerts_empty_text") or self.exists("alerts_error_banner"))
+        return self
+
+    def filter(self, value):
+        self.tap(self.DD)
+        self.tap(f"{self.DD}_option_{value or 'all'}_btn")
+
+    def severities(self):
+        out, i = [], 0
+        while self.exists(f"alerts_item_{i}_severity_text"):
+            out.append(self.find(f"alerts_item_{i}_severity_text").text.lower())
+            i += 1
+        return out
+
+
+class ProfilePage(BasePage):
+    FULLNAME = "profile_fullname_input"
+    ORG = "profile_org_input"
+    BIO = "profile_bio_input"
+    SAVE = "profile_save_btn"
+    ROLE = "profile_role_text"
+    EMAIL = "profile_email_text"
+    STATUS = "profile_status_text"
+    ERROR = "profile_error_banner"
+    OLD = "profile_old_password_input"
+    NEW = "profile_new_password_input"
+    CONFIRM = "profile_confirm_password_input"
+    CHANGE_PW = "profile_change_password_btn"
+    LOGOUT = "profile_logout_btn"
+    ADMIN_CARD = "profile_admin_users_card"

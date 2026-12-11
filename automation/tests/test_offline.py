@@ -1,0 +1,89 @@
+import pytest
+
+from automation.pages.screens import BatchesPage, DashboardPage, LoginPage, NavBar
+from automation.utils.tc import case
+
+M = "Offline Handling"
+
+
+def _net(app, on: bool):
+    app.execute_script("mobile: setConnectivity", {"wifi": on, "data": on})
+
+
+@pytest.fixture
+def offline(admin_app):
+    yield admin_app
+    try:
+        _net(admin_app, True)
+    except Exception:
+        pass
+
+
+@pytest.mark.tc(id="TC_OFF_001", module=M, name="Dashboard shows error banner and Retry when offline", priority="P0", critical=True,
+                steps="Disable network; reopen dashboard", expected="dashboard_error_banner + retry button")
+def test_dashboard_offline(offline):
+    _net(offline, False)
+    nav = NavBar(offline)
+    nav.go("batches")
+    nav.go("dashboard")
+    assert nav.wait_visible("dashboard_error_banner", 40)
+    assert nav.is_visible("dashboard_retry_btn")
+
+
+@pytest.mark.tc(id="TC_OFF_002", module=M, name="Retry recovers once the network returns", priority="P0", critical=True,
+                steps="Offline error -> enable network -> Retry", expected="KPI cards load")
+def test_retry_recovers(offline):
+    _net(offline, False)
+    nav = NavBar(offline)
+    nav.go("batches")
+    nav.go("dashboard")
+    nav.wait_visible("dashboard_error_banner", 40)
+    _net(offline, True)
+    nav.tap("dashboard_retry_btn")
+    DashboardPage(offline).wait_loaded()
+
+
+@pytest.mark.tc(id="TC_OFF_003", module=M, name="Batch list shows error + Retry when offline", priority="P0", critical=True,
+                expected="batches_error_banner + retry")
+def test_batches_offline(offline):
+    _net(offline, False)
+    nav = NavBar(offline)
+    nav.go("batches")
+    assert nav.wait_visible("batches_error_banner", 40)
+    assert nav.is_visible("batches_retry_btn")
+
+
+@pytest.mark.tc(id="TC_OFF_004", module=M, name="Batch list Retry recovers after reconnect", priority="P1",
+                expected="List loads")
+def test_batches_recover(offline):
+    _net(offline, False)
+    nav = NavBar(offline)
+    nav.go("batches")
+    nav.wait_visible("batches_error_banner", 40)
+    _net(offline, True)
+    nav.tap("batches_retry_btn")
+    BatchesPage(offline).wait_loaded()
+    assert nav.exists("batches_item_0_card")
+
+
+@pytest.mark.tc(id="TC_OFF_005", module=M, name="Login fails gracefully when offline", priority="P0", critical=True,
+                expected="Error banner, stays on login")
+def test_login_offline(fresh_app):
+    from automation.config import settings
+    try:
+        _net(fresh_app, False)
+        p = LoginPage(fresh_app)
+        p.login(*settings.creds("admin"))
+        assert p.error_text()
+        assert p.is_login_screen()
+    finally:
+        _net(fresh_app, True)
+
+
+@pytest.mark.tc(id="TC_OFF_006", module=M, name="Alerts screen reports offline error", priority="P1",
+                expected="alerts_error_banner")
+def test_alerts_offline(offline):
+    _net(offline, False)
+    nav = NavBar(offline)
+    nav.go("alerts")
+    assert nav.wait_visible("alerts_error_banner", 40)

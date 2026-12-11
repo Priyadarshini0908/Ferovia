@@ -1,0 +1,149 @@
+import pytest
+
+from automation.config import settings
+from automation.pages.screens import DashboardPage, LoginPage, NavBar, ProfilePage, RegisterPage
+from automation.utils.tc import case, unique
+
+M = "Profile Management"
+
+
+def _profile(app):
+    NavBar(app).go("profile")
+    return ProfilePage(app)
+
+
+@pytest.fixture
+def new_user(fresh_app):
+    """Registers a throwaway viewer through the UI and returns (email, password)."""
+    email, pw = f"{unique('prof').lower()}@example.com", "Passw0rd!234"
+    LoginPage(fresh_app).tap("login_register_btn")
+    r = RegisterPage(fresh_app)
+    r.fill("Profile Tester", email, "QA Org", pw, pw)
+    r.submit()
+    DashboardPage(fresh_app).wait_loaded()
+    return fresh_app, email, pw
+
+
+@pytest.mark.tc(id="TC_PROF_001", module=M, name="Profile shows the logged-in email", priority="P0", critical=True,
+                expected="Email text contains admin email")
+def test_shows_email(admin_app):
+    p = _profile(admin_app)
+    assert settings.creds("admin")[0] in p.text(p.EMAIL)
+
+
+@pytest.mark.tc(id="TC_PROF_002", module=M, name="Profile form is pre-populated with the full name", priority="P1",
+                expected="Full name input non-empty")
+def test_prepopulated(admin_app, api):
+    p = _profile(admin_app)
+    name = api.profile()["full_name"]
+    p._wait(15).until(lambda _: p.attr(p.FULLNAME, "text") == name)
+
+
+@pytest.mark.tc(id="TC_PROF_003", module=M, name="Editing and saving the profile persists to backend", priority="P0", critical=True,
+                steps="Change org+bio; Save", expected="Status message; API shows new values")
+def test_save_profile(new_user):
+    app, email, pw = new_user
+    p = _profile(app)
+    p.type(p.ORG, "Updated Org")
+    p.type(p.BIO, "Bio written by Appium")
+    p.hide_keyboard()
+    p.tap(p.SAVE)
+    assert "saved" in p.wait_visible(p.STATUS).text.lower()
+    from automation.utils.api_client import ApiClient
+    import requests
+    tok = requests.post(f"{settings.API_BASE_URL}/api/auth/login/", json={"email": email, "password": pw}, timeout=15).json()["access"]
+    prof = requests.get(f"{settings.API_BASE_URL}/api/auth/profile/", headers={"Authorization": f"Bearer {tok}"}, timeout=15).json()
+    assert prof["organization"] == "Updated Org" and prof["bio"] == "Bio written by Appium"
+
+
+@pytest.mark.tc(id="TC_PROF_004", module=M, name="Blank full name is rejected", priority="P0", critical=True,
+                test_data="name=''", expected="Full name cannot be blank.")
+def test_blank_name(new_user):
+    app, *_ = new_user
+    p = _profile(app)
+    p.type(p.FULLNAME, "")
+    p.hide_keyboard()
+    p.tap(p.SAVE)
+    assert "blank" in p.wait_visible(p.ERROR).text.lower()
+
+
+@pytest.mark.tc(id="TC_PROF_005", module=M, name="Whitespace-only full name is rejected", priority="P1",
+                test_data="name='   '", expected="Full name cannot be blank.")
+def test_whitespace_name(new_user):
+    app, *_ = new_user
+    p = _profile(app)
+    p.type(p.FULLNAME, "   ")
+    p.hide_keyboard()
+    p.tap(p.SAVE)
+    assert "blank" in p.wait_visible(p.ERROR).text.lower()
+
+
+@pytest.mark.parametrize("old,new,confirm,fragment", [
+    case("TC_PROF_006", M, "Change password: mismatch rejected", "Passw0rd!234", "NewPassw0rd!1", "NewPassw0rd!2", "match", priority="P0", critical=True),
+    case("TC_PROF_007", M, "Change password: too short rejected", "Passw0rd!234", "Ab1!xy", "Ab1!xy", "8", priority="P1"),
+    case("TC_PROF_008", M, "Change password: wrong current password rejected", "WrongOld!999", "NewPassw0rd!1", "NewPassw0rd!1", "", priority="P0", critical=True),
+    case("TC_PROF_009", M, "Change password: empty fields rejected", "", "", "", "", priority="P1"),
+])
+def test_change_password_invalid(new_user, old, new, confirm, fragment):
+    app, *_ = new_user
+    p = _profile(app)
+    p.type(p.OLD, old)
+    p.type(p.NEW, new)
+    p.type(p.CONFIRM, confirm)
+    p.hide_keyboard()
+    p.tap(p.CHANGE_PW)
+    assert fragment in p.wait_visible(p.ERROR).text.lower()
+
+
+@pytest.mark.tc(id="TC_PROF_010", module=M, name="Change password succeeds and new password logs in", priority="P0", critical=True,
+                steps="Change pw; logout; login with new pw", expected="Dashboard")
+def test_change_password_success(new_user):
+    app, email, old = new_user
+    new_pw = "BrandNewPw!789"
+    p = _profile(app)
+    p.type(p.OLD, old)
+    p.type(p.NEW, new_pw)
+    p.type(p.CONFIRM, new_pw)
+    p.hide_keyboard()
+    p.tap(p.CHANGE_PW)
+    assert "updated" in p.wait_visible(p.STATUS).text.lower() or "password" in p.wait_visible(p.STATUS).text.lower()
+    p.tap(p.LOGOUT)
+    login = LoginPage(app).wait_loaded()
+    login.login(email, new_pw)
+    DashboardPage(app).wait_loaded()
+
+
+@pytest.mark.tc(id="TC_PROF_011", module=M, name="Old password no longer works after change", priority="P0", critical=True,
+                expected="Login with old password rejected")
+def test_old_password_rejected(new_user):
+    app, email, old = new_user
+    new_pw = "AnotherPw!4567"
+    p = _profile(app)
+    p.type(p.OLD, old)
+    p.type(p.NEW, new_pw)
+    p.type(p.CONFIRM, new_pw)
+    p.hide_keyboard()
+    p.tap(p.CHANGE_PW)
+    p.wait_visible(p.STATUS)
+    p.tap(p.LOGOUT)
+    login = LoginPage(app).wait_loaded()
+    login.login(email, old)
+    assert login.error_text()
+
+
+@pytest.mark.tc(id="TC_PROF_012", module=M, name="Logout returns to the login screen", priority="P0", critical=True,
+                expected="Login screen, nav hidden")
+def test_logout(admin_app):
+    p = _profile(admin_app)
+    p.tap(p.LOGOUT)
+    assert LoginPage(admin_app).wait_loaded().is_login_screen()
+    assert not NavBar(admin_app).exists("nav_dashboard_tab")
+
+
+@pytest.mark.tc(id="TC_PROF_013", module=M, name="Admin sees the user-management list with role buttons", priority="P1",
+                expected="At least one role button")
+def test_admin_users_list(admin_app):
+    p = _profile(admin_app)
+    p.scroll_to("profile_admin_users_card")
+    assert p.is_visible("profile_admin_users_card", 10)
+    assert p.is_visible("profile_user_0_role_btn", 10)

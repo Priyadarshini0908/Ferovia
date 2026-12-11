@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ferovia.app.ui.theme.*
@@ -30,6 +31,7 @@ fun KpiCard(label: String, value: String, tag: String, modifier: Modifier = Modi
             .background(NavySurface)
             .border(1.dp, NavyBorder, RoundedCornerShape(14.dp))
             .padding(14.dp)
+            .semantics(mergeDescendants = true) {}
             .testTag(tag),
     ) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = TextMuted)
