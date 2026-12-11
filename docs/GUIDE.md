@@ -20,7 +20,7 @@ python -m automation.reports.build_reports --shards "Test Results/JSON/shards" -
 - `android-e2e.yml` (push, PR, manual, nightly): build -> 4 emulator shards -> merge/report/gate/Pages. Gate (scripts, not manual): FAIL if emulator/APK/Appium infra fails, critical failures > 5%, or pass % < 95% (pass % = passed / (passed+failed); skipped/blocked never count as passed).
 - `security-review.yml` (push, PR, manual): scans + tests + k6 smoke + reports; fails only on an open Critical.
 - `load-test.yml` (manual + weekly): k6 against the CI-local gunicorn backend (Render only on manual dispatch with `target=render`).
-- Artifacts: 30-day retention. Pages: `reports/latest/`, `reports/history/build-N/`, `reports/history/index.json`, `index.html`.
+- Artifacts: 30-day retention. Pages: web app at the root (`web-pages.yml`); reports under `reports/` (`latest/`, `history/build-N/`, `history/index.json`, `index.html`).
 
 ## 3. Troubleshooting
 | Symptom | Fix |

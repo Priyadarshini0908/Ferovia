@@ -19,6 +19,10 @@ The APK talks to the live backend `https://ferovia-backend-knl6.onrender.com/` (
 Android will ask to allow "Install unknown apps" for the browser. Demo logins: see `docs/RENDER_DEPLOY.md` (accounts `admin@`, `operator@`, `viewer@ferovia.local`).
 The link only works for people who can see the repository: the repo must be **public** (see `docs/RELEASE.md`).
 
+## Web version
+
+Browser client (same backend, same navy theme): https://priyadarshini0908.github.io/Ferovia/ - source in `web/`. Needs `CORS_ALLOWED_ORIGINS=https://priyadarshini0908.github.io` on Render (`docs/RENDER_DEPLOY.md`). Test reports: https://priyadarshini0908.github.io/Ferovia/reports/
+
 ## Locked Tech Stack
 
 | Layer | Technology |

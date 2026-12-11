@@ -1,0 +1,47 @@
+name: Publish web app (GitHub Pages)
+
+# The static web client in web/ is published to the ROOT of the gh-pages branch.
+# Test reports live under /reports/ (written by android-e2e.yml) and are never touched here.
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", ".github/workflows/web-pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gh-pages-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: "24" }
+      - name: Syntax check
+        run: node --check web/app.js
+      - name: Prepare gh-pages worktree (existing branch, or a new orphan branch)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin gh-pages >/dev/null 2>&1; then
+            git fetch origin gh-pages:gh-pages && git worktree add site gh-pages
+          else
+            git worktree add --detach site && (cd site && git checkout --orphan gh-pages && git rm -rf . >/dev/null)
+          fi
+      - name: Copy web app to site root (keeps /reports/)
+        run: |
+          rsync -a --delete --exclude 'reports/' --exclude '.git' web/ site/
+          touch site/.nojekyll
+      - name: Commit and push
+        run: |
+          cd site
+          git add -A
+          if git diff --cached --quiet; then echo "No web changes"; exit 0; fi
+          git commit -m "Web app from ${GITHUB_SHA::7}"
+          git push origin HEAD:gh-pages

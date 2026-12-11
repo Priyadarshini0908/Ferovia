@@ -1,0 +1,500 @@
+"use strict";
+/* Ferovia web client: vanilla JS, no build step. All DOM is created with textContent (no innerHTML on data -> no XSS). */
+(function () {
+  const qs = new URLSearchParams(location.search);
+  if (qs.get("api")) localStorage.setItem("ferovia_api", qs.get("api"));
+  const API = (localStorage.getItem("ferovia_api") || window.FEROVIA_CONFIG.API_BASE_URL).replace(/\/?$/, "/");
+  const STATUSES = ["planned", "active", "paused", "completed", "aborted"];
+  const COLORS = { planned: "#38BDF8", active: "#2DD4BF", paused: "#FBBF24", completed: "#A78BFA", aborted: "#FB7185" };
+  const PALETTE = ["#2DD4BF", "#FBBF24", "#A78BFA", "#FB7185"];
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const SVG_TAGS = ["svg", "path", "rect", "text", "line", "circle", "g"];
+
+  // ---------- tiny DOM helper ----------
+  function h(tag, attrs, ...kids) {
+    const el = SVG_TAGS.includes(tag) ? document.createElementNS(SVGNS, tag) : document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+      else if (k === "value") el.value = v;
+      else el.setAttribute(k, v === true ? "" : v);
+    }
+    for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+    return el;
+  }
+  const T = (id) => ({ "data-testid": id });
+
+  // ---------- session + API ----------
+  const store = {
+    get access() { return localStorage.getItem("fa"); },
+    get refresh() { return localStorage.getItem("fr"); },
+    get user() { try { return JSON.parse(localStorage.getItem("fu")); } catch (e) { return null; } },
+    set(a, r, u) { localStorage.setItem("fa", a); if (r) localStorage.setItem("fr", r); if (u) localStorage.setItem("fu", JSON.stringify(u)); },
+    clear() { ["fa", "fr", "fu"].forEach((k) => localStorage.removeItem(k)); },
+  };
+  const canWrite = () => ["admin", "operator"].includes((store.user || {}).role);
+  const isAdmin = () => (store.user || {}).role === "admin";
+
+  function errMsg(data, status) {
+    if (data && typeof data === "object") {
+      if (data.detail) return String(data.detail);
+      const parts = Object.entries(data).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(" ") : v}`);
+      if (parts.length) return parts.join(" | ");
+    }
+    if (status === 429) return "Too many requests. Please wait a moment.";
+    return `Request failed (${status}).`;
+  }
+  async function raw(path, opt = {}, retry = true) {
+    const headers = Object.assign({}, opt.headers || {});
+    let body = opt.body;
+    if (opt.json !== undefined) { headers["Content-Type"] = "application/json"; body = JSON.stringify(opt.json); }
+    if (store.access && !opt.anon) headers.Authorization = "Bearer " + store.access;
+    let res;
+    try { res = await fetch(API + path, { method: opt.method || "GET", headers, body }); }
+    catch (e) { throw new Error("Cannot reach the server. The free Render instance may be waking up (30-60 s) - retry shortly."); }
+    if (res.status === 401 && retry && store.refresh && !opt.anon) {
+      const r = await fetch(API + "api/auth/refresh/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ refresh: store.refresh }) }).catch(() => null);
+      if (r && r.ok) { const d = await r.json(); store.set(d.access, d.refresh, null); return raw(path, opt, false); }
+      store.clear(); location.hash = "#/login"; throw new Error("Session expired. Please sign in again.");
+    }
+    let data = null;
+    try { data = res.status === 204 ? null : await res.json(); } catch (e) { /* empty body */ }
+    if (!res.ok) throw new Error(errMsg(data, res.status));
+    return data;
+  }
+  const api = {
+    login: (email, password) => raw("api/auth/login/", { method: "POST", json: { email, password }, anon: true }),
+    register: (b) => raw("api/auth/register/", { method: "POST", json: b, anon: true }),
+    logout: () => raw("api/auth/logout/", { method: "POST", json: { refresh: store.refresh } }).catch(() => null),
+    profile: () => raw("api/auth/profile/"),
+    saveProfile: (b) => raw("api/auth/profile/", { method: "PATCH", json: b }),
+    changePassword: (b) => raw("api/auth/change-password/", { method: "POST", json: b }),
+    users: () => raw("api/auth/users/"),
+    setRole: (id, role) => raw(`api/auth/users/${id}/`, { method: "PATCH", json: { role } }),
+    dashboard: () => raw("api/dashboard/summary/"),
+    batches: (p) => raw("api/batches/?" + new URLSearchParams(Object.entries(p).filter(([, v]) => v !== "" && v != null))),
+    batch: (id) => raw(`api/batches/${id}/`),
+    saveBatch: (id, b) => raw(id ? `api/batches/${id}/` : "api/batches/", { method: id ? "PUT" : "POST", json: b }),
+    delBatch: (id) => raw(`api/batches/${id}/`, { method: "DELETE" }),
+    photo: (id, f) => { const fd = new FormData(); fd.append("photo", f); return raw(`api/batches/${id}/upload-photo/`, { method: "POST", body: fd }); },
+    csv: (f) => { const fd = new FormData(); fd.append("file", f); return raw("api/batches/import-csv/", { method: "POST", body: fd }); },
+    simulate: (b) => raw("api/digital-twin/simulate/", { method: "POST", json: b }),
+    afie: (b) => raw("api/afie/evaluate/", { method: "POST", json: b }),
+    ai: (b) => raw("api/ai/recommend/", { method: "POST", json: b }),
+    alerts: (sev) => raw("api/alerts/" + (sev ? "?severity=" + encodeURIComponent(sev) : "")),
+    unread: () => raw("api/alerts/unread-count/"),
+    markRead: (id) => raw(`api/alerts/${id}/mark-read/`, { method: "POST" }),
+  };
+
+  // ---------- shared widgets ----------
+  const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+  const chip = (status, id) => h("span", { class: "chip", style: `--c:${COLORS[status] || "#94A3B8"}`, ...T(id) }, String(status).toUpperCase());
+  const sevColor = (s) => ({ critical: "#EF4444", warning: "#F59E0B" }[s] || "#38BDF8");
+  const sevChip = (s, id) => h("span", { class: "chip", style: `--c:${sevColor(s)}`, ...T(id) }, String(s).toUpperCase());
+  const kpi = (label, value, id, accent) => h("div", { class: "kpi", style: `--accent:${accent}`, ...T(id) }, h("div", { class: "l" }, label), h("div", { class: "v" }, value));
+  const errBox = (msg, id) => (msg ? h("div", { class: "err", role: "alert", ...T(id) }, msg) : null);
+  const spinner = (id) => h("div", { class: "spin", ...T(id) });
+  // field(): id is the DOM id; testId (optional) is the data-testid
+  function field(label, id, value, o = {}) {
+    const input = o.area
+      ? h("textarea", { id, rows: 3, "data-testid": o.t || id }, value || "")
+      : h("input", { id, type: o.type || "text", value: value == null ? "" : value, inputmode: o.num ? "decimal" : null, autocomplete: o.auto || "off", "data-testid": o.t || id });
+    return h("div", {}, h("label", { for: id }, label), input);
+  }
+  const val = (id) => document.getElementById(id).value;
+  const num = (id) => Number(String(val(id)).trim());
+  function select(label, id, options, current, t) {
+    const s = h("select", { id, "data-testid": t || id }, options.map(([v, tx]) => h("option", { value: v }, tx)));
+    s.value = current;
+    return h("div", {}, h("label", { for: id }, label), s);
+  }
+  function emptyState(text, id) {
+    return h("div", { class: "empty" },
+      h("svg", { viewBox: "0 0 160 120", width: 150, height: 110, "aria-hidden": "true" },
+        h("circle", { cx: 80, cy: 60, r: 48, fill: "#16224D" }),
+        h("path", { d: "M70,28H90V50L106,86Q109,96 99,96H61Q51,96 54,86L70,50Z", fill: "none", stroke: "#38508F", "stroke-width": 3, "stroke-linejoin": "round" }),
+        h("circle", { cx: 78, cy: 70, r: 3, fill: "#A78BFA" }), h("circle", { cx: 88, cy: 64, r: 2, fill: "#2DD4BF" }), h("circle", { cx: 84, cy: 56, r: 2.4, fill: "#FBBF24" })),
+      h("div", { class: "muted", ...T(id) }, text));
+  }
+  function logo(size) {
+    return h("svg", { viewBox: "0 0 60 70", width: size, height: (size * 70) / 60, role: "img", "aria-label": "Ferovia logo" },
+      h("g", { transform: "translate(-24 -12)" },
+        h("path", { d: "M47,30H61V46L74,72Q77,80 69,80H39Q31,80 34,72L47,46Z", fill: "#1A2A5E", "fill-opacity": 0.55 }),
+        h("path", { d: "M39.6,62H68.4L74,72Q77,80 69,80H39Q31,80 34,72Z", fill: "#2DD4BF" }),
+        h("path", { d: "M47,30H61V46L74,72Q77,80 69,80H39Q31,80 34,72L47,46Z", fill: "none", stroke: "#5EEAD4", "stroke-width": 2.4, "stroke-linejoin": "round" }),
+        h("path", { d: "M54,29C53,21 59,14 69,14C70,23 63,29 54,29Z", fill: "#86EFAC" }),
+        h("circle", { cx: 50, cy: 71, r: 3.2, fill: "#FBBF24" }), h("circle", { cx: 61, cy: 75, r: 2.7, fill: "#FB7185" }), h("circle", { cx: 58.5, cy: 67, r: 2.2, fill: "#fff" })));
+  }
+
+  // ---------- SVG charts ----------
+  const W = 600, H = 210, PL = 44, PR = 12, PT = 12, PB = 34;
+  function niceMax(v) { if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))); const n = v / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; }
+  function axes(svg, ymin, ymax) {
+    for (let i = 0; i <= 4; i++) {
+      const y = PT + ((H - PT - PB) * i) / 4, v = ymax - ((ymax - ymin) * i) / 4;
+      svg.append(h("line", { x1: PL, x2: W - PR, y1: y, y2: y, stroke: "#24346E", "stroke-opacity": 0.6 }));
+      svg.append(h("text", { x: PL - 6, y: y + 4, "text-anchor": "end", fill: "#94A3B8", "font-size": 10 }, +v.toFixed(2)));
+    }
+  }
+  function lineChart(series, id, colors = PALETTE) {
+    if (!series.length || series.some((s) => !s.length)) return h("div", { class: "card muted", ...T(id) }, "No data");
+    const svg = h("svg", { class: "chart", viewBox: `0 0 ${W} ${H}`, role: "img", ...T(id) });
+    const all = series.flat();
+    let lo = Math.min(...all), hi = Math.max(...all);
+    if (lo === hi) { lo -= 1; hi += 1; }
+    const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+    axes(svg, lo, hi);
+    const n = Math.max(...series.map((s) => s.length));
+    series.forEach((s, k) => {
+      const pts = s.map((v, i) => [PL + (W - PL - PR) * (n === 1 ? 0.5 : i / (n - 1)), PT + (H - PT - PB) * (1 - (v - lo) / (hi - lo))]);
+      svg.append(h("path", { d: pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + "," + p[1].toFixed(1)).join(""), fill: "none", stroke: colors[k % colors.length], "stroke-width": 2.5, "stroke-linejoin": "round" }));
+    });
+    return svg;
+  }
+  function barChart(labels, values, id) {
+    if (!values.length) return h("div", { class: "card muted", ...T(id) }, "No data");
+    const svg = h("svg", { class: "chart", viewBox: `0 0 ${W} ${H}`, role: "img", ...T(id) });
+    const ymax = niceMax(Math.max(...values, 1));
+    axes(svg, 0, ymax);
+    const slot = (W - PL - PR) / values.length, bw = Math.min(56, slot * 0.6);
+    values.forEach((v, i) => {
+      const hh = (H - PT - PB) * (v / ymax), x = PL + slot * i + (slot - bw) / 2;
+      svg.append(h("rect", { x, y: H - PB - hh, width: bw, height: hh, rx: 6, fill: COLORS[labels[i]] || "#94A3B8" }));
+      svg.append(h("text", { x: x + bw / 2, y: H - PB + 16, "text-anchor": "middle", fill: "#CBD5E1", "font-size": 11 }, cap(labels[i])));
+      svg.append(h("text", { x: x + bw / 2, y: H - PB - hh - 4, "text-anchor": "middle", fill: "#F8FAFC", "font-size": 11 }, v));
+    });
+    return svg;
+  }
+  const legend = (items) => h("div", { class: "legend" }, items.map(([c, t]) => h("span", {}, h("i", { style: `background:${c}` }), t)));
+
+  // ---------- views ----------
+  const root = document.getElementById("app");
+  const views = {};
+  let unread = 0;
+
+  function shell(active, ...content) {
+    const tabs = [["dashboard", "Dashboard", "nav_dashboard_tab"], ["batches", "Batches", "nav_batches_tab"], ["twin", "Twin", "nav_digital_twin_tab"],
+      ["afie", "AFIE & AI", "nav_afie_tab"], ["alerts", "Alerts", "nav_alerts_tab"], ["profile", "Profile", "nav_profile_tab"]];
+    const nav = h("nav", { class: "nav", "aria-label": "Main" }, tabs.map(([r, label, id]) =>
+      h("button", { class: r === active ? "active" : "", "aria-label": label, ...T(id), onclick: () => { location.hash = "#/" + r; } }, label,
+        r === "alerts" && unread > 0 ? h("span", { class: "badge", ...T("nav_alerts_badge_text") }, unread > 99 ? "99+" : unread) : null)));
+    root.replaceChildren(nav, h("main", { class: "shell" }, ...content));
+  }
+  async function loadInto(host, spinnerId, errId, fn, retryFn) {
+    host.replaceChildren(spinner(spinnerId));
+    try { host.replaceChildren(); await fn(host); }
+    catch (e) { host.replaceChildren(errBox(e.message, errId), h("button", { class: "btn ghost", ...T(errId.replace("_error_banner", "_retry_btn")), onclick: retryFn }, "Retry")); }
+  }
+  async function refreshUnread() { try { unread = (await api.unread()).unread_count; } catch (e) { /* ignore */ } }
+  function updateBadge() {
+    const b = document.querySelector('[data-testid="nav_alerts_badge_text"]'), t = document.querySelector('[data-testid="nav_alerts_tab"]');
+    if (b) b.remove();
+    if (t && unread > 0) t.append(h("span", { class: "badge", ...T("nav_alerts_badge_text") }, unread > 99 ? "99+" : unread));
+  }
+
+  views.login = () => {
+    const err = h("div");
+    const go = async (e) => {
+      e.preventDefault(); err.replaceChildren();
+      const btn = document.querySelector('[data-testid="login_submit_btn"]');
+      if (btn.disabled) return;
+      btn.disabled = true;
+      try { const d = await api.login(val("login_email").trim(), val("login_password")); store.set(d.access, d.refresh, d.user); location.hash = "#/dashboard"; }
+      catch (x) { err.replaceChildren(errBox(x.message, "login_error_banner")); }
+      finally { btn.disabled = false; }
+    };
+    root.replaceChildren(h("div", { class: "auth" }, h("div", { class: "hero" }, logo(70)),
+      h("h1", T("login_title_text"), "Ferovia"), h("div", { class: "muted", ...T("login_subtitle_text") }, "FermentIQ Bioprocess Monitor"),
+      h("div", { class: "card", style: "margin-top:16px" }, h("h2", {}, "Sign In"), err,
+        h("form", { onsubmit: go, novalidate: true },
+          field("Email", "login_email", "", { type: "email", auto: "username", t: "login_email_input" }),
+          field("Password", "login_password", "", { type: "password", auto: "current-password", t: "login_password_input" }),
+          h("div", { style: "margin-top:16px" }, h("button", { class: "btn", style: "width:100%", type: "submit", ...T("login_submit_btn") }, "Sign In")),
+          h("p", {}, h("a", { href: "#/register", ...T("login_register_btn") }, "Need an account? Register"))))));
+  };
+
+  views.register = () => {
+    const err = h("div");
+    const go = async (e) => {
+      e.preventDefault(); err.replaceChildren();
+      if (val("reg_password") !== val("reg_confirm")) { err.replaceChildren(errBox("Passwords do not match.", "register_error_banner")); return; }
+      try {
+        const d = await api.register({ email: val("reg_email").trim(), full_name: val("reg_name").trim(), organization: val("reg_org").trim(), password: val("reg_password"), password_confirm: val("reg_confirm") });
+        store.set(d.access, d.refresh, d.user); location.hash = "#/dashboard";
+      } catch (x) { err.replaceChildren(errBox(x.message, "register_error_banner")); }
+    };
+    root.replaceChildren(h("div", { class: "auth" }, h("div", { class: "hero" }, logo(60)), h("h1", T("register_title_text"), "Create account"),
+      h("div", { class: "card" }, err, h("form", { onsubmit: go, novalidate: true },
+        field("Full name", "reg_name", "", { t: "register_fullname_input" }), field("Email", "reg_email", "", { type: "email", t: "register_email_input" }),
+        field("Organization", "reg_org", "", { t: "register_org_input" }),
+        field("Password", "reg_password", "", { type: "password", auto: "new-password", t: "register_password_input" }),
+        field("Confirm password", "reg_confirm", "", { type: "password", auto: "new-password", t: "register_confirm_password_input" }),
+        h("div", { class: "row", style: "margin-top:16px" }, h("button", { class: "btn", type: "submit", ...T("register_submit_btn") }, "Register"),
+          h("a", { href: "#/login", ...T("register_back_btn") }, "Back to sign in"))))));
+  };
+
+  views.dashboard = () => {
+    const host = h("div");
+    shell("dashboard", h("h1", T("dashboard_title_text"), "Dashboard"), host);
+    const run = () => loadInto(host, "dashboard_loading_indicator", "dashboard_error_banner", async (el) => {
+      const d = await api.dashboard();
+      el.append(h("div", { class: "grid" },
+        kpi("Total batches", d.total_batches, "dashboard_total_card", "#2DD4BF"), kpi("Active", d.active_batches, "dashboard_active_card", "#A78BFA"),
+        kpi("Completed", d.completed_batches, "dashboard_completed_card", "#38BDF8"), kpi("Avg yield", Number(d.avg_product_yield).toFixed(1), "dashboard_yield_card", "#FBBF24"),
+        kpi("Avg temp °C", Number(d.avg_temperature).toFixed(1), "dashboard_temp_card", "#FB7185"), kpi("Avg pH", Number(d.avg_ph).toFixed(2), "dashboard_ph_card", "#A78BFA")));
+      const keys = Object.keys(d.status_breakdown);
+      el.append(h("h2", T("dashboard_status_title_text"), "Batch status"), barChart(keys, keys.map((k) => d.status_breakdown[k]), "dashboard_status_chart"),
+        h("div", { class: "muted", ...T("dashboard_status_legend_text") }, keys.map((k) => `${k}: ${d.status_breakdown[k]}`).join("  ")));
+      el.append(h("h2", T("dashboard_temp_title_text"), "Temperature (current vs target)"),
+        lineChart([d.temperature_trend.map((p) => p.current_temperature), d.temperature_trend.map((p) => p.target_temperature)], "dashboard_temp_chart"), legend([[PALETTE[0], "current"], [PALETTE[1], "target"]]));
+      el.append(h("h2", T("dashboard_ph_title_text"), "pH (current vs target)"),
+        lineChart([d.ph_trend.map((p) => p.current_ph), d.ph_trend.map((p) => p.target_ph)], "dashboard_ph_chart"), legend([[PALETTE[0], "current"], [PALETTE[1], "target"]]));
+      el.append(h("h2", T("dashboard_yield_title_text"), "Yield & biomass trend"),
+        lineChart([d.yield_trend.map((p) => p.product_yield), d.yield_trend.map((p) => p.biomass_concentration)], "dashboard_yield_chart"), legend([[PALETTE[0], "yield"], [PALETTE[1], "biomass"]]));
+    }, run);
+    run();
+  };
+
+  const bstate = { page: 1, search: "", status: "", organism: "", date_from: "", date_to: "", filters: false, msg: "" };
+  views.batches = () => {
+    const list = h("div");
+    const csvIn = h("input", { type: "file", accept: ".csv,text/csv", style: "display:none", onchange: async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      try { const r = await api.csv(f); bstate.msg = `Imported ${r.created_count} batches.`; } catch (x) { bstate.msg = x.message; }
+      views.batches();
+    } });
+    const top = h("div", { class: "row sp" }, h("h1", T("batches_title_text"), "Batches"), h("div", { class: "row" },
+      h("button", { class: "btn ghost", ...T("batches_filter_toggle_btn"), onclick: () => { bstate.filters = !bstate.filters; views.batches(); } }, "Filters"),
+      canWrite() ? h("button", { class: "btn ghost", ...T("batches_import_csv_btn"), onclick: () => csvIn.click() }, "Import CSV") : null,
+      canWrite() ? h("button", { class: "btn", ...T("batches_add_btn"), onclick: () => { location.hash = "#/batches/new"; } }, "+ Add") : null));
+    const filters = bstate.filters ? h("div", { class: "card" },
+      select("Status", "f_status", [["", "All"], ...STATUSES.map((s) => [s, cap(s)])], bstate.status, "batches_status_dropdown"),
+      field("Organism", "f_org", bstate.organism, { t: "batches_organism_input" }),
+      field("Created from (YYYY-MM-DD)", "f_from", bstate.date_from, { t: "batches_date_from_input" }),
+      field("Created to (YYYY-MM-DD)", "f_to", bstate.date_to, { t: "batches_date_to_input" }),
+      h("div", { class: "row", style: "margin-top:10px" },
+        h("button", { class: "btn", onclick: () => { Object.assign(bstate, { status: val("f_status"), organism: val("f_org").trim(), date_from: val("f_from").trim(), date_to: val("f_to").trim(), page: 1 }); load(); } }, "Apply"),
+        h("button", { class: "btn ghost", ...T("batches_clear_filters_btn"), onclick: () => { Object.assign(bstate, { status: "", organism: "", date_from: "", date_to: "", search: "", page: 1 }); views.batches(); } }, "Clear"))) : null;
+    const search = h("input", { type: "search", placeholder: "Search code, name, organism", value: bstate.search, ...T("batches_search_input"),
+      onkeydown: (e) => { if (e.key === "Enter") { bstate.search = e.target.value.trim(); bstate.page = 1; load(); } } });
+    shell("batches", top, csvIn, bstate.msg ? h("div", { class: "ok", ...T("batches_message_text") }, bstate.msg) : null, h("div", { style: "margin:10px 0" }, search), filters, list);
+    bstate.msg = "";
+    function load() {
+      loadInto(list, "batches_loading_indicator", "batches_error_banner", async (el) => {
+        const d = await api.batches({ page: bstate.page, search: bstate.search, status: bstate.status, organism: bstate.organism, date_from: bstate.date_from, date_to: bstate.date_to });
+        el.append(h("div", { class: "muted", ...T("batches_count_text") }, `${d.count} batches`));
+        if (!d.results.length) el.append(emptyState("No batches match.", "batches_empty_text"));
+        const box = h("div", { ...T("batches_list") });
+        d.results.forEach((b, i) => box.append(h("div", { class: "card item", ...T(`batches_item_${i}_card`), onclick: () => { location.hash = "#/batches/" + b.id; } },
+          h("div", { style: "color:#2DD4BF;font-weight:600", ...T(`batches_item_${i}_code_text`) }, b.batch_code), h("div", T(`batches_item_${i}_name_text`), b.name),
+          h("div", { class: "row sp" }, h("span", { class: "muted", ...T(`batches_item_${i}_status_text`) }, `${b.organism} • ${b.status}`), chip(b.status, `batches_item_${i}_status_chip`)))));
+        el.append(box, h("div", { class: "row sp" },
+          h("button", { class: "btn ghost", disabled: bstate.page <= 1, ...T("batches_prev_btn"), onclick: () => { bstate.page--; load(); } }, "Prev"),
+          h("span", { class: "muted", ...T("batches_page_text") }, "Page " + bstate.page),
+          h("button", { class: "btn ghost", disabled: !d.next, ...T("batches_next_btn"), onclick: () => { bstate.page++; load(); } }, "Next")));
+      }, load);
+    }
+    load();
+  };
+
+  const NUMS = [["volume_liters", "Volume (L)", 0.1, 500000, "500", "volume"], ["target_temperature", "Target temperature (°C)", 0, 100, "30", "target_temp"],
+    ["current_temperature", "Current temperature (°C)", -10, 120, "30", "current_temp"], ["target_ph", "Target pH", 0, 14, "5.5", "target_ph"], ["current_ph", "Current pH", 0, 14, "5.5", "current_ph"],
+    ["dissolved_oxygen", "Dissolved oxygen (%)", 0, 100, "45", "do"], ["substrate_concentration", "Substrate (g/L)", 0, 1000, "20", "substrate"],
+    ["biomass_concentration", "Biomass (g/L)", 0, 500, "1", "biomass"], ["product_yield", "Product yield (g/L)", 0, 500, "0", "yield"]];
+
+  views.batchForm = async (id) => {
+    const err = h("div"); let b = { batch_code: "", name: "", organism: "", status: "planned", notes: "" };
+    shell("batches", h("h1", T("batch_form_title_text"), id ? "Edit batch" : "New batch"), err, h("div", { id: "bf" }, spinner("batch_form_loading_indicator")));
+    if (id) { try { b = await api.batch(id); } catch (x) { document.getElementById("bf").replaceChildren(errBox(x.message, "batch_form_error_banner")); return; } }
+    const form = h("form", { novalidate: true, onsubmit: async (e) => {
+      e.preventDefault(); err.replaceChildren();
+      const body = { batch_code: val("bf_code").trim(), name: val("bf_name").trim(), organism: val("bf_org").trim(), status: val("bf_status"), notes: val("bf_notes") };
+      if (!body.batch_code || !body.name || !body.organism) return err.replaceChildren(errBox("Batch code, name and organism are required.", "batch_form_error_banner"));
+      for (const [k, label, lo, hi] of NUMS) {
+        const v = num("bf_" + k);
+        if (val("bf_" + k).trim() === "" || Number.isNaN(v) || v < lo || v > hi) return err.replaceChildren(errBox(`${label} must be a number between ${lo} and ${hi}.`, "batch_form_error_banner"));
+        body[k] = v;
+      }
+      try { const r = await api.saveBatch(id, body); location.hash = "#/batches/" + r.id; } catch (x) { err.replaceChildren(errBox(x.message, "batch_form_error_banner")); }
+    } },
+      field("Batch code", "bf_code", b.batch_code, { t: "batch_form_code_input" }), field("Name", "bf_name", b.name, { t: "batch_form_name_input" }),
+      field("Organism", "bf_org", b.organism, { t: "batch_form_organism_input" }), select("Status", "bf_status", STATUSES.map((s) => [s, cap(s)]), b.status, "batch_form_status_dropdown"),
+      NUMS.map(([k, label, , , def, t]) => field(label, "bf_" + k, id ? b[k] : def, { num: true, t: `batch_form_${t}_input` })),
+      field("Notes", "bf_notes", b.notes, { area: true, t: "batch_form_notes_input" }),
+      h("div", { class: "row", style: "margin-top:14px" }, h("button", { class: "btn", type: "submit", ...T("batch_form_save_btn") }, "Save"),
+        h("button", { class: "btn ghost", type: "button", ...T("batch_form_cancel_btn"), onclick: () => history.back() }, "Cancel")));
+    document.getElementById("bf").replaceChildren(form);
+  };
+
+  views.batchDetail = (id) => {
+    const host = h("div");
+    shell("batches", host);
+    const run = () => loadInto(host, "batch_detail_loading_indicator", "batch_detail_error_banner", async (el) => {
+      const b = await api.batch(id), msg = h("div", { class: "ok" });
+      const photoIn = h("input", { type: "file", accept: "image/*", style: "display:none", onchange: async (e) => {
+        const f = e.target.files[0]; if (!f) return;
+        try { await api.photo(id, f); run(); } catch (x) { msg.replaceChildren(errBox(x.message, "batch_detail_error_banner")); }
+      } });
+      const del = () => {
+        const dlg = h("div", { class: "dialog", ...T("batch_detail_delete_dialog") }, h("div", { class: "card" }, h("p", {}, "Delete this batch permanently?"), h("div", { class: "row" },
+          h("button", { class: "btn danger", ...T("batch_detail_delete_confirm_btn"), onclick: async () => {
+            try { await api.delBatch(id); dlg.remove(); location.hash = "#/batches"; } catch (x) { dlg.remove(); msg.replaceChildren(errBox(x.message, "batch_detail_error_banner")); }
+          } }, "Delete"),
+          h("button", { class: "btn ghost", ...T("batch_detail_delete_cancel_btn"), onclick: () => dlg.remove() }, "Cancel"))));
+        document.body.append(dlg);
+      };
+      el.append(h("div", { class: "row" }, h("button", { class: "btn ghost", ...T("batch_detail_back_btn"), onclick: () => { location.hash = "#/batches"; } }, "Back")), msg, photoIn,
+        h("h1", T("batch_detail_code_text"), b.batch_code), h("div", { style: "font-weight:600", ...T("batch_detail_name_text") }, b.name),
+        h("p", { class: "muted", ...T("batch_detail_organism_text") }, "Organism: " + b.organism),
+        h("p", { class: "muted", ...T("batch_detail_status_text") }, "Status: " + b.status), chip(b.status, "batch_detail_status_chip"),
+        h("p", { class: "muted", ...T("batch_detail_volume_text") }, `Volume: ${b.volume_liters} L`),
+        h("p", { class: "muted", ...T("batch_detail_temp_text") }, `Temperature: ${b.current_temperature} / ${b.target_temperature} °C`),
+        h("p", { class: "muted", ...T("batch_detail_ph_text") }, `pH: ${b.current_ph} / ${b.target_ph}`),
+        h("p", { class: "muted", ...T("batch_detail_do_text") }, `Dissolved O₂: ${b.dissolved_oxygen} %`),
+        h("p", { class: "muted", ...T("batch_detail_metrics_text") }, `Substrate: ${b.substrate_concentration} g/L  Biomass: ${b.biomass_concentration} g/L  Yield: ${b.product_yield} g/L`),
+        h("p", { class: "muted", ...T("batch_detail_notes_text") }, "Notes: " + (b.notes || "-")),
+        b.photo ? h("img", { src: /^https?:/.test(b.photo) ? b.photo : API.replace(/\/$/, "") + b.photo, alt: "Batch photo", style: "max-width:100%;border-radius:12px", ...T("batch_detail_photo_image") }) : null,
+        canWrite() ? h("div", { class: "row", style: "margin-top:12px" },
+          h("button", { class: "btn", ...T("batch_detail_edit_btn"), onclick: () => { location.hash = `#/batches/${id}/edit`; } }, "Edit"),
+          h("button", { class: "btn ghost", ...T("batch_detail_upload_photo_btn"), onclick: () => photoIn.click() }, "Upload photo"),
+          h("button", { class: "btn danger", ...T("batch_detail_delete_btn"), onclick: del }, "Delete")) : null);
+    }, run);
+    run();
+  };
+
+  function numericForm(fields, prefix) {
+    const out = {};
+    for (const [k, label, , lo, hi] of fields) {
+      const rawv = val(prefix + k).trim(), v = Number(rawv);
+      if (rawv === "" || Number.isNaN(v)) return { error: `${label} must be a number.` };
+      if (v < lo || v > hi) return { error: `${label} must be between ${lo} and ${hi}.` };
+      out[k] = v;
+    }
+    return { out };
+  }
+  const TWIN = [["mu_max", "μmax (1/h)", 0.45, 0.001, 5], ["ks", "Ks (g/L)", 2.5, 0.001, 200], ["y_xs", "Yxs", 0.5, 0.01, 5], ["y_px", "Ypx", 0.35, 0, 5], ["x0", "X0 biomass (g/L)", 1, 0.001, 200],
+    ["s0", "S0 substrate (g/L)", 25, 0, 500], ["p0", "P0 product (g/L)", 0, 0, 500], ["duration", "Duration (h)", 24, 0.5, 240], ["dt", "Step dt (h)", 0.5, 0.05, 4]];
+  views.twin = () => {
+    const res = h("div"), err = h("div");
+    shell("twin", h("h1", T("twin_title_text"), "Digital Twin"), h("div", { class: "muted", ...T("twin_subtitle_text") }, "Monod kinetics, RK4 solver"),
+      h("div", { class: "card", style: "margin-top:10px" }, TWIN.map(([k, label, def]) => field(label, "tw_" + k, def, { num: true, t: `twin_${k}_input` })),
+        h("div", { style: "margin-top:12px" }, h("button", { class: "btn", ...T("twin_run_btn"), onclick: async (e) => {
+          err.replaceChildren();
+          const p = numericForm(TWIN, "tw_"); if (p.error) return err.replaceChildren(errBox(p.error, "twin_error_banner"));
+          e.target.disabled = true; res.replaceChildren(spinner("twin_loading_indicator"));
+          try {
+            const o = p.out, r = await api.simulate({ mu_max: o.mu_max, ks: o.ks, y_xs: o.y_xs, y_px: o.y_px, x0: o.x0, s0: o.s0, p0: o.p0, duration_hours: o.duration, dt: o.dt });
+            res.replaceChildren(h("div", { class: "grid" },
+              kpi("Final biomass X", r.summary.final_X.toFixed(3), "twin_final_x_card", "#2DD4BF"), kpi("Final substrate S", r.summary.final_S.toFixed(3), "twin_final_s_card", "#FBBF24"),
+              kpi("Final product P", r.summary.final_P.toFixed(3), "twin_final_p_card", "#A78BFA"), kpi("Peak growth rate μ", r.summary.peak_growth_rate.toFixed(4), "twin_peak_mu_card", "#FB7185")),
+              h("h2", T("twin_chart_title_text"), "X (biomass), S (substrate), P (product) vs time"), lineChart([r.biomass_X, r.substrate_S, r.product_P], "twin_chart"),
+              legend([[PALETTE[0], "X biomass"], [PALETTE[1], "S substrate"], [PALETTE[2], "P product"]]),
+              h("div", { class: "muted", ...T("twin_legend_text") }, `Series order: X, S, P over ${r.summary.points} points`));
+          } catch (x) { res.replaceChildren(errBox(x.message, "twin_error_banner")); } finally { e.target.disabled = false; }
+        } }, "Run simulation"))), err, res);
+  };
+
+  const AFIE = [["current_temp", "Current temperature (°C)", 30, -10, 120], ["target_temp", "Target temperature (°C)", 30, 0, 100], ["current_ph", "Current pH", 5.5, 0, 14],
+    ["target_ph", "Target pH", 5.5, 0, 14], ["do", "Dissolved oxygen (%)", 45, 0, 100], ["elapsed", "Elapsed hours", 0, 0, 1000]];
+  views.afie = () => {
+    const res = h("div"), ai = h("div");
+    shell("afie", h("h1", T("afie_title_text"), "AFIE & AI"), h("div", { class: "muted", ...T("afie_subtitle_text") }, "Deviation rules and yield recommendations"),
+      h("div", { class: "card", style: "margin-top:10px" }, AFIE.map(([k, label, def]) => field(label, "af_" + k, def, { num: true, t: `afie_${k}_input` })),
+        h("div", { style: "margin-top:12px" }, h("button", { class: "btn", ...T("afie_evaluate_btn"), onclick: async (e) => {
+          const p = numericForm(AFIE, "af_"); if (p.error) return res.replaceChildren(errBox(p.error, "afie_error_banner"));
+          e.target.disabled = true; res.replaceChildren(spinner("afie_loading_indicator"));
+          try {
+            const o = p.out, r = await api.afie({ current_temperature: o.current_temp, target_temperature: o.target_temp, current_ph: o.current_ph, target_ph: o.target_ph, dissolved_oxygen: o.do, elapsed_hours: o.elapsed });
+            res.replaceChildren(h("h2", T("afie_overall_text"), `Overall: ${r.overall_status} (${r.findings_count} findings)`),
+              r.findings.map((f, i) => h("div", { class: "card", style: "margin-bottom:8px", ...T(`afie_finding_${i}_card`) }, sevChip(f.severity, `afie_finding_${i}_severity_text`),
+                h("div", T(`afie_finding_${i}_title_text`), f.title), h("div", { class: "muted" }, f.recommendation))));
+          } catch (x) { res.replaceChildren(errBox(x.message, "afie_error_banner")); } finally { e.target.disabled = false; }
+        } }, "Evaluate"))),
+      res, h("h2", T("afie_ai_title_text"), "AI yield recommendation"),
+      h("div", { class: "card" }, field("Organism", "af_org", "Saccharomyces cerevisiae", { t: "afie_organism_input" }), h("div", { style: "margin-top:12px" },
+        h("button", { class: "btn", ...T("afie_ai_btn"), onclick: async (e) => {
+          const p = numericForm(AFIE, "af_"); if (p.error) return ai.replaceChildren(errBox(p.error, "afie_ai_error_banner"));
+          e.target.disabled = true; ai.replaceChildren(spinner("afie_ai_loading_indicator"));
+          try {
+            const o = p.out, a = await api.ai({ organism: val("af_org").trim() || "Saccharomyces cerevisiae", current_temperature: o.current_temp, target_temperature: o.target_temp, current_ph: o.current_ph, target_ph: o.target_ph, dissolved_oxygen: o.do, substrate_concentration: 20, biomass_concentration: 2.5 });
+            ai.replaceChildren(h("div", { style: "color:#2DD4BF", ...T("afie_ai_source_text") }, "Source: " + a.source), h("div", T("afie_ai_summary_text"), `Risk: ${a.risk_level} • Predicted gain: ${a.predicted_yield_gain_pct}%`),
+              h("p", { class: "muted" }, a.summary), a.recommendations.map((r, i) => h("div", { class: "muted", ...T(`afie_ai_rec_${i}_text`) }, "• " + r)));
+          } catch (x) { ai.replaceChildren(errBox(x.message, "afie_ai_error_banner")); } finally { e.target.disabled = false; }
+        } }, "Get AI recommendation"))), ai);
+  };
+
+  const aState = { sev: "" };
+  views.alerts = () => {
+    const host = h("div");
+    shell("alerts", h("h1", T("alerts_title_text"), "Alerts"), select("Severity", "al_sev", [["", "All"], ["critical", "Critical"], ["warning", "Warning"], ["info", "Info"]], aState.sev, "alerts_severity_dropdown"), host);
+    const sel = document.getElementById("al_sev");
+    sel.onchange = () => { aState.sev = sel.value; run(); };
+    const run = () => loadInto(host, "alerts_loading_indicator", "alerts_error_banner", async (el) => {
+      const d = await api.alerts(aState.sev); await refreshUnread(); updateBadge();
+      if (!d.results.length) return el.append(emptyState("No alerts.", "alerts_empty_text"));
+      const box = h("div", T("alerts_list"));
+      d.results.forEach((a, i) => box.append(h("div", { class: "card", style: "margin-bottom:8px", ...T(`alerts_item_${i}_card`) },
+        h("div", { class: "row sp" }, sevChip(a.severity, `alerts_item_${i}_severity_text`), h("span", { class: "muted", ...T(`alerts_item_${i}_state_text`) }, a.is_read ? "Read" : "Unread")),
+        h("div", { style: "font-weight:600", ...T(`alerts_item_${i}_title_text`) }, a.title), h("div", { class: "muted" }, a.message), h("div", { class: "muted" }, a.recommendation),
+        !a.is_read && canWrite() ? h("button", { class: "btn ghost", style: "margin-top:8px", ...T(`alerts_item_${i}_mark_read_btn`), onclick: async () => {
+          try { await api.markRead(a.id); run(); } catch (x) { host.prepend(errBox(x.message, "alerts_error_banner")); }
+        } }, "Mark read") : null)));
+      el.append(box);
+    }, run);
+    run();
+  };
+
+  views.profile = () => {
+    const host = h("div");
+    shell("profile", h("h1", T("profile_title_text"), "Profile"), host);
+    const run = () => loadInto(host, "profile_loading_indicator", "profile_error_banner", async (el) => {
+      const u = await api.profile(), msg = h("div");
+      el.append(h("div", { class: "card" }, h("div", { class: "muted", ...T("profile_email_text") }, u.email), h("div", { style: "color:#2DD4BF", ...T("profile_role_text") }, "Role: " + u.role),
+        h("div", { class: "muted", ...T("profile_status_text") }, u.is_active ? "Active" : "Inactive")), msg,
+        h("h2", {}, "Edit profile"), h("div", { class: "card" }, field("Full name", "pf_name", u.full_name, { t: "profile_fullname_input" }), field("Organization", "pf_org", u.organization, { t: "profile_org_input" }),
+          field("Bio", "pf_bio", u.bio, { area: true, t: "profile_bio_input" }),
+          h("div", { style: "margin-top:10px" }, h("button", { class: "btn", ...T("profile_save_btn"), onclick: async () => {
+            try { const r = await api.saveProfile({ full_name: val("pf_name").trim(), organization: val("pf_org").trim(), bio: val("pf_bio") }); store.set(store.access, null, Object.assign({}, store.user, { full_name: r.full_name })); msg.replaceChildren(h("div", { class: "ok" }, "Profile saved.")); }
+            catch (x) { msg.replaceChildren(errBox(x.message, "profile_error_banner")); }
+          } }, "Save"))),
+        h("h2", {}, "Change password"), h("div", { class: "card" },
+          field("Current password", "pw_old", "", { type: "password", auto: "current-password", t: "profile_old_password_input" }),
+          field("New password", "pw_new", "", { type: "password", auto: "new-password", t: "profile_new_password_input" }),
+          field("Confirm new password", "pw_conf", "", { type: "password", auto: "new-password", t: "profile_confirm_password_input" }),
+          h("div", { style: "margin-top:10px" }, h("button", { class: "btn ghost", ...T("profile_change_password_btn"), onclick: async () => {
+            try { await api.changePassword({ old_password: val("pw_old"), new_password: val("pw_new"), new_password_confirm: val("pw_conf") }); msg.replaceChildren(h("div", { class: "ok" }, "Password changed.")); ["pw_old", "pw_new", "pw_conf"].forEach((i) => { document.getElementById(i).value = ""; }); }
+            catch (x) { msg.replaceChildren(errBox(x.message, "profile_error_banner")); }
+          } }, "Change password"))));
+      if (isAdmin()) {
+        const us = await api.users(), card = h("div", { class: "card", style: "margin-top:12px", ...T("profile_admin_users_card") }, h("h2", { style: "margin-top:0" }, "Users (admin)"));
+        const next = { viewer: "operator", operator: "admin", admin: "viewer" };
+        us.results.forEach((x, idx) => card.append(h("div", { class: "row sp", style: "margin:6px 0" }, h("span", { class: "muted" }, x.email),
+          h("button", { class: "btn ghost", ...T(`profile_user_${idx}_role_btn`), onclick: async () => {
+            try { await api.setRole(x.id, next[x.role] || "viewer"); run(); } catch (e) { msg.replaceChildren(errBox(e.message, "profile_error_banner")); }
+          } }, x.role))));
+        el.append(card);
+      }
+      el.append(h("div", { style: "margin-top:16px" }, h("button", { class: "btn danger", ...T("profile_logout_btn"), onclick: async () => { await api.logout(); store.clear(); unread = 0; location.hash = "#/login"; } }, "Log out")));
+    }, run);
+    run();
+  };
+
+  // ---------- router ----------
+  function route() {
+    const hash = location.hash.replace(/^#\/?/, "") || "dashboard", parts = hash.split("/");
+    document.querySelectorAll(".dialog").forEach((d) => d.remove());
+    if (parts[0] === "register") return views.register();
+    if (parts[0] === "login") return views.login();
+    if (!store.access) { location.hash = "#/login"; return undefined; }
+    if (unread === 0) refreshUnread().then(updateBadge);
+    if (parts[0] === "batches") {
+      if (parts[1] === "new") return canWrite() ? views.batchForm(null) : (location.hash = "#/batches");
+      if (parts[1] && parts[2] === "edit") return canWrite() ? views.batchForm(parts[1]) : (location.hash = "#/batches");
+      if (parts[1]) return views.batchDetail(parts[1]);
+      return views.batches();
+    }
+    return (views[parts[0]] || views.dashboard)();
+  }
+  window.addEventListener("hashchange", route);
+  route();
+})();

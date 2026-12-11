@@ -3,7 +3,7 @@
   reports/latest/                       replaced every run
   reports/history/build-<run>/          one folder per run (never deleted; oldest dropped only past --max-builds)
   reports/history/index.json            one entry per run
-  index.html                            latest link + history table
+  reports/index.html                    latest link + history table (the site ROOT belongs to the web app, see web/)
 Usage: python scripts/ci/build_pages.py --site <gh-pages checkout> --results "Test Results" --run 42 --base-url <PAGES_BASE_URL>
 """
 import argparse
@@ -48,17 +48,17 @@ def main():
     (rep / "history" / "index.json").write_text(json.dumps(history, indent=2), encoding="utf-8")
     base = a.base_url.rstrip("/")
     rows = "".join(
-        f"<tr><td><a href='reports/history/build-{html.escape(h['run'])}/execution-report.html'>#{html.escape(h['run'])}</a></td>"
+        f"<tr><td><a href='history/build-{html.escape(h['run'])}/execution-report.html'>#{html.escape(h['run'])}</a></td>"
         f"<td>{html.escape(h['date'])}</td><td>{html.escape(h['commit'])}</td><td>{html.escape(h['branch'])}</td>"
         f"<td>{h['executed']}</td><td>{h['passed']}</td><td>{h['failed']}</td><td>{h['skipped']}</td><td>{h['pass_pct']}%</td>"
         f"<td style='color:{'#22c55e' if h['verdict'] == 'PASS' else '#ef4444'}'>{h['verdict']}</td></tr>"
         for h in reversed(history))
-    (site / "index.html").write_text(f"""<!doctype html><html><head><meta charset="utf-8"><title>Ferovia test reports</title>
+    (rep / "index.html").write_text(f"""<!doctype html><html><head><meta charset="utf-8"><title>Ferovia test reports</title>
 <style>body{{font-family:Segoe UI,Arial;background:#060d26;color:#f8fafc;padding:24px}}a{{color:#38bdf8}}h1{{color:#2dd4bf}}
 table{{border-collapse:collapse;width:100%}}th,td{{border:1px solid #24346e;padding:6px 10px;text-align:left}}th{{background:#16224d}}</style></head>
 <body><h1>Ferovia Android E2E reports</h1>
-<p><a href="reports/latest/execution-report.html">Latest execution report</a> |
-<a href="reports/latest/dashboard.html">Dashboard</a> | <a href="reports/latest/trends.html">Trends</a>{(' | ' + html.escape(base)) if base else ''}</p>
+<p><a href="../">Ferovia web app</a> | <a href="latest/execution-report.html">Latest execution report</a> |
+<a href="latest/dashboard.html">Dashboard</a> | <a href="latest/trends.html">Trends</a>{(' | ' + html.escape(base)) if base else ''}</p>
 <h2>History</h2><table><tr><th>Build</th><th>Date</th><th>Commit</th><th>Branch</th><th>Executed</th><th>Passed</th><th>Failed</th><th>Skipped</th><th>Pass %</th><th>Gate</th></tr>{rows}</table>
 </body></html>""", encoding="utf-8")
     (site / ".nojekyll").write_text("", encoding="utf-8")
