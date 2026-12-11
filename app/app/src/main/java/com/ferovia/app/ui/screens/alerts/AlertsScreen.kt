@@ -72,7 +72,7 @@ fun AlertsScreen(vm: AlertsViewModel = hiltViewModel()) {
         FeroviaDropdown("Severity", s.severity, SEVERITY_OPTIONS, "alerts_severity_dropdown", vm::setSeverity)
         LoadState(s.loading, s.error, "alerts") { vm.load() }
         if (!s.loading && s.error == null && s.items.isEmpty()) {
-            Text("No alerts.", color = TextMuted, modifier = Modifier.testTag("alerts_empty_text"))
+            EmptyState("No alerts.", "alerts_empty_text")
         }
         LazyColumn(Modifier.weight(1f).testTag("alerts_list"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(s.items, key = { _, a -> a.id }) { i, a ->

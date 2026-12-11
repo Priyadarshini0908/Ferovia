@@ -7,9 +7,9 @@ import androidx.compose.runtime.Composable
 private val FeroviaDarkColorScheme = darkColorScheme(
     primary = TealPrimary,
     onPrimary = TealOnPrimary,
-    secondary = SkySecondary,
+    secondary = VioletAccent,
     onSecondary = NavyBackground,
-    tertiary = IndigoTertiary,
+    tertiary = AmberAccent,
     background = NavyBackground,
     onBackground = TextPrimary,
     surface = NavySurface,

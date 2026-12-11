@@ -2,6 +2,6 @@
     <style name="Theme.Ferovia" parent="android:Theme.Material.NoActionBar">
         <item name="android:statusBarColor">#060D26</item>
         <item name="android:navigationBarColor">#060D26</item>
-        <item name="android:windowBackground">#060D26</item>
+        <item name="android:windowBackground">@drawable/splash_window</item>
     </style>
 </resources>

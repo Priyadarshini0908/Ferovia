@@ -78,16 +78,17 @@ fun TwinScreen(vm: TwinViewModel = hiltViewModel()) {
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Digital Twin", color = TealPrimary, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.testTag("twin_title_text"))
         Text("Monod kinetics, RK4 solver", color = TextMuted, modifier = Modifier.testTag("twin_subtitle_text"))
+        Illustration(com.ferovia.app.R.drawable.ill_twin, Modifier.fillMaxWidth().height(110.dp))
         TWIN_FIELDS.forEach { f ->
             FeroviaTextField(values[f.key] ?: "", { values[f.key] = it }, f.label, "twin_${f.key}_input", keyboardType = KeyboardType.Decimal)
         }
         FeroviaPrimaryButton("Run simulation", "twin_run_btn", { vm.simulate(values) }, loading = s.loading)
         s.error?.let { FeroviaErrorBanner(it, "twin_error_banner") }
         s.result?.let { r ->
-            KpiCard("Final biomass X", "%.3f".format(r.summary.finalX), "twin_final_x_card")
-            KpiCard("Final substrate S", "%.3f".format(r.summary.finalS), "twin_final_s_card")
-            KpiCard("Final product P", "%.3f".format(r.summary.finalP), "twin_final_p_card")
-            KpiCard("Peak growth rate μ", "%.4f".format(r.summary.peakGrowthRate), "twin_peak_mu_card")
+            KpiCard("Final biomass X", "%.3f".format(r.summary.finalX), "twin_final_x_card", accent = TealPrimary)
+            KpiCard("Final substrate S", "%.3f".format(r.summary.finalS), "twin_final_s_card", accent = AmberAccent)
+            KpiCard("Final product P", "%.3f".format(r.summary.finalP), "twin_final_p_card", accent = VioletAccent)
+            KpiCard("Peak growth rate μ", "%.4f".format(r.summary.peakGrowthRate), "twin_peak_mu_card", accent = CoralAccent)
             SectionTitle("X (biomass), S (substrate), P (product) vs time", "twin_chart_title_text")
             FeroviaLineChart(listOf(r.biomass, r.substrate, r.product), "twin_chart")
             LegendText("Series order: X, S, P over ${r.summary.points} points", tag = "twin_legend_text")

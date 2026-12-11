@@ -60,19 +60,24 @@ fun DashboardScreen(vm: DashboardViewModel = hiltViewModel()) {
         LoadState(s.loading, s.error, "dashboard", vm::load)
         val d = s.data ?: return@Column
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            KpiCard("Total batches", d.totalBatches.toString(), "dashboard_total_card", Modifier.weight(1f))
-            KpiCard("Active", d.activeBatches.toString(), "dashboard_active_card", Modifier.weight(1f))
+            KpiCard("Total batches", d.totalBatches.toString(), "dashboard_total_card", Modifier.weight(1f), TealPrimary)
+            KpiCard("Active", d.activeBatches.toString(), "dashboard_active_card", Modifier.weight(1f), VioletAccent)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            KpiCard("Completed", d.completedBatches.toString(), "dashboard_completed_card", Modifier.weight(1f))
-            KpiCard("Avg yield", "%.1f".format(d.avgProductYield), "dashboard_yield_card", Modifier.weight(1f))
+            KpiCard("Completed", d.completedBatches.toString(), "dashboard_completed_card", Modifier.weight(1f), SkySecondary)
+            KpiCard("Avg yield", "%.1f".format(d.avgProductYield), "dashboard_yield_card", Modifier.weight(1f), AmberAccent)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            KpiCard("Avg temp °C", "%.1f".format(d.avgTemperature), "dashboard_temp_card", Modifier.weight(1f))
-            KpiCard("Avg pH", "%.2f".format(d.avgPh), "dashboard_ph_card", Modifier.weight(1f))
+            KpiCard("Avg temp °C", "%.1f".format(d.avgTemperature), "dashboard_temp_card", Modifier.weight(1f), CoralAccent)
+            KpiCard("Avg pH", "%.2f".format(d.avgPh), "dashboard_ph_card", Modifier.weight(1f), VioletAccent)
         }
         SectionTitle("Batch status", "dashboard_status_title_text")
-        FeroviaBarChart(d.statusBreakdown.values.map { it.toDouble() }, "dashboard_status_chart")
+        FeroviaBarChart(
+            labels = d.statusBreakdown.keys.toList(),
+            values = d.statusBreakdown.values.map { it.toDouble() },
+            colors = d.statusBreakdown.keys.map { statusColor(it) },
+            tag = "dashboard_status_chart",
+        )
         LegendText(d.statusBreakdown.entries.joinToString("  ") { "${it.key}: ${it.value}" }, tag = "dashboard_status_legend_text")
         SectionTitle("Temperature (current vs target)", "dashboard_temp_title_text")
         FeroviaLineChart(listOf(d.temperatureTrend.map { it.current }, d.temperatureTrend.map { it.target }), "dashboard_temp_chart")

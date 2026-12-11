@@ -24,3 +24,9 @@ Private-repo release assets require a signed-in GitHub account with access, so a
 - Open the Render URL `/api/health/` ~2 minutes before the demo (wakes the free instance).
 - Test the QR from a phone not signed into GitHub (mobile data) before presenting.
 - Phone: allow "Install unknown apps" for the browser/Chrome when prompted.
+
+## Replace the APK in an existing release (keeps the QR valid)
+The QR points to `releases/latest/download/ferovia.apk`, so only the asset must be replaced, with the **same file name**:
+- Website: Releases -> `v1.0.0` -> **Edit** (pencil) -> delete the old `ferovia.apk` under assets (x) -> drag the new `dist\ferovia.apk` -> **Update release**.
+- gh CLI: `& "C:\Program Files\GitHub CLI\gh.exe" release upload v1.0.0 dist\ferovia.apk --clobber`
+Then re-scan the QR on a phone and confirm the new look (Poppins font, flask logo) before presenting. Phones that already installed the old APK update in place (same package, same debug key) only if signed with the same debug keystore, i.e. built on this laptop; otherwise uninstall first.

@@ -90,7 +90,7 @@ fun BatchListScreen(
         LoadState(s.loading, s.error, "batches") { vm.load() }
         Text("${s.count} batches", color = TextMuted, modifier = Modifier.testTag("batches_count_text"))
         if (!s.loading && s.error == null && s.items.isEmpty()) {
-            Text("No batches match.", color = TextMuted, modifier = Modifier.testTag("batches_empty_text"))
+            EmptyState("No batches match.", "batches_empty_text")
         }
         LazyColumn(Modifier.weight(1f).testTag("batches_list"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(s.items, key = { _, b -> b.id }) { i, b -> BatchRow(i, b) { onOpen(b.id) } }
@@ -111,8 +111,11 @@ private fun BatchRow(index: Int, b: BatchDto, onClick: () -> Unit) {
     ) {
         Text(b.batchCode, color = TealPrimary, style = MaterialTheme.typography.titleSmall, modifier = Modifier.testTag("batches_item_${index}_code_text"))
         Text(b.name, color = TextPrimary, modifier = Modifier.testTag("batches_item_${index}_name_text"))
-        Text("${b.organism} • ${b.status}", color = TextMuted, style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.testTag("batches_item_${index}_status_text"))
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("${b.organism} • ${b.status}", color = TextMuted, style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.weight(1f).testTag("batches_item_${index}_status_text"))
+            StatusChip(b.status, "batches_item_${index}_status_chip")
+        }
     }
 }
 
@@ -142,6 +145,7 @@ fun BatchDetailScreen(
         Text(b.name, color = TextPrimary, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("batch_detail_name_text"))
         Text("Organism: ${b.organism}", color = TextSecondary, modifier = Modifier.testTag("batch_detail_organism_text"))
         Text("Status: ${b.status}", color = TextSecondary, modifier = Modifier.testTag("batch_detail_status_text"))
+        StatusChip(b.status, "batch_detail_status_chip")
         Text("Volume: ${b.volumeLiters} L", color = TextSecondary, modifier = Modifier.testTag("batch_detail_volume_text"))
         Text("Temperature: ${b.currentTemperature} / ${b.targetTemperature} °C", color = TextSecondary, modifier = Modifier.testTag("batch_detail_temp_text"))
         Text("pH: ${b.currentPh} / ${b.targetPh}", color = TextSecondary, modifier = Modifier.testTag("batch_detail_ph_text"))

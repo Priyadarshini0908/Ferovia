@@ -2,6 +2,7 @@ package com.ferovia.app.ui.screens.auth
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -30,6 +31,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ferovia.app.ui.components.Illustration
 import com.ferovia.app.ui.components.FeroviaErrorBanner
 import com.ferovia.app.ui.components.FeroviaPrimaryButton
 import com.ferovia.app.ui.components.FeroviaTextField
@@ -63,6 +65,10 @@ fun LoginScreen(
             .verticalScroll(rememberScrollState())
             .padding(24.dp),
     ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
+            Illustration(com.ferovia.app.R.drawable.ill_login_header, Modifier.fillMaxWidth().height(130.dp))
+            Illustration(com.ferovia.app.R.drawable.ic_logo, Modifier.height(110.dp))
+        }
         Text(
             text = "Ferovia",
             style = MaterialTheme.typography.headlineMedium,

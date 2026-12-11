@@ -20,3 +20,20 @@ val StatusSuccess = Color(0xFF22C55E)
 val StatusWarning = Color(0xFFF59E0B)
 val StatusCritical = Color(0xFFEF4444)
 val StatusInfo = Color(0xFF38BDF8)
+
+// Vibrant accent palette (background stays navy #060D26)
+val VioletAccent = Color(0xFFA78BFA)
+val AmberAccent = Color(0xFFFBBF24)
+val CoralAccent = Color(0xFFFB7185)
+
+/** Batch status colours: planned / active / paused / completed / aborted. */
+fun statusColor(status: String): Color = when (status.lowercase()) {
+    "planned" -> SkySecondary
+    "active" -> TealPrimary
+    "paused" -> AmberAccent
+    "completed" -> VioletAccent
+    "aborted" -> CoralAccent
+    else -> TextMuted
+}
+
+val ChartPalette = listOf(TealPrimary, AmberAccent, VioletAccent, CoralAccent)

@@ -8,7 +8,20 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.Image
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.sp
+import com.ferovia.app.R
+import com.patrykandpatrick.vico.compose.axis.axisGuidelineComponent
+import com.patrykandpatrick.vico.compose.axis.axisLabelComponent
+import com.patrykandpatrick.vico.compose.axis.axisLineComponent
+import com.patrykandpatrick.vico.compose.chart.line.lineSpec
+import com.patrykandpatrick.vico.compose.component.lineComponent
+import com.patrykandpatrick.vico.core.axis.AxisPosition
+import com.patrykandpatrick.vico.core.axis.formatter.AxisValueFormatter
+import com.patrykandpatrick.vico.core.chart.column.ColumnChart
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
@@ -24,18 +37,43 @@ import com.patrykandpatrick.vico.core.entry.ChartEntryModelProducer
 import com.patrykandpatrick.vico.core.entry.FloatEntry
 
 @Composable
-fun KpiCard(label: String, value: String, tag: String, modifier: Modifier = Modifier) {
+fun KpiCard(label: String, value: String, tag: String, modifier: Modifier = Modifier, accent: Color = TealPrimary) {
+    val shape = RoundedCornerShape(16.dp)
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(NavySurface)
-            .border(1.dp, NavyBorder, RoundedCornerShape(14.dp))
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.55f), NavySurface)))
+            .border(1.dp, accent.copy(alpha = 0.6f), shape)
             .padding(14.dp)
             .semantics(mergeDescendants = true) {}
             .testTag(tag),
     ) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = TextMuted)
-        Text(value, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold), color = TealPrimary)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+        Text(value, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold), color = TextPrimary)
+    }
+}
+
+/** Status-coloured pill (planned / active / paused / completed / aborted). */
+@Composable
+fun StatusChip(status: String, tag: String, modifier: Modifier = Modifier) {
+    val c = statusColor(status)
+    Box(
+        modifier.clip(RoundedCornerShape(50)).background(c.copy(alpha = 0.18f))
+            .border(1.dp, c, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 3.dp).testTag(tag),
+    ) { Text(status.uppercase(), color = c, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)) }
+}
+
+/** Decorative illustration (no contentDescription: not exposed to accessibility / test trees). */
+@Composable
+fun Illustration(resId: Int, modifier: Modifier = Modifier) {
+    Image(painterResource(resId), contentDescription = null, modifier = modifier)
+}
+
+@Composable
+fun EmptyState(text: String, tag: String) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Illustration(R.drawable.ill_empty, Modifier.size(width = 160.dp, height = 120.dp))
+        Text(text, color = TextMuted, modifier = Modifier.padding(top = 8.dp).testTag(tag))
     }
 }
 
@@ -107,9 +145,12 @@ fun SeverityChip(severity: String, tag: String) {
 private fun entries(values: List<Double>): List<FloatEntry> =
     values.mapIndexed { i, v -> FloatEntry(i.toFloat(), v.toFloat()) }
 
+@Composable
+private fun axisText() = axisLabelComponent(color = TextMuted, textSize = 10.sp)
+
 /** Multi-series line chart (Vico). Each series is a list of y values indexed by x position. */
 @Composable
-fun FeroviaLineChart(series: List<List<Double>>, tag: String, modifier: Modifier = Modifier) {
+fun FeroviaLineChart(series: List<List<Double>>, tag: String, modifier: Modifier = Modifier, colors: List<Color> = ChartPalette) {
     val producer = remember { ChartEntryModelProducer() }
     LaunchedEffect(series) {
         if (series.isNotEmpty() && series.all { it.isNotEmpty() }) {
@@ -119,10 +160,10 @@ fun FeroviaLineChart(series: List<List<Double>>, tag: String, modifier: Modifier
     Box(modifier.fillMaxWidth().height(200.dp).testTag(tag)) {
         if (series.isNotEmpty() && series.all { it.isNotEmpty() }) {
             Chart(
-                chart = lineChart(),
+                chart = lineChart(lines = series.indices.map { lineSpec(lineColor = colors[it % colors.size]) }),
                 chartModelProducer = producer,
-                startAxis = rememberStartAxis(),
-                bottomAxis = rememberBottomAxis(),
+                startAxis = rememberStartAxis(label = axisText(), axis = axisLineComponent(color = NavyBorder, brush = null), guideline = axisGuidelineComponent(color = NavyBorder.copy(alpha = 0.5f))),
+                bottomAxis = rememberBottomAxis(label = axisText(), axis = axisLineComponent(color = NavyBorder, brush = null), guideline = null),
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
@@ -131,17 +172,33 @@ fun FeroviaLineChart(series: List<List<Double>>, tag: String, modifier: Modifier
     }
 }
 
+/**
+ * Bar chart with one named bar per category (x-axis shows [labels]) and one colour per bar.
+ * Vico colours columns per series, so each bar is its own series, stacked at its own x position.
+ */
 @Composable
-fun FeroviaBarChart(values: List<Double>, tag: String, modifier: Modifier = Modifier) {
+fun FeroviaBarChart(labels: List<String>, values: List<Double>, colors: List<Color>, tag: String, modifier: Modifier = Modifier) {
     val producer = remember { ChartEntryModelProducer() }
-    LaunchedEffect(values) { if (values.isNotEmpty()) producer.setEntries(listOf(entries(values))) }
-    Box(modifier.fillMaxWidth().height(200.dp).testTag(tag)) {
+    LaunchedEffect(values) {
+        if (values.isNotEmpty()) {
+            producer.setEntries(values.indices.map { bar ->
+                values.indices.map { x -> FloatEntry(x.toFloat(), if (x == bar) values[x].toFloat() else 0f) }
+            })
+        }
+    }
+    val formatter = remember(labels) {
+        AxisValueFormatter<AxisPosition.Horizontal.Bottom> { v, _ -> labels.getOrNull(v.toInt())?.replaceFirstChar { it.uppercase() } ?: "" }
+    }
+    Box(modifier.fillMaxWidth().height(220.dp).testTag(tag)) {
         if (values.isNotEmpty()) {
             Chart(
-                chart = columnChart(),
+                chart = columnChart(
+                    columns = values.indices.map { lineComponent(color = colors[it % colors.size], thickness = 28.dp) },
+                    mergeMode = ColumnChart.MergeMode.Stack,
+                ),
                 chartModelProducer = producer,
-                startAxis = rememberStartAxis(),
-                bottomAxis = rememberBottomAxis(),
+                startAxis = rememberStartAxis(label = axisText(), axis = axisLineComponent(color = NavyBorder, brush = null), guideline = axisGuidelineComponent(color = NavyBorder.copy(alpha = 0.5f))),
+                bottomAxis = rememberBottomAxis(label = axisText(), valueFormatter = formatter, axis = axisLineComponent(color = NavyBorder, brush = null), guideline = null),
                 modifier = Modifier.fillMaxSize(),
             )
         } else Text("No data", color = TextMuted, modifier = Modifier.align(Alignment.Center))
