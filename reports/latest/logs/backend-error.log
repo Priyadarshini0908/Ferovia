@@ -1,0 +1,6 @@
+[2026-12-11 13:54:35 +0000] [2300] [INFO] Starting gunicorn 23.0.0
+[2026-12-11 13:54:35 +0000] [2300] [INFO] Listening at: http://0.0.0.0:8000 (2300)
+[2026-12-11 13:54:35 +0000] [2300] [INFO] Using worker: sync
+[2026-12-11 13:54:35 +0000] [2304] [INFO] Booting worker with pid: 2304
+[2026-12-11 13:54:35 +0000] [2305] [INFO] Booting worker with pid: 2305
+[2026-12-11 13:54:35 +0000] [2306] [INFO] Booting worker with pid: 2306
