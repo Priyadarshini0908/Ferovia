@@ -1,0 +1,52 @@
+name: Load Test (k6)
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenario: { description: "baseline | stress | spike | endurance | all", default: "baseline", required: true }
+      target: { description: "ci-local (default) or render", default: "ci-local", required: true }
+  schedule:
+    - cron: "0 3 * * 0" # weekly (baseline+stress+spike; endurance only via dispatch)
+
+permissions:
+  contents: read
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: backend/requirements.txt }
+      - name: Install k6
+        run: curl -sSL "https://github.com/grafana/k6/releases/download/v2.4.0/k6-v2.4.0-linux-amd64.tar.gz" | sudo tar -xz --strip-components=1 -C /usr/local/bin k6-v2.4.0-linux-amd64/k6
+      - name: Credentials
+        run: |
+          pw="${{ secrets.SEED_ADMIN_PASSWORD }}"; [ -z "$pw" ] && pw="Load-Admin-Pass-1!"
+          echo "::add-mask::$pw"; echo "SEED_ADMIN_PASSWORD=$pw" >> "$GITHUB_ENV"
+          echo "SEED_OPERATOR_PASSWORD=${pw}o" >> "$GITHUB_ENV"; echo "SEED_VIEWER_PASSWORD=${pw}v" >> "$GITHUB_ENV"
+          echo "DJANGO_SECRET_KEY=$(python -c 'import secrets;print(secrets.token_urlsafe(50))')" >> "$GITHUB_ENV"
+      - name: Start CI-local backend (gunicorn, relaxed throttles, throwaway SQLite)
+        if: github.event.inputs.target != 'render'
+        run: bash scripts/ci/start_backend.sh
+      - name: Run k6 scenarios
+        env:
+          TARGET_URL: ${{ github.event.inputs.target == 'render' && vars.TARGET_URL || 'http://127.0.0.1:8000' }}
+          WRITE: ${{ github.event.inputs.target == 'render' && '0' || '1' }}
+        run: |
+          mkdir -p load-tests/results
+          sc="${{ github.event.inputs.scenario || 'all' }}"
+          [ "$sc" = "all" ] && sc="baseline stress spike"
+          for s in $sc; do
+            k6 run -e SCENARIO=$s -e WRITE=$WRITE --summary-export "load-tests/results/$s.json" load-tests/scenarios.js | tee "load-tests/results/$s.log" || true
+          done
+      - name: Performance report
+        if: always()
+        run: python scripts/perf/generate_report.py load-tests/results "Vulnerability Test Results/performance-report.md" "GitHub-hosted ubuntu-latest runner; target=${{ github.event.inputs.target || 'ci-local' }}; gunicorn 3 workers; SQLite"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: load-test-results, path: "load-tests/results\nVulnerability Test Results/performance-report.md", retention-days: 30 }
+      - name: Step summary
+        if: always()
+        run: cat "Vulnerability Test Results/performance-report.md" >> "$GITHUB_STEP_SUMMARY"
