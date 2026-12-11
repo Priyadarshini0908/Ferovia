@@ -231,3 +231,12 @@
 - Docs: docs/SCIENCE.md Part B (equations, every parameter + unit, assumptions, preset tables generated from code, verification).
 - Verified: backend pytest 155 passed (32 new twin tests); smoke_live.py 115/115 vs a LOCAL seeded backend; jsdom web smoke 58/58 (10 new twin checks) vs local backend; Android testDebugUnitTest 18 passed + assembleDebug.
 - NOT verified: new endpoints are not on Render until pushed; Android UI not run on a device; web only in jsdom; Appium still 0.
+
+## Reconciliation of Part B with docs/SCIENTIFIC_SPEC.md (master spec)
+- Removed from the simulator: fed-batch/feeding/volume balance, Haldane inhibition, dissolved-oxygen term, Rosso pH, Baranyi lag, catabolite repression, dilution. Reason: not in the spec and not verified end to end. Kept: base Monod and the spec's extended model (alpha(t)=1-exp(-t/lambda), Rosso CTMI temperature, kd, m, Luedeking-Piret a/b), batch mode only.
+- Page renamed "Kinetic Simulator" (web + Android) until parameter fitting exists (Part 6). Endpoint paths unchanged for compatibility. The UI states that pH and DO are not in the model.
+- Presets are now 3 batch presets (yeast, E. coli, Penicillium); the old fed-batch preset keys no longer exist.
+- Removed test ids that I had added in Part B for the removed features: `twin_feed_mode_dropdown`, `twin_final_v_card` (TEST_IDS 198 -> 197); added `twin_model_dropdown`. No pre-Part-B tag was removed.
+- docs/SCIENCE.md Part B rewritten to match the code; README got a Limitations section.
+- Verified: backend pytest 150 passed (27 simulator tests); Android 18... unit tests + assembleDebug OK; local smoke_live 115/115 (--roles); jsdom web smoke 60/60. NOT verified: Android UI on a device, real browser, Render (not pushed).
+- Status of earlier requests as found in the code: half-cut image fix NOT done (web `object-fit: cover` with fixed heights and Android `ContentScale.Crop` remain; assets/images SVGs do not exist in the repo); KPI "context cards": NOT built (only the Part A glossary dialog exists); cross-page/phone-web sync: done for data (5 s poll, ETag), not device-tested.

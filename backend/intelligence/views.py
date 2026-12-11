@@ -242,22 +242,26 @@ class TwinV2PresetsView(APIView):
 
     def get(self, request):
         presets = [
-            {"key": k, "label": p["label"], "organism": p["organism"], "description": p["description"],
-             "params": p["params"], "profiles": p.get("profiles")}
+            {"key": k, "label": p["label"], "organism": p["organism"], "description": p["description"], "params": p["params"]}
             for k, p in twin_v2.PRESETS.items()
         ]
         return Response({
             "presets": presets,
             "defaults": twin_v2.DEFAULTS,
             "parameters": {k: {"unit": u, "meaning": m} for k, (u, m) in twin_v2.PARAMETER_DOC.items()},
+            "notes": [
+                "Batch mode only: no feeding, no volume change.",
+                "pH and dissolved oxygen are NOT part of the model.",
+                "Preset values are typical literature-style defaults, not fitted to your strain.",
+            ],
         })
 
 
 class TwinV2SimulateView(APIView):
-    """Digital Twin v2 (RK4): Rosso cardinal T/pH, Haldane, dual-Monod O2, Baranyi lag, death, maintenance,
-    Luedeking-Piret + catabolite repression, batch / constant-feed / exponential-feed fed-batch.
+    """Kinetic Simulator (batch mode): base or extended model, RK4.
 
     Precedence of inputs: defaults < preset < measured batch readings (if batch_id) < explicit request values.
+    Temperature readings drive the extended model only; pH and dissolved oxygen are not used by any model.
     """
 
     permission_classes = [IsAuthenticated]
@@ -270,7 +274,6 @@ class TwinV2SimulateView(APIView):
         batch_id = data.pop("batch_id", None)
         use_readings = data.pop("use_readings", True)
         preset_name = (data.pop("preset", None) or "").strip()
-        explicit_profiles = data.pop("profiles", {}) or {}
         cleared = data.pop("clear", []) or []
 
         params: dict = {}
@@ -282,7 +285,6 @@ class TwinV2SimulateView(APIView):
             except ValueError as exc:
                 raise ValidationError({"preset": str(exc)})
             params.update(preset["params"])
-            profiles.update({k: [tuple(x) for x in v] for k, v in (preset.get("profiles") or {}).items()})
 
         measured = None
         if batch_id is not None:
@@ -292,39 +294,29 @@ class TwinV2SimulateView(APIView):
                 source = "readings"
                 params.update(
                     x0=max((pts[0].od600 * science.OD_TO_DCW) if pts[0].od600 is not None else batch.biomass_concentration, 0.001),
-                    s0=pts[0].glucose_g_l, p0=pts[0].product_g_l, v0=pts[0].volume_l,
-                    duration_hours=max(pts[-1].t, 0.5),
+                    s0=pts[0].glucose_g_l, p0=pts[0].product_g_l, duration_hours=max(pts[-1].t, 0.5),
                 )
                 params["dt"] = max(params.get("dt", twin_v2.DEFAULTS["dt"]), params["duration_hours"] / twin_v2.MAX_STEPS, 0.01)
                 profiles["temperature"] = [(p.t, p.temperature) for p in pts]
-                profiles["ph"] = [(p.t, p.ph) for p in pts]
-                profiles["dissolved_oxygen"] = [(p.t, p.dissolved_oxygen) for p in pts]
                 measured = {
                     "time_hours": [round(p.t, 4) for p in pts],
                     "biomass_X": [None if p.od600 is None else round(p.od600 * science.OD_TO_DCW, 4) for p in pts],
                     "substrate_S": [p.glucose_g_l for p in pts],
                     "product_P": [p.product_g_l for p in pts],
                     "temperature": [p.temperature for p in pts],
-                    "ph": [p.ph for p in pts],
-                    "dissolved_oxygen": [p.dissolved_oxygen for p in pts],
                 }
             else:
                 source = "batch_fields"
                 params.update(
                     x0=max(batch.biomass_concentration, 0.001), s0=batch.substrate_concentration, p0=batch.product_yield,
-                    v0=batch.volume_liters, temperature=batch.current_temperature, ph=batch.current_ph,
-                    dissolved_oxygen=batch.dissolved_oxygen,
+                    temperature=batch.current_temperature,
                 )
         params.update(data)
-        for key in cleared:
-            params[key] = None
-            if key in ("temperature", "ph"):
-                profiles.pop(key, None)
-        for env_key in ("temperature", "ph", "dissolved_oxygen"):   # an explicit constant beats a preset/readings profile
-            if data.get(env_key) is not None:
-                profiles.pop(env_key, None)
-        for k, v in explicit_profiles.items():
-            profiles[k] = [tuple(x) for x in v]
+        if "temperature" in cleared:
+            params["temperature"] = None
+            profiles.pop("temperature", None)
+        if data.get("temperature") is not None:   # an explicit constant beats the measured profile
+            profiles.pop("temperature", None)
 
         try:
             sim = twin_v2.simulate(params, profiles)

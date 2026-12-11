@@ -64,3 +64,12 @@ Browser client (same backend, same navy theme): https://priyadarshini0908.github
 ## Project Status
 
 See [`PROGRESS.md`](PROGRESS.md) for current phase status, executed commands, real outputs, and pending manual steps.
+
+
+## Limitations (what the code does NOT do)
+- The simulator ("Kinetic Simulator") is **batch mode only**, one limiting substrate, constant volume. Fed-batch (feed term + volume balance) is not modelled.
+- No Haldane substrate inhibition and no kLa oxygen transfer; **pH and dissolved oxygen are recorded and charted but are not part of the kinetic model**. Temperature enters only the extended model (Rosso CTMI).
+- Parameters are **not fitted to data yet**: presets are typical literature-style values (not validated), and the RMSE shown against recorded samples is descriptive only. The page will be renamed "Digital Twin" only when parameter fitting works.
+- Readings and samples are entered by hand or by CSV; there is no live sensor stream (ESP32 + MQTT is future work). Charts show "recorded" data.
+- AFIE rules and AI suggestions are advisory only and are not validated by plant trials; nothing changes a batch automatically.
+- See `docs/SCIENCE.md` for the equations and `PROGRESS.md` for what is verified and what is not.

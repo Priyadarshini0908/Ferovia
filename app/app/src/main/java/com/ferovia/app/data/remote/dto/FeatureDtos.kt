@@ -230,7 +230,7 @@ data class GlossaryTermDto(val term: String = "", val unit: String = "", val def
 
 data class GlossaryDto(val terms: List<GlossaryTermDto> = emptyList())
 
-// ---- Digital Twin v2 (POST /api/digital-twin/v2/simulate/, GET /api/digital-twin/v2/presets/) ----
+// ---- Kinetic Simulator, batch mode (POST /api/digital-twin/v2/simulate/, GET /api/digital-twin/v2/presets/) ----
 data class TwinPresetDto(
     val key: String = "",
     val label: String = "",
@@ -245,11 +245,10 @@ data class TwinV2Summary(
     @SerializedName("final_X") val finalX: Double = 0.0,
     @SerializedName("final_S") val finalS: Double = 0.0,
     @SerializedName("final_P") val finalP: Double = 0.0,
-    @SerializedName("final_V") val finalV: Double = 0.0,
     @SerializedName("peak_growth_rate") val peakGrowthRate: Double = 0.0,
     val titre: Double? = null,
     val productivity: Double? = null,
-    @SerializedName("yp_s_mass") val ypS: Double? = null,
+    @SerializedName("yp_s") val ypS: Double? = null,
     val points: Int = 0,
 )
 
@@ -272,11 +271,8 @@ data class TwinV2Dto(
     @SerializedName("biomass_X") val biomass: List<Double> = emptyList(),
     @SerializedName("substrate_S") val substrate: List<Double> = emptyList(),
     @SerializedName("product_P") val product: List<Double> = emptyList(),
-    @SerializedName("volume_L") val volume: List<Double> = emptyList(),
     val mu: List<Double> = emptyList(),
-    @SerializedName("lag_factor") val lagFactor: List<Double> = emptyList(),
     val temperature: List<Double> = emptyList(),
-    val ph: List<Double> = emptyList(),
     val summary: TwinV2Summary = TwinV2Summary(),
     @SerializedName("inputs_source") val inputsSource: String = "parameters",
     val measured: TwinMeasured? = null,
