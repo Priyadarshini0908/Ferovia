@@ -1,12 +1,10 @@
 """Kinetic Simulator (batch mode): closed-form checks of every model term, mass balance, base == v1 Monod, presets, API."""
 
 import math
-from datetime import datetime, timedelta, timezone as dt_tz
-
 import pytest
 from rest_framework.test import APIClient
 
-from batches.models import Batch, BatchReading
+from batches.models import Batch, Reading, Sample
 from core.models import User, UserRole
 from intelligence import twin_v2 as m
 from intelligence.digital_twin import simulate_monod_rk4
@@ -220,16 +218,13 @@ def test_simulate_validation_and_removed_fields_rejected_or_ignored(viewer):
 @pytest.mark.django_db
 def test_simulate_from_batch_readings_overlays_measured_and_reports_fit(viewer):
     b = Batch.objects.create(batch_code="TW1", name="tw", organism="Saccharomyces cerevisiae", target_temperature=30, target_ph=5)
-    t0 = datetime(2026, 1, 1, tzinfo=dt_tz.utc)
     rows = [(0, 30.0, 5.0, 80, 2.0, 60.0, 0.0), (6, 30.5, 5.1, 60, 6.0, 45.0, 6.0), (12, 31.0, 5.0, 40, 14.0, 20.0, 18.0), (18, 30.0, 5.0, 40, 20.0, 5.0, 28.0)]
-    BatchReading.objects.bulk_create(
-        BatchReading(batch=b, timestamp=t0 + timedelta(hours=h), temperature=t, ph=p, dissolved_oxygen=do, od600=od, glucose_g_l=g, product_g_l=pr, volume_l=100)
-        for h, t, p, do, od, g, pr in rows
-    )
+    Reading.objects.bulk_create(Reading(batch=b, time_h=h, temperature_c=t, ph=p, do_pct=do) for h, t, p, do, od, g, pr in rows)
+    Sample.objects.bulk_create(Sample(batch=b, time_h=h, od600=od, substrate_g_l=g, product_g_l=pr) for h, t, p, do, od, g, pr in rows)
     d = viewer.post("/api/digital-twin/v2/simulate/", {"batch_id": b.id, "model": "extended", "mu_opt": 0.4, "ks": 1.0, "y_xs": 0.1, "alpha": 4.0}, format="json").json()
     assert d["inputs_source"] == "readings"
     p = d["parameters"]
-    assert (p["x0"], p["s0"], p["p0"]) == (0.8, 60.0, 0.0)                         # od600 2.0 * 0.4 g/L per OD
+    assert (p["x0"], p["s0"], p["p0"]) == (0.8, 60.0, 0.0)                         # od600 2.0 * gDCW_per_OD 0.4 g/L per OD (S. cerevisiae preset)
     assert d["time_hours"][-1] == 18.0
     assert d["temperature"][0] == 30.0 and max(d["temperature"]) == pytest.approx(31.0, abs=0.01)   # extended model follows the measured T
     assert "ph" not in d and "dissolved_oxygen" not in d                             # pH / DO readings are not model inputs

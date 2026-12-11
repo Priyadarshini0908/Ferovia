@@ -238,5 +238,12 @@
 - Presets are now 3 batch presets (yeast, E. coli, Penicillium); the old fed-batch preset keys no longer exist.
 - Removed test ids that I had added in Part B for the removed features: `twin_feed_mode_dropdown`, `twin_final_v_card` (TEST_IDS 198 -> 197); added `twin_model_dropdown`. No pre-Part-B tag was removed.
 - docs/SCIENCE.md Part B rewritten to match the code; README got a Limitations section.
-- Verified: backend pytest 150 passed (27 simulator tests); Android 18... unit tests + assembleDebug OK; local smoke_live 115/115 (--roles); jsdom web smoke 60/60. NOT verified: Android UI on a device, real browser, Render (not pushed).
+- Verified: backend pytest 150 passed (27 simulator tests); Android 18 unit tests + assembleDebug OK; local smoke_live 115/115 (--roles); jsdom web smoke 60/60. NOT verified: Android UI on a device, real browser, Render (not pushed).
 - Status of earlier requests as found in the code: half-cut image fix NOT done (web `object-fit: cover` with fixed heights and Android `ContentScale.Crop` remain; assets/images SVGs do not exist in the repo); KPI "context cards": NOT built (only the Part A glossary dialog exists); cross-page/phone-web sync: done for data (5 s poll, ETag), not device-tested.
+
+## Part 2 - data model (overnight run)
+- Added `Organism` (6 seeded typical presets, Admin-editable via `/api/organisms/`), `Reading` (online), `Sample` (offline), `KineticFit` (table + read-only endpoint only), new Batch fields (organism FK, substrate_name, S0, X0, mode, DO setpoint, computed phase). `product_yield` is now read-only and derived from the latest sample.
+- Legacy `BatchReading` migrated by data migration 0006 (tested with a real migration test) and deleted in 0007: one model family, no parallel copies. Readings/samples have API, bulk POST, CSV import, admin, and are in the `/api/sync/` token.
+- Seeded demo series now produce readings every 0.5 h and lab samples every 2 h (synthetic data).
+- Verified: backend pytest 155 passed; local smoke_live 127/127 (--roles) after migrating the previous local DB (real legacy data) and re-seeding; jsdom web smoke 60/60; Android 19 unit tests + assembleDebug OK.
+- NOT done: phone/web screens for organism choice, sample entry, fit display; Part 1 items (AuditLog, registration approval, Cloudinary) are outside the overnight order and not started; KineticFit is never filled (Part 6).

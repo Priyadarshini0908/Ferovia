@@ -289,21 +289,21 @@ class TwinV2SimulateView(APIView):
         measured = None
         if batch_id is not None:
             batch = get_object_or_404(Batch, pk=batch_id)
-            pts = science.to_points(batch.readings.all()) if use_readings else []
-            if pts:
+            samples = [x for x in batch.samples.all() if x.biomass_value is not None and x.substrate_g_l is not None and x.product_g_l is not None] if use_readings else []
+            online = list(batch.online_readings.all()) if use_readings else []
+            if samples:
+                first = samples[0]
                 source = "readings"
-                params.update(
-                    x0=max((pts[0].od600 * science.OD_TO_DCW) if pts[0].od600 is not None else batch.biomass_concentration, 0.001),
-                    s0=pts[0].glucose_g_l, p0=pts[0].product_g_l, duration_hours=max(pts[-1].t, 0.5),
-                )
+                params.update(x0=max(first.biomass_value, 0.001), s0=first.substrate_g_l, p0=first.product_g_l, duration_hours=max(samples[-1].time_h, 0.5))
                 params["dt"] = max(params.get("dt", twin_v2.DEFAULTS["dt"]), params["duration_hours"] / twin_v2.MAX_STEPS, 0.01)
-                profiles["temperature"] = [(p.t, p.temperature) for p in pts]
+                if online:
+                    profiles["temperature"] = [(r.time_h, r.temperature_c) for r in online]
                 measured = {
-                    "time_hours": [round(p.t, 4) for p in pts],
-                    "biomass_X": [None if p.od600 is None else round(p.od600 * science.OD_TO_DCW, 4) for p in pts],
-                    "substrate_S": [p.glucose_g_l for p in pts],
-                    "product_P": [p.product_g_l for p in pts],
-                    "temperature": [p.temperature for p in pts],
+                    "time_hours": [round(x.time_h, 4) for x in samples],
+                    "biomass_X": [round(x.biomass_value, 4) for x in samples],
+                    "substrate_S": [x.substrate_g_l for x in samples],
+                    "product_P": [x.product_g_l for x in samples],
+                    "biomass_estimated": [x.biomass_estimated for x in samples],
                 }
             else:
                 source = "batch_fields"

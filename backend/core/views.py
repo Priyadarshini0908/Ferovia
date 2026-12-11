@@ -158,7 +158,15 @@ class SyncView(APIView):
         from batches.models import Batch
         from intelligence.models import Alert
 
+        from batches.models import KineticFit, Organism, Reading, Sample
+
         b = Batch.objects.aggregate(n=Count("id"), last=Max("updated_at"))
+        series = {
+            "readings": Reading.objects.aggregate(n=Count("id"), last=Max("updated_at")),
+            "samples": Sample.objects.aggregate(n=Count("id"), last=Max("updated_at")),
+            "fits": KineticFit.objects.aggregate(n=Count("id"), last=Max("updated_at")),
+            "organisms": Organism.objects.aggregate(n=Count("id"), last=Max("updated_at")),
+        }
         a = Alert.objects.aggregate(n=Count("id"), last_u=Max("updated_at"), last_c=Max("created_at"))
         unread = Alert.objects.filter(is_read=False).count()
         alerts_last = self._latest(a["last_u"], a["last_c"])
@@ -166,6 +174,7 @@ class SyncView(APIView):
         resources = {
             "batches": {"count": b["n"], "last_updated": b["last"]},
             "alerts": {"count": a["n"], "unread": unread, "last_updated": alerts_last},
+            **{k: {"count": v["n"], "last_updated": v["last"]} for k, v in series.items()},
             "profile": {"last_updated": me.updated_at, "role": me.role, "active": me.is_active},
         }
         if me.role == "admin":

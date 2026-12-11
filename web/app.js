@@ -438,7 +438,7 @@
   const NUMS = [["volume_liters", "Volume (L)", 0.1, 500000, "500", "volume"], ["target_temperature", "Target temperature (°C)", 0, 100, "30", "target_temp"],
     ["current_temperature", "Current temperature (°C)", -10, 120, "30", "current_temp"], ["target_ph", "Target pH", 0, 14, "5.5", "target_ph"], ["current_ph", "Current pH", 0, 14, "5.5", "current_ph"],
     ["dissolved_oxygen", "Dissolved oxygen (%)", 0, 100, "45", "do"], ["substrate_concentration", "Substrate (g/L)", 0, 1000, "20", "substrate"],
-    ["biomass_concentration", "Biomass (g/L)", 0, 500, "1", "biomass"], ["product_yield", "Product yield (g/L)", 0, 500, "0", "yield"]];
+    ["biomass_concentration", "Biomass (g/L)", 0, 500, "1", "biomass"], ["product_yield", "Product titre (g/L), derived from samples (read-only)", 0, 500, "0", "yield"]];
 
   views.batchForm = async (id) => {
     const err = h("div"); let b = { batch_code: "", name: "", organism: "", status: "planned", notes: "" };

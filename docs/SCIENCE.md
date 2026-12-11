@@ -233,3 +233,26 @@ Without readings the batch's current fields are used (`inputs_source: "batch_fie
 ## B7. Tests
 `backend/intelligence/test_twin_v2.py` (27 tests): the closed forms above, base == v1, extended == base at neutral settings, preset physics (yeast Yp/s <= 0.511 g/g, penicillin non-growth-associated), a test that removed features (pH, DO, feed, Haldane) are absent, and API validation/readings/clear.
 Android `TwinV2BodyTest`, web jsdom checks and `scripts/smoke_live.py` cover the clients and deployment.
+
+
+# Data model (spec Part 2)
+
+| Model | Purpose | Key fields (units) |
+|---|---|---|
+| `Organism` | Admin-editable preset, API `/api/organisms/` (everyone reads, Admin writes) | name, type, oxygen_requirement, T_min/T_opt/T_max (deg C), pH_min/pH_opt/pH_max, DO_min (% air sat.), do_alerts, mu_max (1/h), Ks (g/L), Yxs (g/g), Ypx (g/g), kd (1/h), m (g/g/h), a (g/g), b (g/g/h), lambda (h), product_name, theoretical_Yps (g/g), gDCW_per_OD (g/L per AU) |
+| `Batch` | one run | organism (text) + `organism_ref` FK, substrate_name, `s0_g_l`, `x0_g_l` (g/L), volume_liters (L), mode (batch / fed-batch; **only batch is modelled**), target_temperature / target_ph / `setpoint_do`, started_at / ended_at, computed `phase`, `product_yield` (g/L, **read-only**: the latest sample titre) |
+| `Reading` | online probe series, `/api/batches/<id>/readings/` | time_h (h), temperature_c (deg C), pH, do_pct (% air sat.), agitation_rpm (rpm, optional), source (manual/csv/sensor) |
+| `Sample` | offline lab analysis, `/api/batches/<id>/samples/` | time_h (h), biomass_g_l (g DCW/L), biomass_method (OD600/DCW), od600 (AU), substrate_g_l, product_g_l (g/L), method_note |
+| `KineticFit` | fit result, read-only `/api/batches/<id>/fits/` | model, parameters + standard_errors, R2 X/S/P, RMSE, AIC, n_samples, status (ok / insufficient data / poor fit). **The table exists; nothing fills it yet (Part 6 not implemented).** |
+
+Presets are **typical textbook defaults, not fitted to a strain** (stored note: "typical defaults, edit for your strain"). Notes on the seeded values:
+* T_min/T_max are Rosso growth limits; pH_min..pH_max is the acceptable control range for alerts (yeast 4.5-5.5, *A. niger* production phase < 3).
+* Yeast and *Lactobacillus* have `do_alerts = false` (facultative ethanol phase / microaerophilic): DO rules are skipped. DO_min is 30 % for the aerobic organisms.
+* theoretical_Yps: ethanol 0.511 (Gay-Lussac), citric acid 1.067 (anhydrous, from glucose), lactic acid 1.0 (homolactic); **empty** for protein, enzyme and penicillin, where no simple stoichiometric maximum exists, so no "above theoretical" check is made there.
+* *Penicillium* is filamentous: OD600 is unreliable, prefer DCW samples.
+
+Biomass: a Sample with only OD600 gets `biomass_value = OD600 x gDCW_per_OD` and `biomass_estimated = true` (apps must label it "estimated").
+Defaults on batch creation: if the caller does not give them, target temperature / pH come from the organism's T_opt / pH_opt, S0 and X0 from the substrate / biomass fields. Batches are linked to a preset by keyword match on the free-text organism name (unmatched organisms, e.g. *Pichia pastoris*, stay unlinked and use generic fallbacks).
+
+**Migration from the old BatchReading** (`0006`): every old reading became one online Reading and one Sample (OD600, glucose -> substrate, product); the old per-reading volume was dropped (batch mode: constant volume), times are hours from the batch's first reading; then the `BatchReading` table was deleted (tested in `batches/test_migration.py`). Not reversible.
+**Not done in this part:** the Android/web batch forms still send the free-text organism and do not offer the organism picker, S0/X0, mode, DO setpoint or sample entry screens (the API supports all of them); `product_yield` fields in the forms are now ignored by the server (labelled read-only).

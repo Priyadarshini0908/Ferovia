@@ -7,8 +7,12 @@ from .views import (
     BatchCsvImportView,
     BatchKpiView,
     BatchPhotoUploadView,
+    BatchFitsView,
     BatchReadingsCsvImportView,
     BatchReadingsView,
+    BatchSamplesCsvImportView,
+    BatchSamplesView,
+    OrganismViewSet,
     BatchViewSet,
     DashboardAnalyticsView,
     DashboardSummaryView,
@@ -17,6 +21,7 @@ from .views import (
 
 router = SimpleRouter()
 router.register("batches", BatchViewSet, basename="batch")
+router.register("organisms", OrganismViewSet, basename="organism")
 
 urlpatterns = [
     path("dashboard/summary/", DashboardSummaryView.as_view(), name="dashboard-summary"),
@@ -24,6 +29,9 @@ urlpatterns = [
     path("glossary/", GlossaryView.as_view(), name="glossary"),
     path("batches/<int:pk>/readings/", BatchReadingsView.as_view(), name="batch-readings"),
     path("batches/<int:pk>/readings/import-csv/", BatchReadingsCsvImportView.as_view(), name="batch-readings-import"),
+    path("batches/<int:pk>/samples/", BatchSamplesView.as_view(), name="batch-samples"),
+    path("batches/<int:pk>/samples/import-csv/", BatchSamplesCsvImportView.as_view(), name="batch-samples-import"),
+    path("batches/<int:pk>/fits/", BatchFitsView.as_view(), name="batch-fits"),
     path("batches/<int:pk>/kpis/", BatchKpiView.as_view(), name="batch-kpis"),
     path("batches/import-csv/", BatchCsvImportView.as_view(), name="batch-import-csv"),
     path("batches/<int:pk>/upload-photo/", BatchPhotoUploadView.as_view(), name="batch-upload-photo"),

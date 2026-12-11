@@ -14,7 +14,7 @@ val BATCH_NUM_FIELDS = listOf(
     NumField("do", "Dissolved oxygen (%)", 0.0, 100.0, "45"),
     NumField("substrate", "Substrate (g/L)", 0.0, 1000.0, "20"),
     NumField("biomass", "Biomass (g/L)", 0.0, 500.0, "1"),
-    NumField("yield", "Product yield (g/L)", 0.0, 500.0, "0"),
+    NumField("yield", "Product titre (g/L), derived from samples (read-only)", 0.0, 500.0, "0"),
 )
 
 sealed class FormResult {

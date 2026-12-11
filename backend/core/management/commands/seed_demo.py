@@ -7,7 +7,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
 from batches import seed_series
-from batches.models import Batch, BatchReading, BatchStatus
+from batches.models import Batch, BatchStatus, Reading, Sample
 from core.models import User, UserRole
 from intelligence.afie import evaluate_telemetry
 from intelligence.models import Alert
@@ -303,8 +303,7 @@ class Command(BaseCommand):
                     prof, prof["dur"], seed_series.rng_for(code), q=quality,
                     golden_wobble=0.12 if label == "B" else 0.0,
                 )
-                BatchReading.objects.filter(batch=batch).delete()
-                BatchReading.objects.bulk_create(seed_series.build_readings(batch, rows, started))
+                self._replace_series(batch, rows)
                 self._sync_current(batch, rows)
                 total += len(rows)
 
@@ -317,11 +316,18 @@ class Command(BaseCommand):
             hours = sc.pop("hours")
             prof = dict(prof, T=batch.target_temperature, pH=batch.target_ph)
             rows = seed_series.generate(prof, hours, seed_series.rng_for(batch.batch_code), volume=batch.volume_liters, **sc)
-            BatchReading.objects.filter(batch=batch).delete()
-            BatchReading.objects.bulk_create(seed_series.build_readings(batch, rows, batch.started_at))
+            self._replace_series(batch, rows)
             self._sync_current(batch, rows)
             total += len(rows)
         self.stdout.write(self.style.SUCCESS(f"Seeded time series: {total} readings, {len(golden_codes)} golden batches."))
+
+    @staticmethod
+    def _replace_series(batch, rows):
+        Reading.objects.filter(batch=batch).delete()
+        Sample.objects.filter(batch=batch).delete()
+        readings, samples = seed_series.build_series(batch, rows)
+        Reading.objects.bulk_create(readings)
+        Sample.objects.bulk_create(samples)
 
     @staticmethod
     def _sync_current(batch, rows):

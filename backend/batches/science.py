@@ -31,30 +31,57 @@ PLOT_VARIABLES = {
 
 @dataclass
 class Point:
-    t: float  # hours since first reading
-    temperature: float
-    ph: float
-    dissolved_oxygen: float
+    """One time point (hours since batch start). Online fields (T, pH, DO) come from Readings (interpolated), offline
+    fields (OD600, substrate, product) from Samples (exact values, None where no sample was taken)."""
+
+    t: float
+    temperature: float | None
+    ph: float | None
+    dissolved_oxygen: float | None
     od600: float | None
-    glucose_g_l: float
-    product_g_l: float
-    volume_l: float
+    glucose_g_l: float | None
+    product_g_l: float | None
+    biomass_g_l: float | None = None  # measured DCW, or OD600 x gDCW_per_OD (then biomass_estimated)
+    biomass_estimated: bool = False
 
 
-def to_points(readings) -> list[Point]:
-    """Convert ordered BatchReading rows (or dicts) to Points with elapsed hours."""
-    rows = list(readings)
-    if not rows:
-        return []
-    t0 = rows[0].timestamp
-    return [
-        Point(
-            t=(r.timestamp - t0).total_seconds() / 3600.0,
-            temperature=r.temperature, ph=r.ph, dissolved_oxygen=r.dissolved_oxygen, od600=r.od600,
-            glucose_g_l=r.glucose_g_l, product_g_l=r.product_g_l, volume_l=r.volume_l,
-        )
-        for r in rows
-    ]
+def _interp_online(rows, t: float, attr: str) -> float | None:
+    """Linear interpolation of an online series at t (None outside the recorded range or without readings)."""
+    if not rows or t < rows[0].time_h - 1e-9 or t > rows[-1].time_h + 1e-9:
+        return None
+    ts = [r.time_h for r in rows]
+    i = bisect_left(ts, t)
+    if i < len(ts) and abs(ts[i] - t) < 1e-9:
+        return getattr(rows[i], attr)
+    if i == 0:
+        return getattr(rows[0], attr)
+    if i >= len(ts):
+        return getattr(rows[-1], attr)
+    (r0, r1) = rows[i - 1], rows[i]
+    v0, v1 = getattr(r0, attr), getattr(r1, attr)
+    return v0 + (v1 - v0) * (t - r0.time_h) / (r1.time_h - r0.time_h)
+
+
+def to_points(readings, samples=()) -> list[Point]:
+    """Merge a batch's online Readings and offline Samples into Points on the union of their time stamps."""
+    rd = sorted(readings, key=lambda r: (r.time_h, r.id or 0))
+    sm = sorted(samples, key=lambda s: (s.time_h, s.id or 0))
+    sample_at = {round(s.time_h, 6): s for s in sm}
+    times = sorted({round(r.time_h, 6) for r in rd} | set(sample_at))
+    out = []
+    for t in times:
+        s = sample_at.get(t)
+        out.append(Point(
+            t=t,
+            temperature=_interp_online(rd, t, "temperature_c"), ph=_interp_online(rd, t, "ph"), dissolved_oxygen=_interp_online(rd, t, "do_pct"),
+            od600=s.od600 if s else None, glucose_g_l=s.substrate_g_l if s else None, product_g_l=s.product_g_l if s else None,
+            biomass_g_l=s.biomass_value if s else None, biomass_estimated=bool(s and s.biomass_estimated),
+        ))
+    return out
+
+
+def batch_points(batch) -> list[Point]:
+    return to_points(batch.online_readings.all(), batch.samples.all())
 
 
 def _r(x: float | None, nd: int = 3) -> float | None:
@@ -71,6 +98,7 @@ def yield_kpis(points: list[Point]) -> dict:
     Concentration-based (batch-mode) approximation: feed streams are not in the readings, so fed-batch yields
     are only indicative. Returns null for anything that cannot be computed from the data.
     """
+    points = [p for p in points if p.glucose_g_l is not None and p.product_g_l is not None]   # sample time points only
     out = {"yp_s": None, "yx_s": None, "titre": None, "productivity": None, "duration_h": None, "readings": len(points)}
     if len(points) < 2:
         if points:
@@ -109,6 +137,7 @@ def spec_kpis(points: list[Point], target_temperature: float, target_ph: float, 
     out = {f"pct_in_spec_{k}": None for k in keys}
     out.update({"mean_abs_dev_temperature": None, "max_abs_dev_temperature": None,
                 "mean_abs_dev_ph": None, "max_abs_dev_ph": None})
+    points = [p for p in points if p.temperature is not None and p.ph is not None and p.dissolved_oxygen is not None]   # online data only
     if not points:
         return out
     if len(points) == 1:

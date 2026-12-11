@@ -13,12 +13,75 @@ class BatchStatus(models.TextChoices):
     ABORTED = "aborted", "Aborted"
 
 
+class OxygenRequirement(models.TextChoices):
+    AEROBIC = "aerobic", "Aerobic"
+    ANAEROBIC = "anaerobic", "Anaerobic"
+    FACULTATIVE = "facultative", "Facultative"
+    MICROAEROPHILIC = "microaerophilic", "Microaerophilic"
+
+
+class BatchMode(models.TextChoices):
+    BATCH = "batch", "Batch"
+    FED_BATCH = "fed-batch", "Fed-batch (not modelled)"
+
+
+class Organism(models.Model):
+    """Admin-editable organism preset: cardinal ranges, alert limits and typical kinetic defaults.
+
+    The values seeded by migration are TYPICAL defaults (order of magnitude, from general textbooks), not fitted to a
+    specific strain: edit them for your strain. T_min/T_max are the Rosso growth limits (deg C); pH_min/pH_max are the
+    acceptable pH control range used for alerts; DO_min is the lower dissolved-oxygen alert limit (% air saturation).
+    """
+
+    name = models.CharField(max_length=120, unique=True)
+    type = models.CharField(max_length=40, blank=True)  # yeast / bacterium / fungus
+    oxygen_requirement = models.CharField(max_length=20, choices=OxygenRequirement.choices, default=OxygenRequirement.AEROBIC)
+    t_min = models.FloatField(help_text="deg C")
+    t_opt = models.FloatField(help_text="deg C")
+    t_max = models.FloatField(help_text="deg C")
+    ph_min = models.FloatField()
+    ph_opt = models.FloatField()
+    ph_max = models.FloatField()
+    do_min = models.FloatField(default=30.0, help_text="% air saturation (lower alert limit)")
+    do_alerts = models.BooleanField(default=True, help_text="False for anaerobic / microaerophilic organisms (DO rules are skipped)")
+    mu_max = models.FloatField(help_text="1/h")
+    ks = models.FloatField(help_text="g/L")
+    yxs = models.FloatField(help_text="g/g")
+    ypx = models.FloatField(help_text="g product / g biomass (base model)")
+    kd = models.FloatField(default=0.0, help_text="1/h")
+    m = models.FloatField(default=0.0, help_text="g substrate / g biomass / h")
+    a = models.FloatField(default=0.0, help_text="Luedeking-Piret growth-associated, g/g")
+    b = models.FloatField(default=0.0, help_text="Luedeking-Piret non-growth-associated, g/g/h")
+    lag_lambda = models.FloatField(default=0.0, help_text="lag time constant lambda, h")
+    product_name = models.CharField(max_length=80, blank=True)
+    theoretical_yps = models.FloatField(null=True, blank=True, help_text="g product / g substrate; blank when no simple stoichiometric maximum applies")
+    gdcw_per_od = models.FloatField(default=0.4, help_text="g DCW/L per OD600 unit (strain/instrument specific)")
+    notes = models.CharField(max_length=300, blank=True, default="typical defaults, edit for your strain")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
 class Batch(models.Model):
     """Represents a fermentation batch monitored in Ferovia."""
 
     batch_code = models.CharField(max_length=40, unique=True)
     name = models.CharField(max_length=150)
-    organism = models.CharField(max_length=120)
+    organism = models.CharField(max_length=120)  # display name; kept in step with organism_ref when that is set
+    organism_ref = models.ForeignKey(
+        Organism, on_delete=models.SET_NULL, null=True, blank=True, related_name="batches",
+        help_text="Organism preset (ranges, kinetic defaults). Linked automatically by name when left empty.",
+    )
+    substrate_name = models.CharField(max_length=80, default="Glucose")
+    s0_g_l = models.FloatField(null=True, blank=True, validators=[MinValueValidator(0.0), MaxValueValidator(1000.0)], help_text="initial substrate, g/L")
+    x0_g_l = models.FloatField(null=True, blank=True, validators=[MinValueValidator(0.0), MaxValueValidator(500.0)], help_text="initial biomass, g/L")
+    mode = models.CharField(max_length=12, choices=BatchMode.choices, default=BatchMode.BATCH)
+    setpoint_do = models.FloatField(default=30.0, validators=[MinValueValidator(0.0), MaxValueValidator(100.0)], help_text="% air saturation")
     status = models.CharField(
         max_length=20,
         choices=BatchStatus.choices,
@@ -84,24 +147,146 @@ class Batch(models.Model):
     def __str__(self) -> str:
         return f"{self.batch_code} - {self.name}"
 
+    def save(self, *args, **kwargs):
+        if self.organism_ref_id is None and self.organism:
+            self.organism_ref = match_organism(self.organism)
+        super().save(*args, **kwargs)
 
-class BatchReading(models.Model):
-    """One time-stamped process measurement of a batch (the time-series behind KPIs and trajectories)."""
+    def refresh_current(self) -> None:
+        """Derive the 'current' card values from the latest reading/sample (product_yield is read-only and comes from here)."""
+        r = self.online_readings.order_by("-time_h", "-id").first()
+        sm = self.samples.order_by("-time_h", "-id").first()
+        changed = []
+        if r:
+            self.current_temperature, self.current_ph, self.dissolved_oxygen = r.temperature_c, r.ph, r.do_pct
+            changed += ["current_temperature", "current_ph", "dissolved_oxygen"]
+        if sm:
+            if sm.substrate_g_l is not None:
+                self.substrate_concentration = sm.substrate_g_l; changed.append("substrate_concentration")
+            if sm.biomass_value is not None:
+                self.biomass_concentration = sm.biomass_value; changed.append("biomass_concentration")
+            if sm.product_g_l is not None:
+                self.product_yield = sm.product_g_l; changed.append("product_yield")
+        if changed:
+            self.save(update_fields=changed + ["updated_at"])
 
-    batch = models.ForeignKey(Batch, on_delete=models.CASCADE, related_name="readings")
-    timestamp = models.DateTimeField()
-    temperature = models.FloatField(validators=[MinValueValidator(-10.0), MaxValueValidator(120.0)])  # deg C
+    @property
+    def phase(self) -> str:
+        """Growth phase computed from the batch's samples (see phases.py); status-based when there is too little data."""
+        from .phases import batch_phase
+
+        return batch_phase(self)
+
+
+from .organism_defaults import KEYWORDS as ORGANISM_KEYWORDS  # noqa: E402
+
+
+def match_organism(name: str):
+    """Find the Organism preset for a free-text organism name (keyword match); None when there is none."""
+    low = (name or "").strip().lower()
+    for kw, preset in ORGANISM_KEYWORDS:
+        if kw in low:
+            return Organism.objects.filter(name=preset).first()
+    return Organism.objects.filter(name__iexact=name.strip()).first() if name else None
+
+
+class ReadingSource(models.TextChoices):
+    MANUAL = "manual", "Manual"
+    CSV = "csv", "CSV import"
+    SENSOR = "sensor", "Sensor"
+
+
+class Reading(models.Model):
+    """Online (probe) time series of a batch: temperature, pH, DO. Hours since the batch start."""
+
+    batch = models.ForeignKey(Batch, on_delete=models.CASCADE, related_name="online_readings")
+    time_h = models.FloatField(validators=[MinValueValidator(0.0), MaxValueValidator(5000.0)], help_text="h since batch start")
+    temperature_c = models.FloatField(validators=[MinValueValidator(-10.0), MaxValueValidator(120.0)], help_text="deg C")
     ph = models.FloatField(validators=[MinValueValidator(0.0), MaxValueValidator(14.0)])
-    dissolved_oxygen = models.FloatField(validators=[MinValueValidator(0.0), MaxValueValidator(100.0)])  # % air saturation
-    od600 = models.FloatField(null=True, blank=True, validators=[MinValueValidator(0.0), MaxValueValidator(1000.0)])  # optical density, AU
-    glucose_g_l = models.FloatField(validators=[MinValueValidator(0.0), MaxValueValidator(1000.0)])  # substrate, g/L
-    product_g_l = models.FloatField(validators=[MinValueValidator(0.0), MaxValueValidator(500.0)])  # product titre, g/L
-    volume_l = models.FloatField(validators=[MinValueValidator(0.1), MaxValueValidator(500000.0)])  # working volume, L
+    do_pct = models.FloatField(validators=[MinValueValidator(0.0), MaxValueValidator(100.0)], help_text="% air saturation")
+    agitation_rpm = models.FloatField(null=True, blank=True, validators=[MinValueValidator(0.0), MaxValueValidator(5000.0)], help_text="rpm")
+    source = models.CharField(max_length=10, choices=ReadingSource.choices, default=ReadingSource.MANUAL)
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["timestamp", "id"]
-        indexes = [models.Index(fields=["batch", "timestamp"])]
+        ordering = ["time_h", "id"]
+        indexes = [models.Index(fields=["batch", "time_h"])]
 
     def __str__(self) -> str:
-        return f"{self.batch.batch_code} @ {self.timestamp:%Y-%m-%d %H:%M}"
+        return f"{self.batch.batch_code} reading @ {self.time_h} h"
+
+
+class BiomassMethod(models.TextChoices):
+    OD600 = "OD600", "OD600"
+    DCW = "DCW", "Dry cell weight"
+
+
+class Sample(models.Model):
+    """Offline (lab) analysis of a batch: biomass, substrate, product at a time point."""
+
+    batch = models.ForeignKey(Batch, on_delete=models.CASCADE, related_name="samples")
+    time_h = models.FloatField(validators=[MinValueValidator(0.0), MaxValueValidator(5000.0)], help_text="h since batch start")
+    biomass_g_l = models.FloatField(null=True, blank=True, validators=[MinValueValidator(0.0), MaxValueValidator(500.0)], help_text="g DCW/L (measured)")
+    biomass_method = models.CharField(max_length=8, choices=BiomassMethod.choices, default=BiomassMethod.OD600)
+    od600 = models.FloatField(null=True, blank=True, validators=[MinValueValidator(0.0), MaxValueValidator(1000.0)], help_text="AU")
+    substrate_g_l = models.FloatField(null=True, blank=True, validators=[MinValueValidator(0.0), MaxValueValidator(1000.0)], help_text="g/L")
+    product_g_l = models.FloatField(null=True, blank=True, validators=[MinValueValidator(0.0), MaxValueValidator(500.0)], help_text="g/L")
+    method_note = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["time_h", "id"]
+        indexes = [models.Index(fields=["batch", "time_h"])]
+
+    def __str__(self) -> str:
+        return f"{self.batch.batch_code} sample @ {self.time_h} h"
+
+    def gdcw_per_od(self) -> float:
+        org = self.batch.organism_ref
+        return org.gdcw_per_od if org else 0.4
+
+    @property
+    def biomass_value(self) -> float | None:
+        """Biomass in g/L: the measured value, else OD600 x gDCW_per_OD (then `biomass_estimated` is True)."""
+        if self.biomass_g_l is not None:
+            return self.biomass_g_l
+        if self.od600 is not None:
+            return round(self.od600 * self.gdcw_per_od(), 4)
+        return None
+
+    @property
+    def biomass_estimated(self) -> bool:
+        return self.biomass_g_l is None and self.od600 is not None
+
+
+class FitStatus(models.TextChoices):
+    OK = "ok", "ok"
+    INSUFFICIENT = "insufficient data", "insufficient data"
+    POOR = "poor fit", "poor fit"
+
+
+class KineticFit(models.Model):
+    """Result of a parameter fit for one batch (filled by the fitting service, spec Part 6; the model exists now so that it is audited and synced)."""
+
+    batch = models.ForeignKey(Batch, on_delete=models.CASCADE, related_name="fits")
+    model = models.CharField(max_length=10, default="base")  # base / extended
+    parameters = models.JSONField(default=dict, blank=True)
+    standard_errors = models.JSONField(default=dict, blank=True)
+    r2_x = models.FloatField(null=True, blank=True)
+    r2_s = models.FloatField(null=True, blank=True)
+    r2_p = models.FloatField(null=True, blank=True)
+    rmse = models.FloatField(null=True, blank=True)
+    aic = models.FloatField(null=True, blank=True)
+    n_samples = models.PositiveIntegerField(default=0)
+    status = models.CharField(max_length=20, choices=FitStatus.choices, default=FitStatus.INSUFFICIENT)
+    reason = models.CharField(max_length=300, blank=True)
+    fitted_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-fitted_at", "-id"]
+
+    def __str__(self) -> str:
+        return f"{self.batch.batch_code} fit ({self.model}, {self.status})"

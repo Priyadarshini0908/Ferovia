@@ -10,7 +10,6 @@ from __future__ import annotations
 import math
 import random
 import zlib
-from datetime import timedelta
 
 STEP_H = 0.5
 OD_PER_DCW = 1 / 0.4  # inverse of science.OD_TO_DCW
@@ -86,7 +85,7 @@ def generate(profile: dict, hours: float, rng: random.Random, *, q: float = 1.0,
                 t=t, temperature=round(temp, 2), ph=round(ph, 3), dissolved_oxygen=round(min(max(do, 0.5), 100.0), 1),
                 od600=None if no_od else round(max(x * OD_PER_DCW * (1 + rng.gauss(0, 0.02)), 0.0), 2),
                 glucose_g_l=round(max(sub * (1 + rng.gauss(0, 0.01)), 0.0), 2),
-                product_g_l=round(max(p * (1 + rng.gauss(0, 0.01)), 0.0), 3), volume_l=round(vol, 1),
+                product_g_l=round(max(p * (1 + rng.gauss(0, 0.01)), 0.0), 3), volume_l=round(vol, 1), x_dcw=round(x, 3),
             )
         )
     return rows
@@ -96,14 +95,23 @@ def rng_for(code: str) -> random.Random:
     return random.Random(zlib.crc32(code.encode()))
 
 
-def build_readings(batch, rows, started_at):
-    from .models import BatchReading
+SAMPLE_EVERY = 4   # offline lab samples every 2 h (online readings every 0.5 h), plus the last point
 
-    return [
-        BatchReading(
-            batch=batch, timestamp=started_at + timedelta(hours=r["t"]), temperature=r["temperature"], ph=r["ph"],
-            dissolved_oxygen=r["dissolved_oxygen"], od600=r["od600"], glucose_g_l=r["glucose_g_l"],
-            product_g_l=r["product_g_l"], volume_l=r["volume_l"],
-        )
+
+def build_series(batch, rows):
+    """Split generated rows into online Readings (every row) and offline Samples (every SAMPLE_EVERY-th row and the last)."""
+    from .models import Reading, Sample
+
+    readings = [
+        Reading(batch=batch, time_h=r["t"], temperature_c=r["temperature"], ph=r["ph"], do_pct=r["dissolved_oxygen"], source="manual")
         for r in rows
     ]
+    last = len(rows) - 1
+    samples = [
+        Sample(
+            batch=batch, time_h=r["t"], biomass_method="OD600", od600=r["od600"], substrate_g_l=r["glucose_g_l"], product_g_l=r["product_g_l"],
+            biomass_g_l=None if r["od600"] is not None else round(r["x_dcw"], 3), method_note="synthetic demo data",
+        )
+        for i, r in enumerate(rows) if i % SAMPLE_EVERY == 0 or i == last
+    ]
+    return readings, samples

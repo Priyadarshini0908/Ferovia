@@ -15,11 +15,13 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.permissions import IsOperatorOrAdmin, IsOperatorOrAdminForWrite
+from core.permissions import IsAdminRole, IsOperatorOrAdmin, IsOperatorOrAdminForWrite
 
 from . import science
-from .models import Batch, BatchReading, BatchStatus
-from .serializers import BatchReadingSerializer, BatchSerializer
+from .models import Batch, BatchStatus, KineticFit, Organism, Reading, ReadingSource, Sample
+from .serializers import (
+    BatchSerializer, KineticFitSerializer, OrganismSerializer, ReadingSerializer, SampleSerializer,
+)
 from .uploads import parse_and_validate_csv, validate_and_sanitize_photo
 
 ALLOWED_ORDERING_FIELDS = {
@@ -186,6 +188,13 @@ class BatchPhotoUploadView(APIView):
         )
 
 
+def _float_or_zero(v) -> float:
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return 0.0
+
+
 class BatchCsvImportView(APIView):
     """Import fermentation batches from a validated CSV file (Operator/Admin only)."""
 
@@ -200,16 +209,21 @@ class BatchCsvImportView(APIView):
 
         with transaction.atomic():
             for idx, row in enumerate(rows, start=2):
+                imported_product = _float_or_zero(row.pop("product_yield", 0))
                 serializer = BatchSerializer(data=row)
                 if serializer.is_valid():
                     batch = serializer.save(created_by=request.user)
+                    batch.product_yield = imported_product
+                    batch.save(update_fields=["product_yield"])
                     created_batches.append(batch)
-                    # the imported row's current values become the batch's first time-series reading
-                    BatchReading.objects.create(
-                        batch=batch, timestamp=timezone.now(), temperature=batch.current_temperature,
-                        ph=batch.current_ph, dissolved_oxygen=batch.dissolved_oxygen,
-                        glucose_g_l=batch.substrate_concentration, product_g_l=batch.product_yield,
-                        volume_l=batch.volume_liters,
+                    # the imported row's current values become the batch's first online reading and first sample
+                    Reading.objects.create(
+                        batch=batch, time_h=0.0, temperature_c=batch.current_temperature, ph=batch.current_ph,
+                        do_pct=batch.dissolved_oxygen, source=ReadingSource.CSV,
+                    )
+                    Sample.objects.create(
+                        batch=batch, time_h=0.0, biomass_g_l=batch.biomass_concentration, biomass_method="DCW",
+                        substrate_g_l=batch.substrate_concentration, product_g_l=imported_product, method_note="CSV batch import",
                     )
                 else:
                     row_errors.append({"row": idx, "errors": serializer.errors})
@@ -225,67 +239,118 @@ class BatchCsvImportView(APIView):
         )
 
 
-READING_CSV_COLUMNS = {"timestamp", "temperature", "ph", "dissolved_oxygen", "glucose_g_l", "product_g_l", "volume_l"}
+READING_CSV_COLUMNS = {"time_h", "temperature_c", "ph", "do_pct"}
+SAMPLE_CSV_COLUMNS = {"time_h"}
 MAX_BULK_READINGS = 500
 
 
-class BatchReadingsView(APIView):
-    """List (all roles) or add (Operator/Admin) time-series readings of one batch.
-
-    POST accepts one reading object or a JSON list of up to 500 readings (all-or-nothing).
-    """
+class _SeriesView(APIView):
+    """List (all roles) or add (Operator/Admin) rows of a per-batch series; POST takes one object or a list of up to 500."""
 
     permission_classes = [IsAuthenticated, IsOperatorOrAdminForWrite]
+    serializer_class = None
+    model = None
+    related = ""
+    extra = {}
 
     def get(self, request, pk: int):
         batch = get_object_or_404(Batch, pk=pk)
-        qs = batch.readings.all()
-        since = request.query_params.get("since", "").strip()
+        qs = getattr(batch, self.related).all()
+        since = request.query_params.get("since_h", "").strip()
         if since:
-            dt = parse_datetime(since)
-            if dt is None:
-                raise ValidationError({"since": "Invalid ISO-8601 datetime."})
-            if is_naive(dt):
-                dt = make_aware(dt)
-            qs = qs.filter(timestamp__gt=dt)
-        data = BatchReadingSerializer(qs, many=True).data
+            try:
+                qs = qs.filter(time_h__gt=float(since))
+            except ValueError:
+                raise ValidationError({"since_h": "Must be a number (hours)."})
+        data = self.serializer_class(qs, many=True).data
         return Response({"batch_id": batch.id, "count": len(data), "results": data})
 
     def post(self, request, pk: int):
         batch = get_object_or_404(Batch, pk=pk)
         many = isinstance(request.data, list)
         if many and len(request.data) > MAX_BULK_READINGS:
-            raise ValidationError({"detail": f"At most {MAX_BULK_READINGS} readings per request."})
-        serializer = BatchReadingSerializer(data=request.data, many=many)
+            raise ValidationError({"detail": f"At most {MAX_BULK_READINGS} rows per request."})
+        serializer = self.serializer_class(data=request.data, many=many)
         serializer.is_valid(raise_exception=True)
         with transaction.atomic():
-            serializer.save(batch=batch)
+            serializer.save(batch=batch, **self.extra)
+        batch.refresh_current()
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
-class BatchReadingsCsvImportView(APIView):
-    """Import readings for one batch from CSV (columns: timestamp,temperature,ph,dissolved_oxygen,glucose_g_l,
-    product_g_l,volume_l and optional od600). All-or-nothing."""
+class BatchReadingsView(_SeriesView):
+    serializer_class = ReadingSerializer
+    related = "online_readings"
 
+
+class BatchSamplesView(_SeriesView):
+    serializer_class = SampleSerializer
+    related = "samples"
+
+
+class _SeriesCsvView(APIView):
     permission_classes = [IsAuthenticated, IsOperatorOrAdmin]
     parser_classes = [MultiPartParser, FormParser]
+    serializer_class = None
+    model = None
+    required = set()
+    extra = {}
 
     def post(self, request, pk: int):
         batch = get_object_or_404(Batch, pk=pk)
-        rows = parse_and_validate_csv(
-            request.FILES.get("file"), required_cols=READING_CSV_COLUMNS, max_rows=MAX_BULK_READINGS
-        )
+        rows = parse_and_validate_csv(request.FILES.get("file"), required_cols=self.required, max_rows=MAX_BULK_READINGS)
         errors, objs = [], []
         for idx, row in enumerate(rows, start=2):
-            ser = BatchReadingSerializer(data=row)
+            row = {k: v for k, v in row.items() if v not in (None, "")}
+            ser = self.serializer_class(data=row)
             if ser.is_valid():
-                objs.append(BatchReading(batch=batch, **ser.validated_data))
+                objs.append(self.model(batch=batch, **ser.validated_data, **self.extra))
             else:
                 errors.append({"row": idx, "errors": ser.errors})
         if errors:
             raise ValidationError({"rows": errors})
-        BatchReading.objects.bulk_create(objs)
+        self.model.objects.bulk_create(objs)
+        batch.refresh_current()
         return Response({"created_count": len(objs)}, status=status.HTTP_201_CREATED)
+
+
+class BatchReadingsCsvImportView(_SeriesCsvView):
+    """CSV columns: time_h, temperature_c, ph, do_pct (and optional agitation_rpm). All-or-nothing."""
+
+    serializer_class = ReadingSerializer
+    model = Reading
+    required = READING_CSV_COLUMNS
+    extra = {"source": ReadingSource.CSV}
+
+
+class BatchSamplesCsvImportView(_SeriesCsvView):
+    """CSV columns: time_h plus any of biomass_g_l, od600, substrate_g_l, product_g_l, biomass_method, method_note. All-or-nothing."""
+
+    serializer_class = SampleSerializer
+    model = Sample
+    required = SAMPLE_CSV_COLUMNS
+
+
+class OrganismViewSet(viewsets.ModelViewSet):
+    """Organism presets: everyone reads, only Admin edits."""
+
+    queryset = Organism.objects.all()
+    serializer_class = OrganismSerializer
+
+    def get_permissions(self):
+        if self.request.method in ("GET", "HEAD", "OPTIONS"):
+            return [IsAuthenticated()]
+        return [IsAuthenticated(), IsAdminRole()]
+
+
+class BatchFitsView(APIView):
+    """Kinetic fits of a batch (read-only; produced by the fitting service)."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk: int):
+        batch = get_object_or_404(Batch, pk=pk)
+        return Response({"batch_id": batch.id, "results": KineticFitSerializer(batch.fits.all(), many=True).data})
 
 
 def _batch_science(batch: Batch, points: list[science.Point]) -> dict:
@@ -302,7 +367,7 @@ class BatchKpiView(APIView):
 
     def get(self, request, pk: int):
         batch = get_object_or_404(Batch, pk=pk)
-        points = science.to_points(batch.readings.all())
+        points = science.batch_points(batch)
         return Response(
             {
                 "batch_id": batch.id,
@@ -342,14 +407,14 @@ class DashboardAnalyticsView(APIView):
         if variable not in science.PLOT_VARIABLES:
             raise ValidationError({"variable": f"Unsupported variable. Use one of: {', '.join(science.PLOT_VARIABLES)}."})
 
-        batches = list(Batch.objects.prefetch_related("readings").order_by("organism", "-is_golden", "batch_code"))
+        batches = list(Batch.objects.prefetch_related("online_readings", "samples").select_related("organism_ref").order_by("organism", "-is_golden", "batch_code"))
         groups: dict[str, list] = {}
         for b in batches:
             groups.setdefault(b.organism.strip().lower(), []).append(b)
 
         organisms = []
         for _, members in sorted(groups.items()):
-            loaded = [(b, science.to_points(b.readings.all())) for b in members]
+            loaded = [(b, science.batch_points(b)) for b in members]
             max_h = max((pts[-1].t for _, pts in loaded if pts), default=0.0)
             hours = science.time_grid(max_h)
             gold_series = [

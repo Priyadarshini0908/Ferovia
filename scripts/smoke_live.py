@@ -141,6 +141,17 @@ def main():
         d = r.json()
         rec("dashboard fields", all(k in d for k in ("total_batches", "status_breakdown", "temperature_trend", "ph_trend", "yield_trend")), list(d))
 
+    # ---- organism presets ----
+    r = check("organisms list (viewer)", "GET", "api/organisms/", V)
+    if r:
+        d = r.json(); rows = d["results"] if isinstance(d, dict) else d
+        names = {o["name"] for o in rows}
+        rec("6 organism presets seeded", {"Saccharomyces cerevisiae", "Escherichia coli", "Bacillus subtilis", "Penicillium chrysogenum", "Aspergillus niger", "Lactobacillus"} <= names, sorted(names))
+        y = next((o for o in rows if o["name"] == "Saccharomyces cerevisiae"), {})
+        rec("yeast preset: theoretical Yp/s 0.511 g/g, DO alerts off", y.get("theoretical_yps") == 0.511 and y.get("do_alerts") is False, y)
+        check("organism edit forbidden for viewer (403)", "PATCH", f"api/organisms/{y.get('id', 0)}/", V, expect=(403,), json={"mu_max": 0.4})
+        check("organism edit forbidden for operator (403)", "PATCH", f"api/organisms/{y.get('id', 0)}/", O, expect=(403,), json={"mu_max": 0.4})
+
     # ---- scientific analytics (readings-based) ----
     r = check("dashboard analytics (viewer)", "GET", "api/dashboard/analytics/", V)
     if r:
@@ -168,20 +179,30 @@ def main():
         created.append(bid)
         r = check("batch appears for admin (cross-client visibility)", "GET", f"api/batches/{bid}/", A)
         check("batch duplicate code -> 400", "POST", "api/batches/", O, expect=(400,), json={**BATCH, "batch_code": code})
-        rd = {"timestamp": "2026-01-01T08:00:00Z", "temperature": 30.0, "ph": 5.0, "dissolved_oxygen": 60, "od600": 1.0, "glucose_g_l": 50, "product_g_l": 0.0, "volume_l": 100}
-        rd2 = {**rd, "timestamp": "2026-01-01T18:00:00Z", "glucose_g_l": 30, "product_g_l": 8, "od600": 11}
+        rd = {"time_h": 0, "temperature_c": 30.0, "ph": 5.0, "do_pct": 60, "agitation_rpm": 300}
+        sm1 = {"time_h": 0, "od600": 1.0, "substrate_g_l": 50, "product_g_l": 0.0}
+        sm2 = {"time_h": 10, "od600": 11, "substrate_g_l": 30, "product_g_l": 8}
         check("reading create forbidden for viewer (403)", "POST", f"api/batches/{bid}/readings/", V, expect=(403,), json=rd)
         check("reading invalid pH -> 400", "POST", f"api/batches/{bid}/readings/", O, expect=(400,), json={**rd, "ph": 15})
-        check("readings bulk create (operator)", "POST", f"api/batches/{bid}/readings/", O, expect=(201,), json=[rd, rd2])
+        check("readings bulk create (operator)", "POST", f"api/batches/{bid}/readings/", O, expect=(201,), json=[rd, {**rd, "time_h": 10}])
         r = check("readings list (viewer)", "GET", f"api/batches/{bid}/readings/", V)
         rec("readings persisted", bool(r) and r.json()["count"] == 2)
+        check("samples create forbidden for viewer (403)", "POST", f"api/batches/{bid}/samples/", V, expect=(403,), json=sm1)
+        check("sample with nothing measured -> 400", "POST", f"api/batches/{bid}/samples/", O, expect=(400,), json={"time_h": 1})
+        check("samples bulk create (operator)", "POST", f"api/batches/{bid}/samples/", O, expect=(201,), json=[sm1, sm2])
+        r = check("samples list (viewer)", "GET", f"api/batches/{bid}/samples/", V)
+        if r:
+            first = r.json()["results"][0]
+            rec("OD600-only sample gets an estimated biomass", first["biomass_estimated"] is True and first["biomass_value"] > 0, first)
         r = check("batch KPIs", "GET", f"api/batches/{bid}/kpis/", V)
         if r:
             k = r.json()["kpis"]
-            rec("KPIs computed from readings (Yp/s 0.4 g/g, titre 8 g/L, Qp 0.8 g/L/h)", (k["yp_s"], k["titre"], k["productivity"]) == (0.4, 8.0, 0.8), k)
-        csv_body = "timestamp,temperature,ph,dissolved_oxygen,glucose_g_l,product_g_l,volume_l\n2026-01-02T08:00:00Z,30,5,60,25,9,100\n"
+            rec("KPIs computed from samples (Yp/s 0.4 g/g, titre 8 g/L, Qp 0.8 g/L/h)", (k["yp_s"], k["titre"], k["productivity"]) == (0.4, 8.0, 0.8), k)
+        r = check("product_yield derived from samples (read-only)", "GET", f"api/batches/{bid}/", V)
+        rec("batch.product_yield equals the latest sample titre", bool(r) and r.json()["product_yield"] == 8.0, r.json().get("product_yield") if r else None)
+        csv_body = "time_h,temperature_c,ph,do_pct\n12,30,5,60\n"
         check("readings CSV import (operator)", "POST", f"api/batches/{bid}/readings/import-csv/", O, expect=(201,), files={"file": ("r.csv", csv_body.encode(), "text/csv")})
-        check("readings CSV bad column -> 400", "POST", f"api/batches/{bid}/readings/import-csv/", O, expect=(400,), files={"file": ("r.csv", b"timestamp,temperature\n1,2\n", "text/csv")})
+        check("readings CSV bad column -> 400", "POST", f"api/batches/{bid}/readings/import-csv/", O, expect=(400,), files={"file": ("r.csv", b"time_h,temperature_c\n1,2\n", "text/csv")})
         check("batch update PUT (operator)", "PUT", f"api/batches/{bid}/", O, json={**BATCH, "batch_code": code, "name": "Smoke renamed", "status": "paused"})
         r = check("batch update visible", "GET", f"api/batches/{bid}/", V)
         rec("batch rename+status persisted", bool(r) and r.json()["name"] == "Smoke renamed" and r.json()["status"] == "paused")
