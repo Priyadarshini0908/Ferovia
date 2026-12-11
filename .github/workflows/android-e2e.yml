@@ -1,0 +1,233 @@
+name: Android E2E (Appium)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 2 * * *" # nightly
+
+concurrency:
+  group: android-e2e-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  PAGES_BASE_URL: ${{ vars.PAGES_BASE_URL || format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
+
+jobs:
+  # ------------------------------------------------------------------ build
+  build:
+    name: Build debug APK + unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      apk_version: ${{ steps.ver.outputs.version }}
+    steps:
+      - name: 1 Checkout
+        uses: actions/checkout@v7
+      - name: 2 Setup Java 17
+        uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: "17" }
+      - name: 3 Setup Android SDK
+        uses: android-actions/setup-android@v4
+      - name: 4 Gradle cache / dependencies
+        uses: gradle/actions/setup-gradle@v6
+      - name: 5 Unit tests + build debug APK (API_BASE_URL=http://10.0.2.2:8000/)
+        working-directory: app
+        env:
+          API_BASE_URL: http://10.0.2.2:8000/
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
+      - name: Read versionName
+        id: ver
+        run: echo "version=$(grep -m1 versionName app/app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')" >> "$GITHUB_OUTPUT"
+      - name: Upload unit-test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: unit-test-results, path: app/app/build/test-results/testDebugUnitTest, retention-days: 30 }
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with: { name: app-debug-apk, path: app/app/build/outputs/apk/debug/app-debug.apk, retention-days: 30, if-no-files-found: error }
+
+  # -------------------------------------------------------------------- e2e
+  e2e:
+    name: E2E shard ${{ matrix.shard }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: auth-session
+            paths: "automation/tests/test_authentication.py automation/tests/test_registration.py automation/tests/test_authorization.py automation/tests/test_session.py automation/tests/test_profile.py"
+          - shard: navigation-data
+            paths: "automation/tests/test_navigation.py automation/tests/test_dashboard.py automation/tests/test_batches_crud.py automation/tests/test_seeded_data.py"
+          - shard: forms-search-intel
+            paths: "automation/tests/test_input_validation.py automation/tests/test_search_filters.py automation/tests/test_digital_twin.py automation/tests/test_afie.py"
+          - shard: ux-resilience
+            paths: "automation/tests/test_alerts.py automation/tests/test_accessibility.py automation/tests/test_responsive.py automation/tests/test_performance_smoke.py automation/tests/test_offline.py automation/tests/test_file_upload.py automation/tests/test_error_handling.py automation/tests/test_regression.py"
+    steps:
+      - name: 1 Checkout
+        uses: actions/checkout@v7
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: automation/requirements.txt }
+      - name: Setup Node (Appium)
+        uses: actions/setup-node@v7
+        with: { node-version: "24" }
+      - name: Prepare credentials (secrets, or random per-run values on forks/PRs)
+        run: |
+          gen() { python -c "import secrets;print(secrets.token_urlsafe(18)+'Aa1!')"; }
+          for r in ADMIN OPERATOR VIEWER; do
+            v="$(printenv "SECRET_$r" || true)"; [ -z "$v" ] && v="$(gen)"
+            echo "::add-mask::$v"; echo "SEED_${r}_PASSWORD=$v" >> "$GITHUB_ENV"
+          done
+          k="${DJANGO_SECRET_KEY_IN:-}"; [ -z "$k" ] && k="$(python -c "import secrets;print(secrets.token_urlsafe(50))")"
+          echo "::add-mask::$k"; echo "DJANGO_SECRET_KEY=$k" >> "$GITHUB_ENV"
+        env:
+          SECRET_ADMIN: ${{ secrets.SEED_ADMIN_PASSWORD }}
+          SECRET_OPERATOR: ${{ secrets.SEED_OPERATOR_PASSWORD }}
+          SECRET_VIEWER: ${{ secrets.SEED_VIEWER_PASSWORD }}
+          DJANGO_SECRET_KEY_IN: ${{ secrets.DJANGO_SECRET_KEY }}
+      - name: 6 Start Django backend inside the runner (migrate + seed_demo + gunicorn)
+        run: bash scripts/ci/start_backend.sh
+      - name: Install automation dependencies
+        run: pip install -r automation/requirements.txt
+      - name: Install Appium + UiAutomator2 driver
+        run: |
+          npm install -g appium@4.1.0
+          appium driver install uiautomator2
+          appium driver list --installed
+      - name: Download APK
+        uses: actions/download-artifact@v8
+        with: { name: app-debug-apk, path: apk }
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: AVD cache
+        id: avd-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api34-x86_64-pixel6-v1
+      - name: Create AVD + snapshot (cache miss only)
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "AVD snapshot generated"
+      - name: 7 Start emulator and run shard (8 readiness, 9 install, 10-11 Appium, 12 pytest)
+        id: run
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          APK_PATH: apk/app-debug.apk
+          DEVICE_NAME: emulator-5554
+          AUTOMATION_API_BASE_URL: http://127.0.0.1:8000
+          EXPLICIT_WAIT: "20"
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot-save -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash scripts/ci/run_shard.sh "${{ matrix.shard }}" "${{ matrix.paths }}"
+      - name: 14 Collect backend logs
+        if: always()
+        run: |
+          mkdir -p "Test Results/Logs"
+          cp backend/*.log "Test Results/Logs/" 2>/dev/null || true
+      - name: 19 Upload shard artifacts (screenshots, logs, JSON)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: shard-${{ matrix.shard }}
+          path: Test Results
+          retention-days: 30
+          if-no-files-found: warn
+
+  # ----------------------------------------------------------------- report
+  report:
+    name: Merge results, reports, gate, Pages
+    needs: [build, e2e]
+    if: always() && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      APK_VERSION: ${{ needs.build.outputs.apk_version }}
+      SHARDS: auth-session,navigation-data,forms-search-intel,ux-resilience
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12" }
+      - name: Install report dependencies
+        run: pip install openpyxl==3.1.5 pytest==8.4.2 pytest-rerunfailures==16.0.1 pytest-xdist==3.8.0 pytest-html==4.1.1 requests==2.32.5 Appium-Python-Client==6.7.3
+      - name: Download shard artifacts
+        uses: actions/download-artifact@v8
+        with: { pattern: shard-*, path: shard-artifacts }
+      - name: Merge shard folders
+        run: |
+          mkdir -p "Test Results"
+          for d in shard-artifacts/*/; do cp -r "$d"/. "Test Results/"; done
+          ls -R "Test Results" | head -50
+      - name: Build test-case catalog from markers
+        run: CATALOG_OUT="Test Results/JSON/catalog.json" python -m pytest -c automation/pytest.ini automation/tests --collect-only -q -p no:cacheprovider > /dev/null
+      - name: Prepare gh-pages worktree (existing branch, or a new orphan branch on first run)
+        run: |
+          if git ls-remote --exit-code --heads origin gh-pages >/dev/null 2>&1; then
+            git fetch origin gh-pages:gh-pages && git worktree add site gh-pages
+          else
+            git worktree add --detach site HEAD
+            (cd site && git checkout --orphan gh-pages && git rm -rf . >/dev/null)
+          fi
+      - name: 15-18 Build Excel, HTML, JSON and Markdown reports + gate
+        id: build
+        continue-on-error: true
+        run: |
+          python scripts/ci/collect_meta.py "Test Results" "$SHARDS"
+          python -m automation.reports.build_reports --shards "Test Results/JSON/shards" --out "Test Results" \
+            --catalog "Test Results/JSON/catalog.json" --meta "Test Results/JSON/meta.json" \
+            --history-in site/reports/history/index.json --history-out "Test Results/JSON/history-index.json"
+      - name: 22 Write GitHub step summary
+        if: always()
+        run: |
+          if [ -f "Test Results/Summary/summary.md" ]; then cat "Test Results/Summary/summary.md" >> "$GITHUB_STEP_SUMMARY";
+          else echo "# Android Appium E2E Execution Summary" >> "$GITHUB_STEP_SUMMARY"; echo "Report generation failed - no shard produced results." >> "$GITHUB_STEP_SUMMARY"; fi
+      - name: 19 Upload merged reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: test-results-merged, path: Test Results, retention-days: 30 }
+      - name: 20-21 Publish to GitHub Pages (latest + history + trends)
+        if: github.event_name != 'pull_request' && steps.build.outcome != 'skipped' && hashFiles('Test Results/JSON/history-index.json') != ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python scripts/ci/build_pages.py --site site --results "Test Results" --run "${{ github.run_number }}" --base-url "$PAGES_BASE_URL"
+          cd site && git add -A && git commit -m "Reports for build ${{ github.run_number }}" && git push origin HEAD:gh-pages
+      - name: Enforce pass/fail gate
+        run: |
+          python - <<'PY'
+          import json, sys
+          g = json.load(open("Test Results/Summary/gate.json"))
+          print(json.dumps(g, indent=2))
+          sys.exit(0 if g["verdict"] == "PASS" else 1)
+          PY

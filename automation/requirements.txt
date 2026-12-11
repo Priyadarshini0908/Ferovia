@@ -1,4 +1,4 @@
-Appium-Python-Client==5.1.1
+Appium-Python-Client==6.7.3
 selenium>=4.25,<5
 pytest==8.4.2
 pytest-xdist==3.8.0
