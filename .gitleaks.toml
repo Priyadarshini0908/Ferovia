@@ -1,0 +1,3 @@
+[allowlist]
+description = "CI cache key is not a secret (false positive: generic-api-key on actions/cache key)"
+regexes = ["avd-api34-x86_64-pixel6-v1"]

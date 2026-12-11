@@ -180,7 +180,7 @@ jobs:
       - uses: actions/setup-python@v7
         with: { python-version: "3.12" }
       - name: Install report dependencies
-        run: pip install openpyxl==3.1.5 pytest==8.4.2 pytest-rerunfailures==16.0.1 pytest-xdist==3.8.0 pytest-html==4.1.1 requests==2.32.5 Appium-Python-Client==6.7.3
+        run: pip install openpyxl==3.1.5 pytest==9.0.3 pytest-rerunfailures==16.0.1 pytest-xdist==3.8.0 pytest-html==4.1.1 requests==2.33.0 Appium-Python-Client==6.7.3
       - name: Download shard artifacts
         uses: actions/download-artifact@v8
         with: { pattern: shard-*, path: shard-artifacts }

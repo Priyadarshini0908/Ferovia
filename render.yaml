@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: ferovia-api
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate --noinput && python manage.py seed_demo
+    startCommand: gunicorn ferovia.wsgi:application --bind 0.0.0.0:$PORT --workers 2
+    healthCheckPath: /api/health/
+    envVars:
+      - { key: DJANGO_DEBUG, value: "False" }
+      - { key: DJANGO_SECRET_KEY, generateValue: true }
+      - { key: DJANGO_ALLOWED_HOSTS, value: ".onrender.com" }
+      - { key: SECURE_SSL_REDIRECT, value: "True" }
+      - { key: SESSION_COOKIE_SECURE, value: "True" }
+      - { key: CSRF_COOKIE_SECURE, value: "True" }
+      - { key: SECURE_HSTS_SECONDS, value: "31536000" }
+      - { key: SEED_ADMIN_PASSWORD, sync: false }
+      - { key: SEED_OPERATOR_PASSWORD, sync: false }
+      - { key: SEED_VIEWER_PASSWORD, sync: false }
+      - { key: ANTHROPIC_API_KEY, sync: false }
+      - { key: ANTHROPIC_MODEL, sync: false }

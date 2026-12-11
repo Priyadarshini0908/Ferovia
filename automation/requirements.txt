@@ -1,9 +1,9 @@
 Appium-Python-Client==6.7.3
 selenium>=4.25,<5
-pytest==8.4.2
+pytest==9.0.3
 pytest-xdist==3.8.0
 pytest-rerunfailures==16.0.1
 pytest-html==4.1.1
 pytest-json-report==1.5.0
 openpyxl==3.1.5
-requests==2.32.5
+requests==2.33.0

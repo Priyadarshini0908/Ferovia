@@ -1,0 +1,69 @@
+name: Security Review
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      TRIVY_VERSION: "0.77.0"
+      GITLEAKS_VERSION: "8.30.1"
+      K6_VERSION: "2.4.0"
+    steps:
+      - name: Checkout (full history for Gitleaks)
+        uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: backend/requirements.txt }
+      - name: Detect framework
+        run: python scripts/security/detect_framework.py
+      - name: Install backend + scanners
+        run: |
+          pip install -r backend/requirements.txt bandit pip-audit semgrep openpyxl requests
+          curl -sSL "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" | sudo tar -xz -C /usr/local/bin trivy
+          curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | sudo tar -xz -C /usr/local/bin gitleaks
+          curl -sSL "https://github.com/grafana/k6/releases/download/v${K6_VERSION}/k6-v${K6_VERSION}-linux-amd64.tar.gz" | sudo tar -xz --strip-components=1 -C /usr/local/bin "k6-v${K6_VERSION}-linux-amd64/k6"
+      - name: Dependency Review (PRs only)
+        if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@v5
+        continue-on-error: true
+      - name: Backend unit + security tests
+        working-directory: backend
+        run: pytest -q -p no:cacheprovider | tee "../backend-pytest-full.txt"
+      - name: Semgrep, Bandit, Trivy, Gitleaks, pip-audit, check --deploy, endpoint inventory
+        run: bash scripts/security/run_scans.sh
+      - name: Start CI-local backend (throwaway DB) for the k6 smoke
+        env:
+          SEED_ADMIN_PASSWORD: ${{ secrets.SEED_ADMIN_PASSWORD || 'Ci-Admin-Pass-1!' }}
+          SEED_OPERATOR_PASSWORD: ${{ secrets.SEED_OPERATOR_PASSWORD || 'Ci-Operator-Pass-1!' }}
+          SEED_VIEWER_PASSWORD: ${{ secrets.SEED_VIEWER_PASSWORD || 'Ci-Viewer-Pass-1!' }}
+          DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY || 'ci-only-not-a-real-secret-key-0123456789abcdef0123456789abcdef' }}
+        run: bash scripts/ci/start_backend.sh
+      - name: k6 smoke (short)
+        env:
+          TARGET_URL: http://127.0.0.1:8000
+          SEED_ADMIN_PASSWORD: ${{ secrets.SEED_ADMIN_PASSWORD || 'Ci-Admin-Pass-1!' }}
+        run: WRITE=1 k6 run -e WRITE=1 --summary-export "Vulnerability Test Results/raw/k6-smoke.json" load-tests/smoke.js
+      - name: Generate reports
+        if: always()
+        run: |
+          tail -1 backend-pytest-full.txt > "Vulnerability Test Results/raw/backend-pytest.txt" || true
+          python scripts/security/generate_reports.py "Vulnerability Test Results"
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: security-reports, path: Vulnerability Test Results, retention-days: 30 }
+      - name: Step summary
+        if: always()
+        run: |
+          { echo "# Security Review"; cat "Vulnerability Test Results/executive-summary.md"; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Fail only on an open Critical finding
+        run: python -c "import json,sys;g=json.load(open('Vulnerability Test Results/raw/gate.json'));print(g);sys.exit(1 if g['open_critical'] else 0)"
