@@ -126,6 +126,8 @@ class Batch(models.Model):
     started_at = models.DateTimeField(null=True, blank=True)
     ended_at = models.DateTimeField(null=True, blank=True)
     notes = models.TextField(blank=True)
+    kpi_snapshot = models.JSONField(null=True, blank=True, editable=False, help_text="KPIs frozen when the batch was set to Completed")
+    kpi_frozen_at = models.DateTimeField(null=True, blank=True, editable=False)
     photo = models.ImageField(upload_to="batch_photos/", null=True, blank=True)
     is_golden = models.BooleanField(
         default=False,
@@ -150,7 +152,28 @@ class Batch(models.Model):
     def save(self, *args, **kwargs):
         if self.organism_ref_id is None and self.organism:
             self.organism_ref = match_organism(self.organism)
+        prev = Batch.objects.filter(pk=self.pk).values_list("status", flat=True).first() if self.pk else None
         super().save(*args, **kwargs)
+        if self.status == BatchStatus.COMPLETED and prev != BatchStatus.COMPLETED:
+            self.freeze_kpis()
+        elif self.status != BatchStatus.COMPLETED and self.kpi_snapshot:
+            Batch.objects.filter(pk=self.pk).update(kpi_snapshot=None, kpi_frozen_at=None)   # re-opened: KPIs are live again
+            self.kpi_snapshot = self.kpi_frozen_at = None
+
+    def freeze_kpis(self) -> None:
+        """Store the KPIs computed from the samples so later edits do not change a completed batch's results.
+        Not frozen while there are no samples (nothing to freeze); it is then computed live."""
+        from django.utils import timezone
+
+        from . import science
+
+        if not self.samples.exists():
+            return
+        org = self.organism_ref
+        snap = science.compute_kpis(science.batch_points(self), org.theoretical_yps if org else None)
+        now = timezone.now()
+        Batch.objects.filter(pk=self.pk).update(kpi_snapshot=snap, kpi_frozen_at=now)
+        self.kpi_snapshot, self.kpi_frozen_at = snap, now
 
     def refresh_current(self) -> None:
         """Derive the 'current' card values from the latest reading/sample (product_yield is read-only and comes from here)."""

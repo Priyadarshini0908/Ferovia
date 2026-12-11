@@ -31,6 +31,7 @@ import com.ferovia.app.ui.theme.*
 
 val ANALYTICS_VARIABLES = listOf(
     "product_g_l" to "Product (g/L)",
+    "biomass_g_l" to "Biomass X (g/L)",
     "glucose_g_l" to "Glucose (g/L)",
     "od600" to "OD600 (AU)",
     "temperature" to "Temperature (°C)",
@@ -150,7 +151,7 @@ fun AnalyticsSection(
     if (organisms.isEmpty()) { if (!loading) EmptyState("No process data yet. Add readings to a batch.", "dashboard_analytics_empty_text"); return }
     val org = organisms.firstOrNull { it.organism == organism } ?: organisms.first()
     FeroviaDropdown("Organism", org.organism, organisms.map { it.organism to it.organism }, "dashboard_organism_dropdown", onOrganism)
-    LegendText("KPIs are averaged only within ${org.organism} (${org.summary["titre"]?.n ?: 0} production batches, ${org.goldenCount} golden reference batches); organisms are never mixed.", tag = "dashboard_analytics_note_text")
+    LegendText("KPIs are averaged only within ${org.organism}${if (org.product.isNotEmpty()) " (product: ${org.product})" else ""}: ${org.summary["titre"]?.n ?: 0} production batches, ${org.goldenCount} golden reference batches; organisms are never mixed.${org.bestBatch?.let { " Best past batch: ${it.batchCode} (${fmt(it.titre, 2)} g/L)." } ?: ""}", tag = "dashboard_analytics_note_text")
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         KpiCard("Yp/s (g/g)", fmt(org.mean("yp_s"), 3), "dashboard_yps_card", Modifier.weight(1f), TealPrimary, Icons.Filled.Science)
         KpiCard("Yx/s (g/g)", fmt(org.mean("yx_s"), 3), "dashboard_yxs_card", Modifier.weight(1f), VioletAccent, Icons.Filled.Spa)
@@ -158,6 +159,14 @@ fun AnalyticsSection(
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         KpiCard("Titre (g/L)", fmt(org.mean("titre"), 2), "dashboard_titre_card", Modifier.weight(1f), AmberAccent, Icons.Filled.Opacity)
         KpiCard("Productivity (g/L/h)", fmt(org.mean("productivity"), 3), "dashboard_qp_card", Modifier.weight(1f), SkySecondary, Icons.Filled.Speed)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        KpiCard("% of theoretical Yp/s", if (org.theoreticalYps == null) "n/a" else fmt(org.mean("pct_of_theoretical"), 1), "dashboard_pcttheo_card", Modifier.weight(1f), StatusSuccess, Icons.Filled.VerifiedUser)
+        KpiCard("Substrate conversion (%)", fmt(org.mean("substrate_conversion_pct"), 1), "dashboard_conv_card", Modifier.weight(1f), SkySecondary, Icons.Filled.Opacity)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        KpiCard("Max μ observed (1/h)", fmt(org.mean("max_mu_obs"), 3), "dashboard_mumax_card", Modifier.weight(1f), CoralAccent, Icons.Filled.Speed)
+        KpiCard("Doubling time (h)", fmt(org.mean("doubling_time_h"), 2), "dashboard_td_card", Modifier.weight(1f), VioletAccent, Icons.Filled.Spa)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         KpiCard("Time in spec (%)", fmt(org.mean("pct_in_spec_overall"), 1), "dashboard_inspec_card", Modifier.weight(1f), StatusSuccess, Icons.Filled.VerifiedUser)
@@ -183,7 +192,8 @@ fun AnalyticsSection(
                 }
                 if (!b.hasReadings) Text("No readings", color = TextMuted, style = MaterialTheme.typography.bodySmall)
                 else {
-                    Text("Yp/s ${fmt(b.kpis.ypS, 3)} g/g · Yx/s ${fmt(b.kpis.yxS, 3)} g/g · titre ${fmt(b.kpis.titre, 2)} g/L · Qp ${fmt(b.kpis.productivity, 3)} g/L/h", color = TextSecondary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("dashboard_batch_${i}_kpi_text"))
+                    Text("Yp/s ${fmt(b.kpis.ypS, 3)} g/g · Yx/s ${fmt(b.kpis.yxS, 3)} g/g · titre ${fmt(b.kpis.titre, 2)} g/L · Qp ${fmt(b.kpis.productivity, 3)} g/L/h · conversion ${fmt(b.kpis.conversionPct, 1)} % · μmax obs ${fmt(b.kpis.maxMuObs, 3)} 1/h${if (b.kpis.biomassEstimated) " · biomass estimated from OD600" else ""}${if (b.kpis.frozen) " · frozen at completion" else ""}", color = TextSecondary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("dashboard_batch_${i}_kpi_text"))
+                    if (b.kpis.checkData) Text("⚠ Check data: " + b.kpis.checkDataReasons.joinToString(" "), color = CoralAccent, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("dashboard_batch_${i}_check_text"))
                     Text("In spec ${fmt(b.spec.pctOverall, 1)} % · max |ΔT| ${fmt(b.spec.maxDevTemperature, 1)} °C · max |ΔpH| ${fmt(b.spec.maxDevPh, 2)}", color = TextMuted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("dashboard_batch_${i}_spec_text"))
                 }
             }

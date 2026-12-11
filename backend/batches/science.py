@@ -5,6 +5,7 @@ Definitions are documented in docs/SCIENCE.md. Concentrations are g/L, time is h
 
 from __future__ import annotations
 
+import math
 from bisect import bisect_left
 from dataclasses import dataclass
 
@@ -24,6 +25,7 @@ PLOT_VARIABLES = {
     "ph": "pH",
     "dissolved_oxygen": "% air sat.",
     "od600": "AU",
+    "biomass_g_l": "g/L",
     "glucose_g_l": "g/L",
     "product_g_l": "g/L",
 }
@@ -117,6 +119,63 @@ def yield_kpis(points: list[Point]) -> dict:
     if dur > 0:
         out["productivity"] = _r(d_p / dur)
     return out
+
+
+def compute_kpis(points: list[Point], theoretical_yps: float | None = None) -> dict:
+    """All batch KPIs from the sample points (units in `KPI_UNITS`); anything not computable is None.
+
+    * titre (g/L)                  P_end
+    * Yp/s (g/g)                   (P_end - P0) / (S0 - S_end)
+    * % of theoretical             Yp/s / theoretical_Yps x 100            (only when the organism has a theoretical yield)
+    * Yx/s (g/g)                   (X_end - X0) / (S0 - S_end), X = DCW or OD600 x gDCW_per_OD (`biomass_estimated`)
+    * productivity (g/L/h)         (P_end - P0) / (t_end - t0)
+    * substrate conversion (%)     (S0 - S_end) / S0 x 100
+    * max observed mu (1/h)        largest ln(X2/X1)/(t2-t1) between consecutive biomass samples
+    * doubling time (h)            ln 2 / max observed mu
+    * check_data                   true when Yp/s exceeds the theoretical yield (physically impossible, so the data are suspect)
+    """
+    from .phases import observed_mu
+
+    base = yield_kpis(points)
+    sp = [p for p in points if p.glucose_g_l is not None and p.product_g_l is not None]
+    out = {
+        **base, "samples": len(sp), "pct_of_theoretical": None, "substrate_conversion_pct": None,
+        "max_mu_obs": None, "doubling_time_h": None, "theoretical_yps": theoretical_yps,
+        "biomass_estimated": any(p.biomass_estimated for p in points), "check_data": False, "check_data_reasons": [],
+    }
+    if len(sp) >= 2:
+        first, last = sp[0], sp[-1]
+        d_s = first.glucose_g_l - last.glucose_g_l
+        if first.glucose_g_l > 0:
+            out["substrate_conversion_pct"] = _r(100 * d_s / first.glucose_g_l, 1)
+        if d_s >= MIN_SUBSTRATE_DELTA and first.biomass_g_l is not None and last.biomass_g_l is not None:
+            out["yx_s"] = _r((last.biomass_g_l - first.biomass_g_l) / d_s)       # supersedes the OD-only estimate
+    if out["yp_s"] is not None and theoretical_yps:
+        out["pct_of_theoretical"] = _r(100 * out["yp_s"] / theoretical_yps, 1)
+        if out["yp_s"] > theoretical_yps:
+            out["check_data"] = True
+            out["check_data_reasons"].append(f"Yp/s {out['yp_s']} g/g is above the theoretical maximum {theoretical_yps} g/g: check the data.")
+    xs = [(p.t, p.biomass_g_l) for p in points if p.biomass_g_l]
+    mus = [m for _, m in observed_mu([t for t, _ in xs], [x for _, x in xs])]
+    if mus:
+        out["max_mu_obs"] = _r(max(mus), 4)
+        if max(mus) > 0:
+            out["doubling_time_h"] = _r(math.log(2) / max(mus), 2)
+    return out
+
+
+KPI_UNITS = {
+    "titre": "g/L", "yp_s": "g/g", "yx_s": "g/g", "productivity": "g/L/h", "pct_of_theoretical": "%",
+    "substrate_conversion_pct": "%", "max_mu_obs": "1/h", "doubling_time_h": "h", "duration_h": "h",
+}
+
+
+def batch_kpis(batch) -> dict:
+    """KPIs of a batch: the frozen snapshot once the batch is Completed, otherwise computed live from its samples."""
+    if batch.kpi_snapshot:
+        return {**batch.kpi_snapshot, "frozen": True, "frozen_at": batch.kpi_frozen_at.isoformat() if batch.kpi_frozen_at else None}
+    org = batch.organism_ref
+    return {**compute_kpis(batch_points(batch), org.theoretical_yps if org else None), "frozen": False, "frozen_at": None}
 
 
 # Organisms with a different dissolved-oxygen lower limit (microaerophilic).
@@ -221,7 +280,12 @@ def envelope(golden_series: list[list[float | None]]) -> dict:
 
 GLOSSARY = [
     {"term": "Yp/s", "unit": "g/g", "definition": "Product yield on substrate: grams of product formed per gram of substrate (glucose) consumed. (P_end - P_0) / (S_0 - S_end), concentration-based; indicative only for fed-batch runs because feed is not in the readings."},
-    {"term": "Yx/s", "unit": "g/g", "definition": "Biomass yield on substrate: grams of dry cell weight formed per gram of substrate consumed. Biomass is estimated from OD600 x 0.4 g/L per OD unit (typical factor, needs per-strain calibration); not reported without OD600."},
+    {"term": "Yx/s", "unit": "g/g", "definition": "Biomass yield on substrate: grams of dry cell weight formed per gram of substrate consumed. Biomass is the measured dry cell weight, or OD600 x gDCW_per_OD of the organism (typical factor 0.4 g/L per OD unit, needs per-strain calibration), then labelled estimated; not reported without either."},
+    {"term": "% of theoretical yield", "unit": "%", "definition": "Yp/s divided by the organism's theoretical maximum Yp/s (ethanol 0.511 g/g, citric acid 1.067 g/g, lactic acid 1.0 g/g) x 100. Shown only for organisms with a stoichiometric maximum. A Yp/s above the maximum is flagged 'check data'."},
+    {"term": "Substrate conversion", "unit": "%", "definition": "Share of the initial substrate consumed: (S0 - S_end) / S0 x 100, from the first and last samples."},
+    {"term": "Max observed mu", "unit": "1/h", "definition": "Largest specific growth rate ln(X2/X1)/(t2-t1) between two consecutive biomass samples. Noisy with few samples. It is an observation, not a fitted mu_max."},
+    {"term": "Doubling time", "unit": "h", "definition": "ln 2 / max observed mu."},
+    {"term": "Frozen KPIs", "unit": "", "definition": "When a batch is set to Completed its KPIs are stored; later edits or samples do not change them. Re-opening the batch makes them live again."},
     {"term": "Titre", "unit": "g/L", "definition": "Product concentration at the last reading of the run (end-of-run titre)."},
     {"term": "Volumetric productivity", "unit": "g/L/h", "definition": "Product formed per litre of broth per hour: (P_end - P_0) / elapsed hours. Qp."},
     {"term": "% time in spec", "unit": "%", "definition": "Share of run time (time-weighted) with temperature within +/-1.0 deg C and pH within +/-0.2 of setpoint and dissolved oxygen at or above 20 % (5 % for the microaerophilic Lactobacillus plantarum). 'Overall' requires all three at once."},

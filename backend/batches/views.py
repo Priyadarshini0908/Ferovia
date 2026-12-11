@@ -114,12 +114,6 @@ class DashboardSummaryView(APIView):
         for row in status_counts_qs:
             status_breakdown[row["status"]] = row["count"]
 
-        aggs = batches.aggregate(
-            avg_temperature=Avg("current_temperature"),
-            avg_ph=Avg("current_ph"),
-            avg_dissolved_oxygen=Avg("dissolved_oxygen"),
-            avg_product_yield=Avg("product_yield"),
-        )
 
         recent = list(batches.order_by("-created_at", "-id")[:10])
         recent_chronological = list(reversed(recent))
@@ -133,10 +127,6 @@ class DashboardSummaryView(APIView):
                 "paused_batches": status_breakdown[BatchStatus.PAUSED],
                 "aborted_batches": status_breakdown[BatchStatus.ABORTED],
                 "status_breakdown": status_breakdown,
-                "avg_temperature": round(aggs["avg_temperature"] or 0.0, 2),
-                "avg_ph": round(aggs["avg_ph"] or 0.0, 2),
-                "avg_dissolved_oxygen": round(aggs["avg_dissolved_oxygen"] or 0.0, 2),
-                "avg_product_yield": round(aggs["avg_product_yield"] or 0.0, 2),
                 "temperature_trend": [
                     {
                         "batch_code": b.batch_code,
@@ -355,7 +345,7 @@ class BatchFitsView(APIView):
 
 def _batch_science(batch: Batch, points: list[science.Point]) -> dict:
     return {
-        "kpis": science.yield_kpis(points),
+        "kpis": science.batch_kpis(batch),
         "spec": science.spec_kpis(points, batch.target_temperature, batch.target_ph, science.do_min_for(batch.organism)),
     }
 
@@ -374,7 +364,7 @@ class BatchKpiView(APIView):
                 "batch_code": batch.batch_code,
                 "organism": batch.organism,
                 "is_golden": batch.is_golden,
-                "units": {"yp_s": "g/g", "yx_s": "g/g", "titre": "g/L", "productivity": "g/L/h", "duration_h": "h"},
+                "units": science.KPI_UNITS,
                 **_batch_science(batch, points),
             }
         )
@@ -387,6 +377,42 @@ class GlossaryView(APIView):
 
     def get(self, request):
         return Response({"terms": science.GLOSSARY, "spec": science.DEFAULT_SPEC})
+
+
+def best_past_batch(batches, exclude_id=None):
+    """The completed batch with the highest final titre among `batches` (same organism); None when there is none."""
+    best = None
+    for b in batches:
+        if b.status != BatchStatus.COMPLETED or b.id == exclude_id:
+            continue
+        titre = science.batch_kpis(b).get("titre")
+        if titre is not None and (best is None or titre > best["titre"]):
+            best = {"id": b.id, "batch_code": b.batch_code, "titre": titre, "unit": "g/L"}
+    return best
+
+
+class BatchGoldenCompareView(APIView):
+    """Biomass X (g/L) trajectory of this batch over the best past completed batch of the same organism (highest titre)."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk: int):
+        batch = get_object_or_404(Batch.objects.select_related("organism_ref"), pk=pk)
+        variable = request.query_params.get("variable", "biomass_g_l").strip() or "biomass_g_l"
+        if variable not in science.PLOT_VARIABLES:
+            raise ValidationError({"variable": f"Unsupported variable. Use one of: {', '.join(science.PLOT_VARIABLES)}."})
+        peers = Batch.objects.select_related("organism_ref").filter(organism_ref=batch.organism_ref) if batch.organism_ref else Batch.objects.filter(organism__iexact=batch.organism)
+        best = best_past_batch(list(peers), exclude_id=batch.id)
+        own = science.batch_points(batch)
+        other = science.batch_points(Batch.objects.get(pk=best["id"])) if best else []
+        max_h = max([p.t for p in own] + [p.t for p in other] + [0.0])
+        hours = science.time_grid(max_h)
+        return Response({
+            "batch_id": batch.id, "variable": variable, "unit": science.PLOT_VARIABLES[variable], "hours": hours,
+            "current": science.interpolate(own, variable, hours), "best_batch": best,
+            "best": science.interpolate(other, variable, hours) if best else None,
+            "note": "Best = completed batch of the same organism with the highest final titre.",
+        })
 
 
 def _mean(vals):
@@ -409,8 +435,9 @@ class DashboardAnalyticsView(APIView):
 
         batches = list(Batch.objects.prefetch_related("online_readings", "samples").select_related("organism_ref").order_by("organism", "-is_golden", "batch_code"))
         groups: dict[str, list] = {}
-        for b in batches:
-            groups.setdefault(b.organism.strip().lower(), []).append(b)
+        for b in batches:   # grouped by organism preset when linked, else by the normalised free-text name: never mixed
+            key = b.organism_ref.name.lower() if b.organism_ref else b.organism.strip().lower()
+            groups.setdefault(key, []).append(b)
 
         organisms = []
         for _, members in sorted(groups.items()):
@@ -433,7 +460,10 @@ class DashboardAnalyticsView(APIView):
                 )
             prod = [e for e in entries if not e["is_golden"] and e["has_readings"]]
             summary = {}
-            for key, unit in (("yp_s", "g/g"), ("yx_s", "g/g"), ("titre", "g/L"), ("productivity", "g/L/h")):
+            for key, unit in (
+                ("yp_s", "g/g"), ("yx_s", "g/g"), ("titre", "g/L"), ("productivity", "g/L/h"), ("pct_of_theoretical", "%"),
+                ("substrate_conversion_pct", "%"), ("max_mu_obs", "1/h"), ("doubling_time_h", "h"),
+            ):
                 m, n = _mean([e["kpis"][key] for e in prod])
                 summary[key] = {"mean": m, "n": n, "unit": unit}
             for key, unit in (
@@ -442,9 +472,14 @@ class DashboardAnalyticsView(APIView):
             ):
                 m, n = _mean([e["spec"][key] for e in prod])
                 summary[key] = {"mean": m, "n": n, "unit": unit}
+            ref = members[0].organism_ref
+            best = best_past_batch([b for b, _ in loaded])
             organisms.append(
                 {
-                    "organism": members[0].organism.strip(),
+                    "organism": ref.name if ref else members[0].organism.strip(),
+                    "product": ref.product_name if ref else "",
+                    "theoretical_yps": ref.theoretical_yps if ref else None,
+                    "best_batch": best,
                     "batch_count": len(members),
                     "golden_count": sum(1 for b in members if b.is_golden),
                     "summary": summary,

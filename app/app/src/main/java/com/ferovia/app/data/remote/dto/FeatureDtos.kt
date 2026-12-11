@@ -62,10 +62,6 @@ data class DashboardSummaryDto(
     @SerializedName("active_batches") val activeBatches: Int = 0,
     @SerializedName("completed_batches") val completedBatches: Int = 0,
     @SerializedName("status_breakdown") val statusBreakdown: Map<String, Int> = emptyMap(),
-    @SerializedName("avg_temperature") val avgTemperature: Double = 0.0,
-    @SerializedName("avg_ph") val avgPh: Double = 0.0,
-    @SerializedName("avg_dissolved_oxygen") val avgDissolvedOxygen: Double = 0.0,
-    @SerializedName("avg_product_yield") val avgProductYield: Double = 0.0,
     @SerializedName("temperature_trend") val temperatureTrend: List<TempTrendPoint> = emptyList(),
     @SerializedName("ph_trend") val phTrend: List<PhTrendPoint> = emptyList(),
     @SerializedName("yield_trend") val yieldTrend: List<YieldTrendPoint> = emptyList(),
@@ -179,6 +175,14 @@ data class BatchKpisDto(
     val titre: Double? = null,
     val productivity: Double? = null,
     @SerializedName("duration_h") val durationH: Double? = null,
+    @SerializedName("pct_of_theoretical") val pctOfTheoretical: Double? = null,
+    @SerializedName("substrate_conversion_pct") val conversionPct: Double? = null,
+    @SerializedName("max_mu_obs") val maxMuObs: Double? = null,
+    @SerializedName("doubling_time_h") val doublingTimeH: Double? = null,
+    @SerializedName("check_data") val checkData: Boolean = false,
+    @SerializedName("check_data_reasons") val checkDataReasons: List<String> = emptyList(),
+    @SerializedName("biomass_estimated") val biomassEstimated: Boolean = false,
+    val frozen: Boolean = false,
 )
 
 data class BatchSpecDto(
@@ -210,10 +214,15 @@ data class EnvelopeDto(
     val max: List<Double?> = emptyList(),
 )
 
+data class BestBatchDto(@SerializedName("batch_code") val batchCode: String = "", val titre: Double = 0.0)
+
 data class OrganismAnalyticsDto(
     val organism: String = "",
     @SerializedName("batch_count") val batchCount: Int = 0,
     @SerializedName("golden_count") val goldenCount: Int = 0,
+    val product: String = "",
+    @SerializedName("theoretical_yps") val theoreticalYps: Double? = null,
+    @SerializedName("best_batch") val bestBatch: BestBatchDto? = null,
     val summary: Map<String, KpiMeanDto> = emptyMap(),
     val hours: List<Double> = emptyList(),
     val envelope: EnvelopeDto? = null,

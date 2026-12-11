@@ -247,3 +247,11 @@
 - Seeded demo series now produce readings every 0.5 h and lab samples every 2 h (synthetic data).
 - Verified: backend pytest 155 passed; local smoke_live 127/127 (--roles) after migrating the previous local DB (real legacy data) and re-seeding; jsdom web smoke 60/60; Android 19 unit tests + assembleDebug OK.
 - NOT done: phone/web screens for organism choice, sample entry, fit display; Part 1 items (AuditLog, registration approval, Cloudinary) are outside the overnight order and not started; KineticFit is never filled (Part 6).
+
+## Part 4 - KPIs (overnight run)
+- KPIs now come from samples: titre, Yp/s, % of theoretical (only where the organism has a stoichiometric maximum), Yx/s (DCW or OD600 x gDCW_per_OD, labelled estimated), productivity, substrate conversion %, max observed mu, doubling time, with units; "check data" flag when Yp/s exceeds the theoretical maximum.
+- Frozen when a batch becomes Completed (`kpi_snapshot`), live again if re-opened; a completed batch with no samples is not frozen.
+- Dashboard: grouped by organism and product (preset name when linked); the old cross-organism averages of T/pH/DO/yield were removed from `/api/dashboard/summary/`. New API `/api/batches/<id>/golden-compare/` (current X vs best past batch of the same organism); biomass X added to the trajectory variable list. New KPI cards + per-batch "check data" line in web and Android; glossary extended.
+- Bug found and fixed on the way: keyword linking mapped "Lactobacillus plantarum" to Bacillus (substring); order fixed and tested.
+- Verified: backend pytest 163 passed (8 new KPI tests); local smoke_live 127/127; jsdom web 60/60; Android 19 unit tests + assembleDebug OK (fresh local DB, migrated + seeded).
+- NOT done: a dedicated per-batch "current vs best past" chart screen in the apps (API only); KPI screens were not run on a device/browser beyond jsdom; APK not re-uploaded (no push yet).

@@ -214,6 +214,9 @@ def test_batch_create_takes_defaults_from_organism_and_links_by_name(admin):
     r = admin.post("/api/batches/", {"batch_code": "ORG-4", "name": "n", "organism": "Weird sp."}, format="json")
     assert r.status_code == 201 and r.json()["organism_ref"] is None
     assert admin.post("/api/batches/", {"batch_code": "ORG-5", "name": "n"}, format="json").status_code == 400
+    # keyword order: Lactobacillus must not be mistaken for Bacillus
+    assert admin.post("/api/batches/", {"batch_code": "ORG-6", "name": "n", "organism": "Lactobacillus plantarum"}, format="json").json()["organism_ref"] == Organism.objects.get(name="Lactobacillus").id
+    assert admin.post("/api/batches/", {"batch_code": "ORG-7", "name": "n", "organism": "Bacillus subtilis 168"}, format="json").json()["organism_ref"] == Organism.objects.get(name="Bacillus subtilis").id
 
 
 @pytest.mark.django_db

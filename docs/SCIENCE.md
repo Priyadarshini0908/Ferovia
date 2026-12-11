@@ -256,3 +256,20 @@ Defaults on batch creation: if the caller does not give them, target temperature
 
 **Migration from the old BatchReading** (`0006`): every old reading became one online Reading and one Sample (OD600, glucose -> substrate, product); the old per-reading volume was dropped (batch mode: constant volume), times are hours from the batch's first reading; then the `BatchReading` table was deleted (tested in `batches/test_migration.py`). Not reversible.
 **Not done in this part:** the Android/web batch forms still send the free-text organism and do not offer the organism picker, S0/X0, mode, DO setpoint or sample entry screens (the API supports all of them); `product_yield` fields in the forms are now ignored by the server (labelled read-only).
+
+
+# KPIs (spec Part 4)
+Computed from **samples** (first and last sample with the needed variable). Units: titre g/L; Yp/s, Yx/s g/g; productivity g/L/h; % of theoretical, substrate conversion %; max observed mu 1/h; doubling time h.
+
+    titre = P_end                          Yp/s = (P_end - P0) / (S0 - S_end)        % theoretical = Yp/s / theoretical_Yps x 100
+    Yx/s = (X_end - X0) / (S0 - S_end)     productivity = (P_end - P0) / (t_end - t0)
+    substrate conversion = (S0 - S_end) / S0 x 100
+    max observed mu = max over consecutive biomass samples of ln(X2/X1)/(t2 - t1)        doubling time = ln 2 / max observed mu
+
+* Yp/s and Yx/s are reported only if at least 0.5 g/L substrate was consumed (otherwise null, never a division by ~0).
+* X is the measured DCW, or OD600 x gDCW_per_OD (then `biomass_estimated = true` and the apps say so).
+* **Check data**: if Yp/s exceeds the organism's theoretical maximum the KPI block gets `check_data = true` with the reason (physically impossible, so measurement or entry error is likely). No check is made for organisms without a theoretical yield (protein, enzyme, penicillin).
+* **Frozen on Completed**: setting a batch to Completed stores the KPIs (`kpi_snapshot`); later samples/edits do not change them, re-opening the batch makes them live again. A batch completed with no samples has nothing to freeze and is computed live.
+* The max observed mu from sparse samples (here every 2 h) underestimates or overestimates the true mu_max; it is an observation, not a fit.
+* Dashboard: KPIs are grouped by organism (preset name, or the normalised free text if unlinked) and show the product; means are within one organism only. The old dashboard-summary averages of T, pH, DO and yield over all batches were removed because they mixed organisms.
+* `GET /api/batches/<id>/golden-compare/` returns this batch's X trajectory over the **best past batch of the same organism** (completed batch with the highest final titre, golden or not). The dashboard trajectory chart can also plot biomass X against the golden envelope. A dedicated per-batch "current vs best" chart screen is not built yet (API only).

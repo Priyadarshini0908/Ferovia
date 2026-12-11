@@ -317,7 +317,7 @@
   };
 
   const dstate = { organism: "", variable: "product_g_l" };
-  const VARIABLES = [["product_g_l", "Product (g/L)"], ["glucose_g_l", "Glucose (g/L)"], ["od600", "OD600 (AU)"], ["temperature", "Temperature (°C)"], ["ph", "pH"], ["dissolved_oxygen", "Dissolved O2 (%)"]];
+  const VARIABLES = [["product_g_l", "Product (g/L)"], ["biomass_g_l", "Biomass X (g/L)"], ["glucose_g_l", "Glucose (g/L)"], ["od600", "OD600 (AU)"], ["temperature", "Temperature (°C)"], ["ph", "pH"], ["dissolved_oxygen", "Dissolved O2 (%)"]];
   const fmt = (v, nd = 2, unit = "") => (v == null ? "–" : Number(v).toFixed(nd) + (unit ? " " + unit : ""));
 
   function openGlossary() {
@@ -343,10 +343,13 @@
     sel.querySelector("select").onchange = (e) => { dstate.organism = e.target.value; rerun(); };
     const m = (k) => (org.summary[k] || {}).mean;
     sec.append(sel, h("div", { class: "muted", ...T("dashboard_analytics_note_text") },
-      `KPIs are averaged only within ${org.organism} (${(org.summary.titre || {}).n || 0} production batches, ${org.golden_count} golden reference batches); organisms are never mixed.`));
+      `KPIs are averaged only within ${org.organism}${org.product ? " (product: " + org.product + ")" : ""}: ${(org.summary.titre || {}).n || 0} production batches, ${org.golden_count} golden reference batches; organisms are never mixed.${org.best_batch ? " Best past batch: " + org.best_batch.batch_code + " (" + fmt(org.best_batch.titre, 2) + " g/L)." : ""}`));
     sec.append(h("div", { class: "grid" },
       kpi("Yp/s (g/g)", fmt(m("yp_s"), 3), "dashboard_yps_card", "#2DD4BF"), kpi("Yx/s (g/g)", fmt(m("yx_s"), 3), "dashboard_yxs_card", "#A78BFA"),
       kpi("Titre (g/L)", fmt(m("titre"), 2), "dashboard_titre_card", "#FBBF24"), kpi("Productivity (g/L/h)", fmt(m("productivity"), 3), "dashboard_qp_card", "#38BDF8"),
+      kpi("% of theoretical Yp/s", org.theoretical_yps == null ? "n/a" : fmt(m("pct_of_theoretical"), 1), "dashboard_pcttheo_card", "#22C55E"),
+      kpi("Substrate conversion (%)", fmt(m("substrate_conversion_pct"), 1), "dashboard_conv_card", "#38BDF8"),
+      kpi("Max μ observed (1/h)", fmt(m("max_mu_obs"), 3), "dashboard_mumax_card", "#FB7185"), kpi("Doubling time (h)", fmt(m("doubling_time_h"), 2), "dashboard_td_card", "#A78BFA"),
       kpi("Time in spec (%)", fmt(m("pct_in_spec_overall"), 1), "dashboard_inspec_card", "#22C55E"),
       kpi("Mean |ΔT| (°C) / |ΔpH|", `${fmt(m("mean_abs_dev_temperature"), 2)} / ${fmt(m("mean_abs_dev_ph"), 2)}`, "dashboard_dev_card", "#FB7185")));
     const vsel = select("Variable", "dashboard_variable_dropdown", VARIABLES, dstate.variable, "dashboard_variable_dropdown");
@@ -360,7 +363,8 @@
     sec.append(h("h2", T("dashboard_batch_kpis_title_text"), `Batches in ${org.organism}`));
     org.batches.forEach((b, i) => sec.append(h("div", { class: "card item", ...T(`dashboard_batch_${i}_row`) },
       h("div", {}, h("b", { style: "color:#2DD4BF" }, b.batch_code), "  ", b.is_golden ? h("span", { style: "color:#FBBF24", ...T(`dashboard_batch_${i}_golden_text`) }, "★ golden ") : "", chip(b.status, `dashboard_batch_${i}_status_chip`)),
-      b.has_readings ? h("div", { class: "muted", ...T(`dashboard_batch_${i}_kpi_text`) }, `Yp/s ${fmt(b.kpis.yp_s, 3)} g/g · Yx/s ${fmt(b.kpis.yx_s, 3)} g/g · titre ${fmt(b.kpis.titre, 2)} g/L · Qp ${fmt(b.kpis.productivity, 3)} g/L/h`) : h("div", { class: "muted" }, "No readings"),
+      b.has_readings ? h("div", { class: "muted", ...T(`dashboard_batch_${i}_kpi_text`) }, `Yp/s ${fmt(b.kpis.yp_s, 3)} g/g · Yx/s ${fmt(b.kpis.yx_s, 3)} g/g · titre ${fmt(b.kpis.titre, 2)} g/L · Qp ${fmt(b.kpis.productivity, 3)} g/L/h · conversion ${fmt(b.kpis.substrate_conversion_pct, 1)} % · μmax obs ${fmt(b.kpis.max_mu_obs, 3)} 1/h${b.kpis.biomass_estimated ? " · biomass estimated from OD600" : ""}${b.kpis.frozen ? " · frozen at completion" : ""}`) : h("div", { class: "muted" }, "No readings"),
+      b.has_readings && b.kpis.check_data ? h("div", { style: "color:#FB7185", ...T(`dashboard_batch_${i}_check_text`) }, "⚠ Check data: " + b.kpis.check_data_reasons.join(" ")) : "",
       b.has_readings ? h("div", { class: "muted", ...T(`dashboard_batch_${i}_spec_text`) }, `In spec ${fmt(b.spec.pct_in_spec_overall, 1)} % · max |ΔT| ${fmt(b.spec.max_abs_dev_temperature, 1)} °C · max |ΔpH| ${fmt(b.spec.max_abs_dev_ph, 2)}`) : "")));
     return sec;
   }

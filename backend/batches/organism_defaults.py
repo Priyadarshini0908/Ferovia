@@ -28,8 +28,9 @@ ORGANISM_DEFAULTS = [
 ]
 
 # free-text organism name (lower case) contains keyword -> preset name
+# NOTE order matters: "lactobacillus" contains "bacillus", so it must be tested first.
 KEYWORDS = (
-    ("cerevisiae", "Saccharomyces cerevisiae"), ("e. coli", "Escherichia coli"), ("escherichia", "Escherichia coli"),
-    ("bacillus", "Bacillus subtilis"), ("penicillium", "Penicillium chrysogenum"), ("aspergillus", "Aspergillus niger"),
-    ("lactobacillus", "Lactobacillus"),
+    ("lactobacillus", "Lactobacillus"), ("cerevisiae", "Saccharomyces cerevisiae"), ("e. coli", "Escherichia coli"),
+    ("escherichia", "Escherichia coli"), ("bacillus", "Bacillus subtilis"), ("penicillium", "Penicillium chrysogenum"),
+    ("aspergillus", "Aspergillus niger"),
 )

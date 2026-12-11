@@ -328,6 +328,10 @@ class Command(BaseCommand):
         readings, samples = seed_series.build_series(batch, rows)
         Reading.objects.bulk_create(readings)
         Sample.objects.bulk_create(samples)
+        Batch.objects.filter(pk=batch.pk).update(kpi_snapshot=None, kpi_frozen_at=None)   # re-freeze from the regenerated samples
+        batch.refresh_from_db()
+        if batch.status == "completed":
+            batch.freeze_kpis()
 
     @staticmethod
     def _sync_current(batch, rows):
