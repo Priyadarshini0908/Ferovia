@@ -76,9 +76,11 @@ fun TwinScreen(vm: TwinViewModel = hiltViewModel()) {
     val values = remember { mutableStateMapOf<String, String>().apply { TWIN_FIELDS.forEach { put(it.key, it.default) } } }
     Column(Modifier.fillMaxSize().background(NavyBackground).verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        AppTopBar()
         Text("Digital Twin", color = TealPrimary, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.testTag("twin_title_text"))
         Text("Monod kinetics, RK4 solver", color = TextMuted, modifier = Modifier.testTag("twin_subtitle_text"))
         Illustration(com.ferovia.app.R.drawable.ill_twin, Modifier.fillMaxWidth().height(110.dp))
+        PhotoCard(com.ferovia.app.R.drawable.photo_microscope, "Growth kinetics: from cells to curves", "twin_photo_image", height = 100.dp)
         TWIN_FIELDS.forEach { f ->
             FeroviaTextField(values[f.key] ?: "", { values[f.key] = it }, f.label, "twin_${f.key}_input", keyboardType = KeyboardType.Decimal)
         }

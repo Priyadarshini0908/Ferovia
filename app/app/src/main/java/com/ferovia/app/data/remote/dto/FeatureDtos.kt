@@ -165,3 +165,7 @@ data class CsvImportResponse(
 data class PhotoUploadResponse(
     @SerializedName("photo_url") val photoUrl: String? = null,
 )
+
+data class SyncDto(
+    val token: String = "",
+)

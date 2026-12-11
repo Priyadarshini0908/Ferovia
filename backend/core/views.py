@@ -1,6 +1,12 @@
 """Views for health check, authentication, profile, and admin user management."""
 
+import hashlib
+import json
+
 from django.contrib.auth import update_session_auth_hash
+from django.db.models import Count, Max
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from rest_framework import generics, status, viewsets
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -129,3 +135,66 @@ class AdminUserViewSet(viewsets.ModelViewSet):
     serializer_class = AdminUserSerializer
     permission_classes = [IsAuthenticated, IsAdminRole]
     http_method_names = ["get", "patch", "put", "delete", "head", "options"]
+
+
+class SyncView(APIView):
+    """Cheap change-detection endpoint for live sync between the phone and web clients.
+
+    Returns a `token` that changes whenever any batch/alert/own-profile (or, for admins, any user) is created,
+    edited or deleted. Clients poll this (every few seconds) and only refetch the heavy lists when the token
+    differs from the last one they saw. Supports `If-None-Match` (ETag) -> 304 with an empty body, and an
+    optional `?since=<ISO timestamp>` that adds per-resource `changed` flags (edits only; deletes are detected
+    through the count in the token).
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    @staticmethod
+    def _latest(*values):
+        values = [v for v in values if v is not None]
+        return max(values) if values else None
+
+    def get(self, request):
+        from batches.models import Batch
+        from intelligence.models import Alert
+
+        b = Batch.objects.aggregate(n=Count("id"), last=Max("updated_at"))
+        a = Alert.objects.aggregate(n=Count("id"), last_u=Max("updated_at"), last_c=Max("created_at"))
+        unread = Alert.objects.filter(is_read=False).count()
+        alerts_last = self._latest(a["last_u"], a["last_c"])
+        me = request.user
+        resources = {
+            "batches": {"count": b["n"], "last_updated": b["last"]},
+            "alerts": {"count": a["n"], "unread": unread, "last_updated": alerts_last},
+            "profile": {"last_updated": me.updated_at, "role": me.role, "active": me.is_active},
+        }
+        if me.role == "admin":
+            u = User.objects.aggregate(n=Count("id"), last=Max("updated_at"))
+            resources["users"] = {"count": u["n"], "last_updated": u["last"]}
+
+        def iso(v):
+            return v.isoformat() if v else None
+
+        flat = {k: {kk: (iso(vv) if kk == "last_updated" else vv) for kk, vv in v.items()} for k, v in resources.items()}
+        digest = hashlib.sha1(json.dumps(flat, sort_keys=True).encode()).hexdigest()[:16]
+        etag = f'"{digest}"'
+        if request.headers.get("If-None-Match") == etag:
+            resp = Response(status=status.HTTP_304_NOT_MODIFIED)
+            resp["ETag"] = etag
+            return resp
+
+        since = request.query_params.get("since", "").strip()
+        since_dt = parse_datetime(since) if since else None
+        if since and since_dt is None:
+            return Response({"since": "Use an ISO-8601 timestamp."}, status=status.HTTP_400_BAD_REQUEST)
+        body = {"token": digest, "server_time": timezone.now().isoformat(), "resources": flat}
+        if since_dt is not None:
+            if timezone.is_naive(since_dt):
+                since_dt = timezone.make_aware(since_dt)
+            body["changed"] = {
+                k: bool(v["last_updated"] and parse_datetime(v["last_updated"]) > since_dt) for k, v in flat.items()
+            }
+        resp = Response(body, status=status.HTTP_200_OK)
+        resp["ETag"] = etag
+        resp["Cache-Control"] = "no-cache"
+        return resp

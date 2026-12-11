@@ -47,7 +47,7 @@ fun ReloadOnResume(action: () -> Unit) {
 }
 
 @Composable
-fun KpiCard(label: String, value: String, tag: String, modifier: Modifier = Modifier, accent: Color = TealPrimary) {
+fun KpiCard(label: String, value: String, tag: String, modifier: Modifier = Modifier, accent: Color = TealPrimary, icon: androidx.compose.ui.graphics.vector.ImageVector? = null) {
     val shape = RoundedCornerShape(16.dp)
     Column(
         modifier = modifier
@@ -58,7 +58,10 @@ fun KpiCard(label: String, value: String, tag: String, modifier: Modifier = Modi
             .semantics(mergeDescendants = true) {}
             .testTag(tag),
     ) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+            if (icon != null) Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+        }
         Text(value, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold), color = TextPrimary)
     }
 }

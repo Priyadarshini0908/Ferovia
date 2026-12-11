@@ -52,6 +52,9 @@ interface FeroviaApiService {
         @Body request: AdminUserUpdateRequest,
     ): Response<UserDto>
 
+    @GET("api/sync/")
+    suspend fun sync(@retrofit2.http.Header("If-None-Match") etag: String?): Response<SyncDto>
+
     @GET("api/dashboard/summary/")
     suspend fun dashboard(): Response<DashboardSummaryDto>
 

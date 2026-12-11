@@ -4,7 +4,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -47,29 +51,35 @@ class DashboardViewModel @Inject constructor(private val repo: FeroviaRepository
     }.let { }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(vm: DashboardViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     ReloadOnResume { vm.load() }
+    LivePoll { vm.load() }
+    PullToRefreshBox(isRefreshing = s.loading, onRefresh = { vm.load() }, modifier = Modifier.fillMaxSize().background(NavyBackground)) {
     Column(
-        Modifier.fillMaxSize().background(NavyBackground).verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        AppTopBar()
+        SectionBanner(com.ferovia.app.R.drawable.ill_dashboard, "dashboard_banner_image")
         Text("Dashboard", color = TealPrimary, style = androidx.compose.material3.MaterialTheme.typography.headlineMedium,
             modifier = Modifier.testTag("dashboard_title_text"))
         LoadState(s.loading, s.error, "dashboard", vm::load)
+        PhotoCard(com.ferovia.app.R.drawable.photo_tanks, "Live fermentation overview", "dashboard_photo_image", height = 110.dp)
         val d = s.data ?: return@Column
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            KpiCard("Total batches", d.totalBatches.toString(), "dashboard_total_card", Modifier.weight(1f), TealPrimary)
-            KpiCard("Active", d.activeBatches.toString(), "dashboard_active_card", Modifier.weight(1f), VioletAccent)
+            KpiCard("Total batches", d.totalBatches.toString(), "dashboard_total_card", Modifier.weight(1f), TealPrimary, Icons.Filled.Biotech)
+            KpiCard("Active", d.activeBatches.toString(), "dashboard_active_card", Modifier.weight(1f), VioletAccent, Icons.Filled.PlayCircle)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            KpiCard("Completed", d.completedBatches.toString(), "dashboard_completed_card", Modifier.weight(1f), SkySecondary)
-            KpiCard("Avg yield", "%.1f".format(d.avgProductYield), "dashboard_yield_card", Modifier.weight(1f), AmberAccent)
+            KpiCard("Completed", d.completedBatches.toString(), "dashboard_completed_card", Modifier.weight(1f), SkySecondary, Icons.Filled.CheckCircle)
+            KpiCard("Avg yield", "%.1f".format(d.avgProductYield), "dashboard_yield_card", Modifier.weight(1f), AmberAccent, Icons.Filled.TrendingUp)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            KpiCard("Avg temp °C", "%.1f".format(d.avgTemperature), "dashboard_temp_card", Modifier.weight(1f), CoralAccent)
-            KpiCard("Avg pH", "%.2f".format(d.avgPh), "dashboard_ph_card", Modifier.weight(1f), VioletAccent)
+            KpiCard("Avg temp °C", "%.1f".format(d.avgTemperature), "dashboard_temp_card", Modifier.weight(1f), CoralAccent, Icons.Filled.Thermostat)
+            KpiCard("Avg pH", "%.2f".format(d.avgPh), "dashboard_ph_card", Modifier.weight(1f), VioletAccent, Icons.Filled.WaterDrop)
         }
         SectionTitle("Batch status", "dashboard_status_title_text")
         FeroviaBarChart(
@@ -85,5 +95,6 @@ fun DashboardScreen(vm: DashboardViewModel = hiltViewModel()) {
         FeroviaLineChart(listOf(d.phTrend.map { it.current }, d.phTrend.map { it.target }), "dashboard_ph_chart")
         SectionTitle("Yield & biomass trend", "dashboard_yield_title_text")
         FeroviaLineChart(listOf(d.yieldTrend.map { it.productYield }, d.yieldTrend.map { it.biomass }), "dashboard_yield_chart")
+    }
     }
 }

@@ -63,6 +63,7 @@ fun FeroviaNavHost(
 ) {
     val unreadAlertCount by appVm.unread.collectAsStateWithLifecycle()
     LaunchedEffect(isLoggedIn) { if (isLoggedIn) appVm.refreshUnread() else appVm.clear() }
+    if (isLoggedIn) com.ferovia.app.ui.components.LivePoll { appVm.refreshUnread() }
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -135,6 +136,10 @@ fun FeroviaNavHost(
             navController = navController,
             startDestination = startDestination,
             modifier = Modifier.padding(innerPadding),
+            enterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(260)) + androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(260)) { it / 14 } },
+            exitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)) },
+            popEnterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(260)) },
+            popExitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)) },
         ) {
             composable(Route.Login.path) {
                 LoginScreen(

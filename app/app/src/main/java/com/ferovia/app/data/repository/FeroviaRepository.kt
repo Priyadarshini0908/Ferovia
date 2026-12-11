@@ -1,6 +1,14 @@
 package com.ferovia.app.data.repository
 
+import android.content.Context
 import com.ferovia.app.data.remote.FeroviaApiService
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.lang.reflect.Type
 import com.ferovia.app.data.remote.dto.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,27 +24,81 @@ import javax.inject.Singleton
 @Singleton
 class FeroviaRepository @Inject constructor(
     private val api: FeroviaApiService,
+    @ApplicationContext private val context: Context,
 ) {
+    private val gson = Gson()
     private val _unread = MutableStateFlow(0)
     val unreadCount: StateFlow<Int> = _unread.asStateFlow()
+
+    // ---- live-sync status shown as "Synced just now" ----
+    private val _syncedAt = MutableStateFlow(0L)
+    val syncedAt: StateFlow<Long> = _syncedAt.asStateFlow()
+    private val _online = MutableStateFlow(true)
+    val online: StateFlow<Boolean> = _online.asStateFlow()
+    private val _showingCache = MutableStateFlow(false)
+    val showingCache: StateFlow<Boolean> = _showingCache.asStateFlow()
+
+    private fun markSynced() { _online.value = true; _syncedAt.value = System.currentTimeMillis() }
 
     private suspend fun <T> call(fallback: String, block: suspend () -> Response<T>): ApiResult<T> =
         try {
             val resp = block()
             val body = resp.body()
-            if (resp.isSuccessful && body != null) ApiResult.Success(body)
+            if (resp.isSuccessful && body != null) { markSynced(); ApiResult.Success(body) }
             else ApiResult.Error(AuthRepository.parseError(resp, fallback), resp.code())
+        } catch (e: java.net.SocketTimeoutException) {
+            _online.value = false
+            ApiResult.Error("The server is taking too long (the free server may be waking up, wait ~1 minute). Pull down to retry.", NETWORK)
         } catch (e: IOException) {
-            ApiResult.Error("Network unavailable. Check your connection and retry.")
+            _online.value = false
+            ApiResult.Error("Network unavailable. Check your connection and retry.", NETWORK)
         } catch (e: Exception) {
             ApiResult.Error(e.localizedMessage ?: fallback)
         }
 
-    suspend fun dashboard() = call("Failed to load dashboard.") { api.dashboard() }
+    // ---- offline fallback: last good response, used ONLY when the network call itself fails ----
+    private fun cacheFile(key: String) = File(File(context.filesDir, "api_cache").apply { mkdirs() }, "c_" + key.hashCode() + ".json")
+
+    private suspend fun <T> cachedCall(key: String, type: Type, fallback: String, block: suspend () -> Response<T>): ApiResult<T> {
+        val r = call(fallback, block)
+        return withContext(Dispatchers.IO) {
+            when {
+                r is ApiResult.Success -> {
+                    _showingCache.value = false
+                    runCatching { cacheFile(key).writeText(gson.toJson(r.data)) }
+                    r
+                }
+                r is ApiResult.Error && r.code == NETWORK -> {
+                    val f = cacheFile(key)
+                    val cached: T? = if (f.exists()) runCatching { gson.fromJson<T>(f.readText(), type) }.getOrNull() else null
+                    if (cached != null) { _showingCache.value = true; ApiResult.Success(cached) } else r
+                }
+                else -> r
+            }
+        }
+    }
+
+    private var lastEtag: String? = null
+    private var lastToken: String? = null
+
+    /** Cheap change check used by the 5 s poll. Returns the current sync token, or null when the server is unreachable. */
+    suspend fun syncToken(): String? = try {
+        val resp = api.sync(lastEtag)
+        when {
+            resp.code() == 304 -> { markSynced(); lastToken }
+            resp.isSuccessful && resp.body() != null -> {
+                markSynced(); lastEtag = resp.headers()["ETag"]; lastToken = resp.body()!!.token; lastToken
+            }
+            else -> null   // older server without /api/sync/, or an auth hiccup: screens still refresh on resume / pull
+        }
+    } catch (e: IOException) { _online.value = false; null } catch (e: Exception) { null }
+
+    suspend fun dashboard() = cachedCall("dashboard", DashboardSummaryDto::class.java, "Failed to load dashboard.") { api.dashboard() }
 
     suspend fun batches(
         page: Int, search: String, status: String, organism: String, dateFrom: String, dateTo: String,
-    ) = call("Failed to load batches.") {
+    ) = cachedCall("batches_${page}_${search.trim()}_${status}_${organism.trim()}_${dateFrom}_${dateTo}",
+        object : TypeToken<PaginatedResponse<BatchDto>>() {}.type, "Failed to load batches.") {
         api.listBatches(
             page,
             search.trim().ifEmpty { null },
@@ -74,7 +136,7 @@ class FeroviaRepository @Inject constructor(
     suspend fun afie(r: AfieEvaluateRequest) = call("AFIE evaluation failed.") { api.afieEvaluate(r) }
     suspend fun ai(r: AiRecommendRequest) = call("AI recommendation failed.") { api.aiRecommend(r) }
 
-    suspend fun alerts(severity: String) = call("Failed to load alerts.") {
+    suspend fun alerts(severity: String) = cachedCall("alerts_$severity", object : TypeToken<PaginatedResponse<AlertDto>>() {}.type, "Failed to load alerts.") {
         api.alerts(severity.ifEmpty { null })
     }.also { if (it is ApiResult.Success && severity.isEmpty()) _unread.value = it.data.results.count { a -> !a.isRead } }
 
@@ -87,4 +149,6 @@ class FeroviaRepository @Inject constructor(
         .also { refreshUnread() }
 
     fun clearUnread() { _unread.value = 0 }
+
+    companion object { const val NETWORK = -1 }
 }

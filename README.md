@@ -1,5 +1,7 @@
 # Ferovia (FermentIQ)
 
+**Open the web app: https://priyadarshini0908.github.io/Ferovia/** (same data as the Android app, live-synced every 5 s; deep links such as `/Ferovia/#/batches` work). Test reports: `/Ferovia/reports/`.
+
 AI-powered fermentation monitoring platform built as a **native Android application** (Kotlin + Jetpack Compose) backed by a **Django REST Framework** API.
 
 This repository is structured to satisfy three QA & Engineering evaluation briefs:

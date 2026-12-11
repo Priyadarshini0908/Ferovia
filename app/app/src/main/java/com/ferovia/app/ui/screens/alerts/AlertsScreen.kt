@@ -67,14 +67,18 @@ fun AlertsScreen(vm: AlertsViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val session by vm.session.collectAsStateWithLifecycle()
     ReloadOnResume { vm.load() }
+    LivePoll { vm.load() }
     Column(Modifier.fillMaxSize().background(NavyBackground).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        AppTopBar()
+        SectionBanner(com.ferovia.app.R.drawable.ill_alerts, "alerts_banner_image", height = 64.dp)
         Text("Alerts", color = TealPrimary, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.testTag("alerts_title_text"))
         FeroviaDropdown("Severity", s.severity, SEVERITY_OPTIONS, "alerts_severity_dropdown", vm::setSeverity)
         LoadState(s.loading, s.error, "alerts") { vm.load() }
         if (!s.loading && s.error == null && s.items.isEmpty()) {
             EmptyState("No alerts.", "alerts_empty_text")
         }
-        LazyColumn(Modifier.weight(1f).testTag("alerts_list"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        androidx.compose.material3.pulltorefresh.PullToRefreshBox(isRefreshing = s.loading, onRefresh = { vm.load() }, modifier = Modifier.weight(1f)) {
+        LazyColumn(Modifier.fillMaxSize().testTag("alerts_list"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(s.items, key = { _, a -> a.id }) { i, a ->
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(NavySurface).padding(12.dp).testTag("alerts_item_${i}_card")) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -91,6 +95,7 @@ fun AlertsScreen(vm: AlertsViewModel = hiltViewModel()) {
                     }
                 }
             }
+        }
         }
     }
 }

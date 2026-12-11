@@ -51,6 +51,17 @@ Notes:
 - Not verified here: no local Postgres was available; tests (94) ran on SQLite and the URL parsing/driver import was checked. The first Render deploy with `DATABASE_URL` is the real test.
 - Uploaded photos are still stored on the ephemeral disk (not in Postgres).
 
+## Optional: second web link as a Render Static Site (short URL)
+The web client is plain static files, so it can also be hosted on Render for a shorter link:
+1. Render dashboard > **New +** > **Static Site** > pick the Ferovia repo.
+2. Name it e.g. `ferovia-app` (gives `https://ferovia-app.onrender.com`; the name must be free).
+3. Branch `main`, **Root Directory** `web`, **Build Command** empty (or `echo none`), **Publish Directory** `.` (relative to the root dir, i.e. `web`).
+4. Add a rewrite rule only if you want path links: none needed, the app uses `#/` hash routes.
+5. Backend service > Environment > edit `CORS_ALLOWED_ORIGINS` to a comma-separated list (origins only, no path, no trailing slash):
+   `https://priyadarshini0908.github.io,https://ferovia-app.onrender.com`
+   then save (Render restarts the backend).
+Keep `web/config.js` pointing at the backend URL; both hosted copies then share one database.
+
 ## Free-tier caveats (be upfront in the viva)
 - The instance sleeps after ~15 min idle; the first request takes ~30-60 s.
 - Without `DATABASE_URL`, SQLite lives on the ephemeral disk: **data resets on every redeploy/restart**. Use the Postgres section above.

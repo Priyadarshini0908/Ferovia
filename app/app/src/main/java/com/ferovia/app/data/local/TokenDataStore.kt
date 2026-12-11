@@ -93,6 +93,7 @@ class TokenDataStore @Inject constructor(
     }
 
     suspend fun clear() {
+        java.io.File(context.filesDir, "api_cache").deleteRecursively()
         context.authDataStore.edit { it.clear() }
     }
 }

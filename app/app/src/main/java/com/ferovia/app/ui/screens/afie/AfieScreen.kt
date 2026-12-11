@@ -94,8 +94,11 @@ fun AfieScreen(vm: AfieViewModel = hiltViewModel()) {
     var organism by remember { mutableStateOf("Saccharomyces cerevisiae") }
     Column(Modifier.fillMaxSize().background(NavyBackground).verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        AppTopBar()
+        SectionBanner(com.ferovia.app.R.drawable.ill_afie, "afie_banner_image", height = 72.dp)
         Text("AFIE & AI", color = TealPrimary, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.testTag("afie_title_text"))
         Text("Deviation rules and yield recommendations", color = TextMuted, modifier = Modifier.testTag("afie_subtitle_text"))
+        PhotoCard(com.ferovia.app.R.drawable.photo_lab, "Sensor-driven deviation checks", "afie_photo_image", height = 90.dp)
         AFIE_FIELDS.forEach { f ->
             FeroviaTextField(values[f.key] ?: "", { values[f.key] = it }, f.label, "afie_${f.key}_input", keyboardType = KeyboardType.Decimal)
         }

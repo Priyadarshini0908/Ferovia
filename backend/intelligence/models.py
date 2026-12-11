@@ -46,6 +46,8 @@ class Alert(models.Model):
     threshold_value = models.FloatField(null=True, blank=True)
     is_read = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
+    # null=True: rows created before this field existed have no value (sync token treats them via created_at).
+    updated_at = models.DateTimeField(auto_now=True, null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at", "-id"]

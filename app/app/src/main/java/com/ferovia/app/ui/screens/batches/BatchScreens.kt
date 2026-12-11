@@ -55,6 +55,7 @@ fun BatchListScreen(
     val s by vm.state.collectAsStateWithLifecycle()
     val session by vm.session.collectAsStateWithLifecycle()
     ReloadOnResume { vm.load() }
+    LivePoll { vm.load() }
     val ctx = LocalContext.current
     val csvPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         uri?.let { u -> readUri(ctx, u)?.let { (n, _, b) -> vm.importCsv(n, b) } }
@@ -62,6 +63,8 @@ fun BatchListScreen(
     var showFilters by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().background(NavyBackground).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        AppTopBar()
+        SectionBanner(com.ferovia.app.R.drawable.ill_batches, "batches_banner_image", height = 64.dp)
         Text("Batches", color = TealPrimary, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.testTag("batches_title_text"))
         FeroviaTextField(s.search, vm::setSearch, "Search code, name, organism", "batches_search_input")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -93,8 +96,10 @@ fun BatchListScreen(
         if (!s.loading && s.error == null && s.items.isEmpty()) {
             EmptyState("No batches match.", "batches_empty_text")
         }
-        LazyColumn(Modifier.weight(1f).testTag("batches_list"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            itemsIndexed(s.items, key = { _, b -> b.id }) { i, b -> BatchRow(i, b) { onOpen(b.id) } }
+        androidx.compose.material3.pulltorefresh.PullToRefreshBox(isRefreshing = s.loading, onRefresh = { vm.load() }, modifier = Modifier.weight(1f)) {
+            LazyColumn(Modifier.fillMaxSize().testTag("batches_list"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                itemsIndexed(s.items, key = { _, b -> b.id }) { i, b -> BatchRow(i, b) { onOpen(b.id) } }
+            }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             OutlinedButton(vm::prevPage, enabled = s.page > 1, modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("batches_prev_btn")) { Text("Prev") }
@@ -130,6 +135,7 @@ fun BatchDetailScreen(
     val s by vm.state.collectAsStateWithLifecycle()
     val session by vm.session.collectAsStateWithLifecycle()
     ReloadOnResume { vm.load() }
+    LivePoll { vm.load() }
     val ctx = LocalContext.current
     var confirm by remember { mutableStateOf(false) }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->

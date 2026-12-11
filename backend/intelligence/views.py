@@ -228,5 +228,5 @@ class AlertMarkReadView(APIView):
     def post(self, request, pk: int):
         alert = get_object_or_404(Alert, pk=pk)
         alert.is_read = True
-        alert.save(update_fields=["is_read"])
+        alert.save(update_fields=["is_read", "updated_at"])
         return Response(AlertSerializer(alert).data, status=status.HTTP_200_OK)

@@ -7,6 +7,8 @@
   const STATUSES = ["planned", "active", "paused", "completed", "aborted"];
   const COLORS = { planned: "#38BDF8", active: "#2DD4BF", paused: "#FBBF24", completed: "#A78BFA", aborted: "#FB7185" };
   const PALETTE = ["#2DD4BF", "#FBBF24", "#A78BFA", "#FB7185"];
+  const sync = { at: 0, online: true };
+  let liveFn = null;      // re-fetches the data of the visible screen (set by each view)
   const SVGNS = "http://www.w3.org/2000/svg";
   const SVG_TAGS = ["svg", "path", "rect", "text", "line", "circle", "g"];
 
@@ -51,7 +53,8 @@
     if (store.access && !opt.anon) headers.Authorization = "Bearer " + store.access;
     let res;
     try { res = await fetch(API + path, { method: opt.method || "GET", headers, body }); }
-    catch (e) { throw new Error("Cannot reach the server. The free Render instance may be waking up (30-60 s) - retry shortly."); }
+    catch (e) { sync.online = false; throw new Error("Cannot reach the server. The free Render instance may be waking up (30-60 s) - retry shortly."); }
+    sync.online = true; if (res.ok) sync.at = Date.now();
     if (res.status === 401 && retry && store.refresh && !opt.anon) {
       const r = await fetch(API + "api/auth/refresh/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ refresh: store.refresh }) }).catch(() => null);
       if (r && r.ok) { const d = await r.json(); store.set(d.access, d.refresh, null); return raw(path, opt, false); }
@@ -86,12 +89,48 @@
     markRead: (id) => raw(`api/alerts/${id}/mark-read/`, { method: "POST" }),
   };
 
+  // ---------- design helpers ----------
+  const ICONS = {
+    dashboard: "M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z",
+    batches: "M9 3v2h1v4.6L5.2 18A2 2 0 0 0 7 21h10a2 2 0 0 0 1.8-3L14 9.6V5h1V3H9zm3 8.2L15.6 18H8.4L12 11.2z",
+    twin: "M3.5 18.5l6-6 4 4L22 8l-1.4-1.4-7.1 7.1-4-4L2 17l1.5 1.5z",
+    afie: "M5 9.2h3V19H5V9.2zM10.6 5h2.8v14h-2.8V5zm5.6 8H19v6h-2.8v-6z",
+    alerts: "M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6v-5c0-3.1-1.6-5.6-4.5-6.3V4a1.5 1.5 0 0 0-3 0v.7C7.6 5.4 6 7.9 6 11v5l-2 2v1h16v-1l-2-2z",
+    profile: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4z",
+  };
+  const DROP = "M12 2.7s-6 6.4-6 10.6a6 6 0 0 0 12 0C18 9.1 12 2.7 12 2.7z";
+  const CHECK = "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-2 15l-5-5 1.4-1.4L10 14.2l7.6-7.6L19 8l-9 9z";
+  const KPI_ICONS = {
+    dashboard_total_card: ICONS.batches, dashboard_active_card: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-2 14.5v-9l7 4.5-7 4.5z",
+    dashboard_completed_card: CHECK,
+    dashboard_yield_card: "M16 6l2.3 2.3-4.9 4.9-4-4L2 16.6 3.4 18l6-6 4 4 6.3-6.3L22 12V6h-6z",
+    dashboard_temp_card: "M15 13V5a3 3 0 0 0-6 0v8a5 5 0 1 0 6 0z",
+    dashboard_ph_card: DROP,
+    twin_final_x_card: ICONS.batches, twin_final_s_card: DROP, twin_final_p_card: CHECK, twin_peak_mu_card: ICONS.twin,
+  };
+  const svgIcon = (d, size = 22) => h("svg", { viewBox: "0 0 24 24", width: size, height: size, fill: "currentColor", "aria-hidden": "true" }, h("path", { d }));
+  const banner = (img, id) => h("img", { src: "img/" + img, class: "banner", alt: "", ...T(id) });
+  const photo = (img, caption, id) => h("div", { class: "photo", ...T(id) }, h("img", { src: "img/" + img, alt: "", loading: "lazy" }), h("span", {}, caption));
+  const wordmark = () => h("div", { class: "wordmark", ...T("app_wordmark") }, h("img", { src: "img/ic_logo.svg", alt: "", height: 30 }), h("span", {}, "Ferovia"));
+  const syncChip = () => h("span", { class: "sync", ...T("sync_status_text") }, h("i"), h("b", {}, "Syncing..."));
+  const topbar = () => h("div", { class: "topbar" }, wordmark(), syncChip());
+  function renderSync() {
+    const secs = Math.max(0, Math.floor((Date.now() - sync.at) / 1000));
+    let txt, cls;
+    if (!sync.online) { txt = "Offline - retrying"; cls = "bad"; }
+    else if (!sync.at) { txt = "Syncing..."; cls = ""; }
+    else if (secs < 5) { txt = "Synced just now"; cls = "ok"; }
+    else if (secs < 60) { txt = `Synced ${secs}s ago`; cls = "ok"; }
+    else { txt = `Synced ${Math.floor(secs / 60)} min ago`; cls = "warn"; }
+    document.querySelectorAll(".sync").forEach((el) => { el.className = "sync " + cls; el.lastChild.textContent = txt; });
+  }
+
   // ---------- shared widgets ----------
   const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
   const chip = (status, id) => h("span", { class: "chip", style: `--c:${COLORS[status] || "#94A3B8"}`, ...T(id) }, String(status).toUpperCase());
   const sevColor = (s) => ({ critical: "#EF4444", warning: "#F59E0B" }[s] || "#38BDF8");
   const sevChip = (s, id) => h("span", { class: "chip", style: `--c:${sevColor(s)}`, ...T(id) }, String(s).toUpperCase());
-  const kpi = (label, value, id, accent) => h("div", { class: "kpi", style: `--accent:${accent}`, ...T(id) }, h("div", { class: "l" }, label), h("div", { class: "v" }, value));
+  const kpi = (label, value, id, accent) => h("div", { class: "kpi", style: `--accent:${accent}`, ...T(id) }, h("div", { class: "l" }, label, KPI_ICONS[id] ? svgIcon(KPI_ICONS[id], 20) : null), h("div", { class: "v" }, value));
   const errBox = (msg, id) => (msg ? h("div", { class: "err", role: "alert", ...T(id) }, msg) : null);
   const spinner = (id) => h("div", { class: "spin", ...T(id) });
   // field(): id is the DOM id; testId (optional) is the data-testid
@@ -176,14 +215,23 @@
     const tabs = [["dashboard", "Dashboard", "nav_dashboard_tab"], ["batches", "Batches", "nav_batches_tab"], ["twin", "Twin", "nav_digital_twin_tab"],
       ["afie", "AFIE & AI", "nav_afie_tab"], ["alerts", "Alerts", "nav_alerts_tab"], ["profile", "Profile", "nav_profile_tab"]];
     const nav = h("nav", { class: "nav", "aria-label": "Main" }, tabs.map(([r, label, id]) =>
-      h("button", { class: r === active ? "active" : "", "aria-label": label, ...T(id), onclick: () => { location.hash = "#/" + r; } }, label,
+      h("button", { class: r === active ? "active" : "", "aria-label": label, ...T(id), onclick: () => { location.hash = "#/" + r; } }, svgIcon(ICONS[r]), h("span", { class: "lbl" }, label),
         r === "alerts" && unread > 0 ? h("span", { class: "badge", ...T("nav_alerts_badge_text") }, unread > 99 ? "99+" : unread) : null)));
-    root.replaceChildren(nav, h("main", { class: "shell" }, ...content));
+    root.replaceChildren(nav, h("main", { class: "shell" }, topbar(), ...content));
+    renderSync();
   }
-  async function loadInto(host, spinnerId, errId, fn, retryFn) {
-    host.replaceChildren(spinner(spinnerId));
-    try { host.replaceChildren(); await fn(host); }
-    catch (e) { host.replaceChildren(errBox(e.message, errId), h("button", { class: "btn ghost", ...T(errId.replace("_error_banner", "_retry_btn")), onclick: retryFn }, "Retry")); }
+  // quiet=true (live refresh): keep the current content on screen, swap it only when fresh data arrived.
+  async function loadInto(host, spinnerId, errId, fn, retryFn, quiet) {
+    if (!quiet) host.replaceChildren(spinner(spinnerId));
+    const target = quiet ? h("div") : host;
+    try {
+      if (!quiet) host.replaceChildren();
+      await fn(target);
+      if (quiet) host.replaceChildren(...target.childNodes);
+    } catch (e) {
+      if (quiet) return;   // keep showing the last good data; the sync chip shows "Offline"
+      host.replaceChildren(errBox(e.message, errId), h("button", { class: "btn ghost", ...T(errId.replace("_error_banner", "_retry_btn")), onclick: () => retryFn() }, "Retry"));
+    }
   }
   async function refreshUnread() { try { unread = (await api.unread()).unread_count; } catch (e) { /* ignore */ } }
   function updateBadge() {
@@ -203,7 +251,7 @@
       catch (x) { err.replaceChildren(errBox(x.message, "login_error_banner")); }
       finally { btn.disabled = false; }
     };
-    root.replaceChildren(h("div", { class: "auth" }, h("div", { class: "hero" }, logo(70)),
+    root.replaceChildren(h("div", { class: "auth" }, h("div", { class: "hero" }, h("img", { class: "hero-bg", src: "img/ill_login_header.svg", alt: "" }), logo(70)),
       h("h1", T("login_title_text"), "Ferovia"), h("div", { class: "muted", ...T("login_subtitle_text") }, "FermentIQ Bioprocess Monitor"),
       h("div", { class: "card", style: "margin-top:16px" }, h("h2", {}, "Sign In"), err,
         h("form", { onsubmit: go, novalidate: true },
@@ -223,7 +271,7 @@
         store.set(d.access, d.refresh, d.user); location.hash = "#/dashboard";
       } catch (x) { err.replaceChildren(errBox(x.message, "register_error_banner")); }
     };
-    root.replaceChildren(h("div", { class: "auth" }, h("div", { class: "hero" }, logo(60)), h("h1", T("register_title_text"), "Create account"),
+    root.replaceChildren(h("div", { class: "auth" }, h("div", { class: "hero" }, h("img", { class: "hero-bg", src: "img/ill_login_header.svg", alt: "" }), logo(60)), h("h1", T("register_title_text"), "Create account"),
       h("div", { class: "card" }, err, h("form", { onsubmit: go, novalidate: true },
         field("Full name", "reg_name", "", { t: "register_fullname_input" }), field("Email", "reg_email", "", { type: "email", t: "register_email_input" }),
         field("Organization", "reg_org", "", { t: "register_org_input" }),
@@ -235,8 +283,8 @@
 
   views.dashboard = () => {
     const host = h("div");
-    shell("dashboard", h("h1", T("dashboard_title_text"), "Dashboard"), host);
-    const run = () => loadInto(host, "dashboard_loading_indicator", "dashboard_error_banner", async (el) => {
+    shell("dashboard", h("h1", T("dashboard_title_text"), "Dashboard"), banner("ill_dashboard.svg", "dashboard_banner_image"), photo("photo_tanks.webp", "Live fermentation overview", "dashboard_photo_image"), host);
+    const run = (q) => loadInto(host, "dashboard_loading_indicator", "dashboard_error_banner", async (el) => {
       const d = await api.dashboard();
       el.append(h("div", { class: "grid" },
         kpi("Total batches", d.total_batches, "dashboard_total_card", "#2DD4BF"), kpi("Active", d.active_batches, "dashboard_active_card", "#A78BFA"),
@@ -251,7 +299,8 @@
         lineChart([d.ph_trend.map((p) => p.current_ph), d.ph_trend.map((p) => p.target_ph)], "dashboard_ph_chart"), legend([[PALETTE[0], "current"], [PALETTE[1], "target"]]));
       el.append(h("h2", T("dashboard_yield_title_text"), "Yield & biomass trend"),
         lineChart([d.yield_trend.map((p) => p.product_yield), d.yield_trend.map((p) => p.biomass_concentration)], "dashboard_yield_chart"), legend([[PALETTE[0], "yield"], [PALETTE[1], "biomass"]]));
-    }, run);
+    }, () => run(), q === true);
+    liveFn = () => run(true);
     run();
   };
 
@@ -277,9 +326,9 @@
         h("button", { class: "btn ghost", ...T("batches_clear_filters_btn"), onclick: () => { Object.assign(bstate, { status: "", organism: "", date_from: "", date_to: "", search: "", page: 1 }); views.batches(); } }, "Clear"))) : null;
     const search = h("input", { type: "search", placeholder: "Search code, name, organism", value: bstate.search, ...T("batches_search_input"),
       onkeydown: (e) => { if (e.key === "Enter") { bstate.search = e.target.value.trim(); bstate.page = 1; load(); } } });
-    shell("batches", top, csvIn, bstate.msg ? h("div", { class: "ok", ...T("batches_message_text") }, bstate.msg) : null, h("div", { style: "margin:10px 0" }, search), filters, list);
+    shell("batches", top, banner("ill_batches.svg", "batches_banner_image"), csvIn, bstate.msg ? h("div", { class: "ok", ...T("batches_message_text") }, bstate.msg) : null, h("div", { style: "margin:10px 0" }, search), filters, list);
     bstate.msg = "";
-    function load() {
+    function load(q) {
       loadInto(list, "batches_loading_indicator", "batches_error_banner", async (el) => {
         const d = await api.batches({ page: bstate.page, search: bstate.search, status: bstate.status, organism: bstate.organism, date_from: bstate.date_from, date_to: bstate.date_to });
         el.append(h("div", { class: "muted", ...T("batches_count_text") }, `${d.count} batches`));
@@ -292,8 +341,9 @@
           h("button", { class: "btn ghost", disabled: bstate.page <= 1, ...T("batches_prev_btn"), onclick: () => { bstate.page--; load(); } }, "Prev"),
           h("span", { class: "muted", ...T("batches_page_text") }, "Page " + bstate.page),
           h("button", { class: "btn ghost", disabled: !d.next, ...T("batches_next_btn"), onclick: () => { bstate.page++; load(); } }, "Next")));
-      }, load);
+      }, () => load(), q === true);
     }
+    liveFn = () => load(true);
     load();
   };
 
@@ -329,7 +379,7 @@
   views.batchDetail = (id) => {
     const host = h("div");
     shell("batches", host);
-    const run = () => loadInto(host, "batch_detail_loading_indicator", "batch_detail_error_banner", async (el) => {
+    const run = (q) => loadInto(host, "batch_detail_loading_indicator", "batch_detail_error_banner", async (el) => {
       const b = await api.batch(id), msg = h("div", { class: "ok" });
       const photoIn = h("input", { type: "file", accept: "image/*", style: "display:none", onchange: async (e) => {
         const f = e.target.files[0]; if (!f) return;
@@ -358,7 +408,8 @@
           h("button", { class: "btn", ...T("batch_detail_edit_btn"), onclick: () => { location.hash = `#/batches/${id}/edit`; } }, "Edit"),
           h("button", { class: "btn ghost", ...T("batch_detail_upload_photo_btn"), onclick: () => photoIn.click() }, "Upload photo"),
           h("button", { class: "btn danger", ...T("batch_detail_delete_btn"), onclick: del }, "Delete")) : null);
-    }, run);
+    }, () => run(), q === true);
+    liveFn = () => run(true);
     run();
   };
 
@@ -377,6 +428,7 @@
   views.twin = () => {
     const res = h("div"), err = h("div");
     shell("twin", h("h1", T("twin_title_text"), "Digital Twin"), h("div", { class: "muted", ...T("twin_subtitle_text") }, "Monod kinetics, RK4 solver"),
+      banner("ill_twin.svg", "twin_banner_image"), photo("photo_microscope.webp", "Growth kinetics: from cells to curves", "twin_photo_image"),
       h("div", { class: "card", style: "margin-top:10px" }, TWIN.map(([k, label, def]) => field(label, "tw_" + k, def, { num: true, t: `twin_${k}_input` })),
         h("div", { style: "margin-top:12px" }, h("button", { class: "btn", ...T("twin_run_btn"), onclick: async (e) => {
           err.replaceChildren();
@@ -399,6 +451,7 @@
   views.afie = () => {
     const res = h("div"), ai = h("div");
     shell("afie", h("h1", T("afie_title_text"), "AFIE & AI"), h("div", { class: "muted", ...T("afie_subtitle_text") }, "Deviation rules and yield recommendations"),
+      banner("ill_afie.svg", "afie_banner_image"), photo("photo_lab.webp", "Sensor-driven deviation checks", "afie_photo_image"),
       h("div", { class: "card", style: "margin-top:10px" }, AFIE.map(([k, label, def]) => field(label, "af_" + k, def, { num: true, t: `afie_${k}_input` })),
         h("div", { style: "margin-top:12px" }, h("button", { class: "btn", ...T("afie_evaluate_btn"), onclick: async (e) => {
           const p = numericForm(AFIE, "af_"); if (p.error) return res.replaceChildren(errBox(p.error, "afie_error_banner"));
@@ -426,10 +479,10 @@
   const aState = { sev: "" };
   views.alerts = () => {
     const host = h("div");
-    shell("alerts", h("h1", T("alerts_title_text"), "Alerts"), select("Severity", "al_sev", [["", "All"], ["critical", "Critical"], ["warning", "Warning"], ["info", "Info"]], aState.sev, "alerts_severity_dropdown"), host);
+    shell("alerts", h("h1", T("alerts_title_text"), "Alerts"), banner("ill_alerts.svg", "alerts_banner_image"), select("Severity", "al_sev", [["", "All"], ["critical", "Critical"], ["warning", "Warning"], ["info", "Info"]], aState.sev, "alerts_severity_dropdown"), host);
     const sel = document.getElementById("al_sev");
     sel.onchange = () => { aState.sev = sel.value; run(); };
-    const run = () => loadInto(host, "alerts_loading_indicator", "alerts_error_banner", async (el) => {
+    const run = (q) => loadInto(host, "alerts_loading_indicator", "alerts_error_banner", async (el) => {
       const d = await api.alerts(aState.sev); await refreshUnread(); updateBadge();
       if (!d.results.length) return el.append(emptyState("No alerts.", "alerts_empty_text"));
       const box = h("div", T("alerts_list"));
@@ -440,14 +493,15 @@
           try { await api.markRead(a.id); run(); } catch (x) { host.prepend(errBox(x.message, "alerts_error_banner")); }
         } }, "Mark read") : null)));
       el.append(box);
-    }, run);
+    }, () => run(), q === true);
+    liveFn = () => run(true);
     run();
   };
 
   views.profile = () => {
     const host = h("div");
-    shell("profile", h("h1", T("profile_title_text"), "Profile"), host);
-    const run = () => loadInto(host, "profile_loading_indicator", "profile_error_banner", async (el) => {
+    shell("profile", h("h1", T("profile_title_text"), "Profile"), banner("ill_profile.svg", "profile_banner_image"), host);
+    const run = (q) => loadInto(host, "profile_loading_indicator", "profile_error_banner", async (el) => {
       const u = await api.profile(), msg = h("div");
       el.append(h("div", { class: "card" }, h("div", { class: "muted", ...T("profile_email_text") }, u.email), h("div", { style: "color:#2DD4BF", ...T("profile_role_text") }, "Role: " + u.role),
         h("div", { class: "muted", ...T("profile_status_text") }, u.is_active ? "Active" : "Inactive")), msg,
@@ -475,12 +529,16 @@
         el.append(card);
       }
       el.append(h("div", { style: "margin-top:16px" }, h("button", { class: "btn danger", ...T("profile_logout_btn"), onclick: async () => { await api.logout(); store.clear(); unread = 0; location.hash = "#/login"; } }, "Log out")));
-    }, run);
+    }, () => run(), q === true);
+    let dirty = false;
+    host.addEventListener("input", () => { dirty = true; });
+    liveFn = () => { if (!dirty) run(true); };
     run();
   };
 
   // ---------- router ----------
   function route() {
+    liveFn = null;
     const hash = location.hash.replace(/^#\/?/, "") || "dashboard", parts = hash.split("/");
     document.querySelectorAll(".dialog").forEach((d) => d.remove());
     if (parts[0] === "register") return views.register();
@@ -495,6 +553,28 @@
     }
     return (views[parts[0]] || views.dashboard)();
   }
+  // ---------- live sync: poll every 5 s, refetch on focus ----------
+  let lastToken = null, noSyncEndpoint = 0;
+  async function poll(force) {
+    if (!store.access || document.visibilityState === "hidden") return;
+    let changed = !!force;
+    try {
+      const res = await fetch(API + "api/sync/", { headers: { Authorization: "Bearer " + store.access } });
+      if (res.ok) {
+        const d = await res.json(); sync.online = true; sync.at = Date.now();
+        if (lastToken !== null && d.token !== lastToken) changed = true;
+        lastToken = d.token;
+      } else if (res.status === 401) { await raw("api/auth/profile/").catch(() => null); }
+      else if (res.status === 404) { sync.online = true; sync.at = Date.now(); if (++noSyncEndpoint % 3 === 0) changed = true; }   // older backend without /api/sync/: refetch every 15 s
+      else sync.online = false;
+    } catch (e) { sync.online = false; }
+    if (changed && liveFn) { liveFn(); refreshUnread().then(updateBadge); }
+  }
+  setInterval(() => poll(false), 5000);
+  setInterval(renderSync, 1000);
+  window.addEventListener("focus", () => poll(true));
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") poll(true); });
+
   window.addEventListener("hashchange", route);
   route();
 })();

@@ -17,7 +17,8 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class ProfileUiState(
-    val isLoading: Boolean = false,
+    val isLoading: Boolean = false,      // a Save / Change-password action is running
+    val refreshing: Boolean = false,     // background profile fetch (must NOT disable the buttons)
     val statusMessage: String? = null,
     val error: String? = null,
     val managedUsers: List<UserDto> = emptyList(),
@@ -39,20 +40,22 @@ class ProfileViewModel @Inject constructor(
 
     fun refreshProfile() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
+            _uiState.update { it.copy(refreshing = true) }
             when (val res = authRepository.fetchProfile()) {
                 is ApiResult.Success -> {
-                    _uiState.update { it.copy(isLoading = false) }
+                    _uiState.update { it.copy(refreshing = false) }
                     if (res.data.role == "admin") {
                         loadManagedUsers()
                     }
                 }
                 is ApiResult.Error -> _uiState.update {
-                    it.copy(isLoading = false, error = res.message)
+                    it.copy(refreshing = false, error = res.message)
                 }
             }
         }
     }
+
+    fun clearMessages() = _uiState.update { it.copy(error = null, statusMessage = null) }
 
     fun updateProfile(fullName: String, organization: String, bio: String) {
         if (fullName.trim().isEmpty()) {

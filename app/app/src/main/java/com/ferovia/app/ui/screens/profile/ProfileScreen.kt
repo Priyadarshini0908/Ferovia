@@ -62,15 +62,35 @@ fun ProfileScreen(
     LaunchedEffect(Unit) {
         viewModel.refreshProfile()
     }
+    com.ferovia.app.ui.components.LivePoll { viewModel.refreshProfile() }   // profile edited on the web shows up here
+
+    val scroll = rememberScrollState()
+    // Feedback banners live at the top of the page: scroll there so a press on Save / Update never looks "dead".
+    LaunchedEffect(uiState.error, uiState.statusMessage) {
+        if (uiState.error != null || uiState.statusMessage != null) scroll.animateScrollTo(0)
+    }
+    // Only wipe the password fields after the change actually succeeded.
+    LaunchedEffect(uiState.statusMessage) {
+        if (uiState.statusMessage?.contains("assword", ignoreCase = true) == true) {
+            oldPassword = ""; newPassword = ""; confirmPassword = ""
+        }
+    }
 
     Column(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier
             .fillMaxSize()
             .background(NavyBackground)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .padding(16.dp),
     ) {
+        com.ferovia.app.ui.components.AppTopBar()
+        com.ferovia.app.ui.components.SectionBanner(com.ferovia.app.R.drawable.ill_profile, "profile_banner_image", height = 72.dp)
+        if (uiState.refreshing) {
+            androidx.compose.material3.LinearProgressIndicator(
+                color = TealPrimary, modifier = Modifier.fillMaxWidth().testTag("profile_loading_indicator"),
+            )
+        }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -116,7 +136,7 @@ fun ProfileScreen(
                 Text(text = "Account Details", style = MaterialTheme.typography.titleMedium)
                 FeroviaTextField(
                     value = fullName,
-                    onValueChange = { fullName = it },
+                    onValueChange = { fullName = it; viewModel.clearMessages() },
                     label = "Full Name",
                     tag = "profile_fullname_input",
                 )
@@ -182,9 +202,6 @@ fun ProfileScreen(
                     loading = uiState.isLoading,
                     onClick = {
                         viewModel.changePassword(oldPassword, newPassword, confirmPassword)
-                        oldPassword = ""
-                        newPassword = ""
-                        confirmPassword = ""
                     },
                 )
             }

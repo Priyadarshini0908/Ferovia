@@ -100,6 +100,8 @@ class FeroviaTokenObtainPairSerializer(TokenObtainPairSerializer):
 class ProfileUpdateSerializer(serializers.ModelSerializer):
     """Profile update serializer restricted to non-privileged fields."""
 
+    full_name = serializers.CharField(max_length=150, allow_blank=False, trim_whitespace=True)
+
     class Meta:
         model = User
         fields = ["full_name", "organization", "bio"]
