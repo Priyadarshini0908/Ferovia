@@ -67,9 +67,12 @@ See [`PROGRESS.md`](PROGRESS.md) for current phase status, executed commands, re
 
 
 ## Limitations (what the code does NOT do)
-- The simulator ("Kinetic Simulator") is **batch mode only**, one limiting substrate, constant volume. Fed-batch (feed term + volume balance) is not modelled.
-- No Haldane substrate inhibition and no kLa oxygen transfer; **pH and dissolved oxygen are recorded and charted but are not part of the kinetic model**. Temperature enters only the extended model (Rosso CTMI).
-- Parameters are **not fitted to data yet**: presets are typical literature-style values (not validated), and the RMSE shown against recorded samples is descriptive only. The page will be renamed "Digital Twin" only when parameter fitting works.
-- Readings and samples are entered by hand or by CSV; there is no live sensor stream (ESP32 + MQTT is future work). Charts show "recorded" data.
-- AFIE rules and AI suggestions are advisory only and are not validated by plant trials; nothing changes a batch automatically.
-- See `docs/SCIENCE.md` for the equations and `PROGRESS.md` for what is verified and what is not.
+- The simulator ("Kinetic Simulator") is **batch mode only**, one limiting substrate, constant volume. Fed-batch (feed term + volume balance) is not modelled; the batch `mode` field can say fed-batch but nothing is simulated for it.
+- No Haldane substrate inhibition and no kLa oxygen transfer; **pH and dissolved oxygen are recorded, charted and used by the AFIE rules but are not part of the kinetic model**. Temperature enters only the extended model (Rosso CTMI).
+- **Parameters are not fitted to data**: organism presets and simulator presets are typical textbook-style defaults (not validated against any strain), and the RMSE against recorded samples is descriptive only. The page is called "Kinetic Simulator"; it becomes "Digital Twin" only when parameter fitting (spec Part 6) works. The `KineticFit` table and API exist but nothing fills it.
+- Readings (online) and samples (offline) are entered by hand, by CSV or through the API; there is no live sensor stream (ESP32 + MQTT is future work). Charts show "recorded" data.
+- AFIE: only **Layer 1** (organism-aware ranges, hysteresis, de-duplication, phase detection) is implemented in the backend. Layer 2 (model-based anomaly), Layer 3 (trend forecast, CUSUM) are not. The apps' AFIE screen still uses the older stateless thresholds and does not show the new alert level / occurrence count yet.
+- AI suggestions (Claude API or the rule-based fallback) are advisory and not validated by plant trials; nothing changes a batch automatically. The structured JSON, twin-verified recommendations (spec Part 8) are not implemented.
+- Not implemented from the master spec: PDF report (Part 9), Cloudinary photo storage, AuditLog, registration approval (Part 1 items 2-4), Part 3 monitoring charts with setpoint lines and alert bands, Part 6, Part 8, the new images of Part 10 (the SVG files are not in the repository), the spec's extra Selenium/security-mapping tests (Part 11). SQLite is the local default and Render uses PostgreSQL; the SQLite-to-Postgres data-migration script was not written.
+- The apps do not yet have screens to choose an organism preset, enter samples or show fits; the API supports these.
+- See `docs/SCIENCE.md` for equations, KPI definitions and AFIE rules, and `PROGRESS.md` for what was verified and what was not.
