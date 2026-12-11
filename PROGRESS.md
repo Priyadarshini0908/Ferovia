@@ -255,3 +255,8 @@
 - Bug found and fixed on the way: keyword linking mapped "Lactobacillus plantarum" to Bacillus (substring); order fixed and tested.
 - Verified: backend pytest 163 passed (8 new KPI tests); local smoke_live 127/127; jsdom web 60/60; Android 19 unit tests + assembleDebug OK (fresh local DB, migrated + seeded).
 - NOT done: a dedicated per-batch "current vs best past" chart screen in the apps (API only); KPI screens were not run on a device/browser beyond jsdom; APK not re-uploaded (no push yet).
+
+## Part 5 - kinetic model (overnight run)
+- The base/extended model (batch mode) already existed from the Part B reconciliation. New: RK4 vs scipy LSODA cross-check tests (<1 % at dt 0.05 h, 5 cases), numpy 2.5.5 + scipy 1.18.1 pinned in requirements, `make_rates` exposed, organism preset defaults when a batch is selected, S0/X0 from the batch fields, `time_to_95pct_substrate_h` in every result, what-if endpoint + six sliders in the web and Android Kinetic Simulator (baseline vs dashed what-if, deltas of titre / productivity / time to 95 % substrate).
+- Verified: backend pytest 171 passed; local smoke_live 130/130; jsdom web 64/64 (one earlier run showed 61/64 with 3 failures that I could not reproduce in three later runs; cause not identified, likely timing in the test harness); Android 19 unit tests + assembleDebug OK.
+- NOT verified: Android sliders/charts on a device; scipy on Render (requirements changed, not deployed).

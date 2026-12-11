@@ -19,6 +19,7 @@ from . import twin_v2
 from .digital_twin import simulate_monod_rk4
 from .models import Alert, AlertSeverity
 from .serializers import (
+    TwinWhatIfSerializer,
     AfieEvaluateSerializer,
     AiRecommendSerializer,
     AlertSerializer,
@@ -257,11 +258,77 @@ class TwinV2PresetsView(APIView):
         })
 
 
+def _resolve_inputs(data: dict) -> dict:
+    """Shared by simulate and what-if. Precedence: defaults < organism preset (batch) < named preset < batch data < explicit values."""
+    data = dict(data)
+    batch_id = data.pop("batch_id", None)
+    use_readings = data.pop("use_readings", True)
+    preset_name = (data.pop("preset", None) or "").strip()
+    cleared = data.pop("clear", []) or []
+
+    params: dict = {}
+    profiles: dict = {}
+    source = "parameters"
+    measured = None
+    preset = None
+    if preset_name:
+        try:
+            preset = twin_v2.get_preset(preset_name)
+        except ValueError as exc:
+            raise ValidationError({"preset": str(exc)})
+    model = data.get("model") or (preset["params"].get("model") if preset else None) or "base"
+    batch = get_object_or_404(Batch.objects.select_related("organism_ref"), pk=batch_id) if batch_id is not None else None
+    organism_used = None
+    if batch is not None and batch.organism_ref is not None and preset is None:
+        params.update(twin_v2.organism_params(batch.organism_ref, model))
+        organism_used = batch.organism_ref.name
+    if preset:
+        params.update(preset["params"])
+    if batch is not None:
+        samples = [x for x in batch.samples.all() if x.biomass_value is not None and x.substrate_g_l is not None and x.product_g_l is not None] if use_readings else []
+        online = list(batch.online_readings.all()) if use_readings else []
+        if samples:
+            first = samples[0]
+            source = "readings"
+            params.update(x0=max(first.biomass_value, 0.001), s0=first.substrate_g_l, p0=first.product_g_l, duration_hours=max(samples[-1].time_h, 0.5))
+            params["dt"] = max(params.get("dt", twin_v2.DEFAULTS["dt"]), params["duration_hours"] / twin_v2.MAX_STEPS, 0.01)
+            if online:
+                profiles["temperature"] = [(r.time_h, r.temperature_c) for r in online]
+            measured = {
+                "time_hours": [round(x.time_h, 4) for x in samples],
+                "biomass_X": [round(x.biomass_value, 4) for x in samples],
+                "substrate_S": [x.substrate_g_l for x in samples],
+                "product_P": [x.product_g_l for x in samples],
+                "biomass_estimated": [x.biomass_estimated for x in samples],
+            }
+        else:
+            source = "batch_fields"
+            params.update(
+                x0=max(batch.x0_g_l if batch.x0_g_l is not None else batch.biomass_concentration, 0.001),
+                s0=batch.s0_g_l if batch.s0_g_l is not None else batch.substrate_concentration,
+                p0=batch.product_yield, temperature=batch.current_temperature,
+            )
+    params.update(data)
+    if "temperature" in cleared:
+        params["temperature"] = None
+        profiles.pop("temperature", None)
+    if data.get("temperature") is not None:   # an explicit constant beats the recorded profile
+        profiles.pop("temperature", None)
+    return {"params": params, "profiles": profiles, "source": source, "measured": measured, "preset": preset_name or None, "organism": organism_used}
+
+
+def _run(inputs: dict) -> dict:
+    try:
+        return twin_v2.simulate(inputs["params"], inputs["profiles"])
+    except ValueError as exc:
+        raise ValidationError({"detail": str(exc)})
+
+
 class TwinV2SimulateView(APIView):
     """Kinetic Simulator (batch mode): base or extended model, RK4.
 
-    Precedence of inputs: defaults < preset < measured batch readings (if batch_id) < explicit request values.
-    Temperature readings drive the extended model only; pH and dissolved oxygen are not used by any model.
+    Precedence of inputs: defaults < organism preset (batch) < named preset < recorded batch data < explicit request values.
+    Recorded temperature drives the extended model only; pH and dissolved oxygen are not used by any model.
     """
 
     permission_classes = [IsAuthenticated]
@@ -270,60 +337,50 @@ class TwinV2SimulateView(APIView):
     def post(self, request):
         ser = TwinV2SimulateSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
-        data = dict(ser.validated_data)
-        batch_id = data.pop("batch_id", None)
-        use_readings = data.pop("use_readings", True)
-        preset_name = (data.pop("preset", None) or "").strip()
-        cleared = data.pop("clear", []) or []
-
-        params: dict = {}
-        profiles: dict = {}
-        source = "parameters"
-        if preset_name:
-            try:
-                preset = twin_v2.get_preset(preset_name)
-            except ValueError as exc:
-                raise ValidationError({"preset": str(exc)})
-            params.update(preset["params"])
-
-        measured = None
-        if batch_id is not None:
-            batch = get_object_or_404(Batch, pk=batch_id)
-            samples = [x for x in batch.samples.all() if x.biomass_value is not None and x.substrate_g_l is not None and x.product_g_l is not None] if use_readings else []
-            online = list(batch.online_readings.all()) if use_readings else []
-            if samples:
-                first = samples[0]
-                source = "readings"
-                params.update(x0=max(first.biomass_value, 0.001), s0=first.substrate_g_l, p0=first.product_g_l, duration_hours=max(samples[-1].time_h, 0.5))
-                params["dt"] = max(params.get("dt", twin_v2.DEFAULTS["dt"]), params["duration_hours"] / twin_v2.MAX_STEPS, 0.01)
-                if online:
-                    profiles["temperature"] = [(r.time_h, r.temperature_c) for r in online]
-                measured = {
-                    "time_hours": [round(x.time_h, 4) for x in samples],
-                    "biomass_X": [round(x.biomass_value, 4) for x in samples],
-                    "substrate_S": [x.substrate_g_l for x in samples],
-                    "product_P": [x.product_g_l for x in samples],
-                    "biomass_estimated": [x.biomass_estimated for x in samples],
-                }
-            else:
-                source = "batch_fields"
-                params.update(
-                    x0=max(batch.biomass_concentration, 0.001), s0=batch.substrate_concentration, p0=batch.product_yield,
-                    temperature=batch.current_temperature,
-                )
-        params.update(data)
-        if "temperature" in cleared:
-            params["temperature"] = None
-            profiles.pop("temperature", None)
-        if data.get("temperature") is not None:   # an explicit constant beats the measured profile
-            profiles.pop("temperature", None)
-
-        try:
-            sim = twin_v2.simulate(params, profiles)
-        except ValueError as exc:
-            raise ValidationError({"detail": str(exc)})
-        sim["preset"] = preset_name or None
-        sim["inputs_source"] = source
-        sim["measured"] = measured
-        sim["fit"] = twin_v2.compare_with_measured(sim, measured) if measured else None
+        inp = _resolve_inputs(ser.validated_data)
+        sim = _run(inp)
+        sim["preset"], sim["inputs_source"], sim["measured"], sim["organism_defaults"] = inp["preset"], inp["source"], inp["measured"], inp["organism"]
+        sim["fit"] = twin_v2.compare_with_measured(sim, inp["measured"]) if inp["measured"] else None
         return Response(sim)
+
+
+def _curve(sim: dict) -> dict:
+    return {k: sim[k] for k in ("time_hours", "biomass_X", "substrate_S", "product_P")} | {"summary": sim["summary"]}
+
+
+def _delta(a, b, nd=4):
+    return None if a is None or b is None else round(b - a, nd)
+
+
+class TwinV2WhatIfView(APIView):
+    """What-if: run the baseline and a variant with changed S0, X0, T (extended model only), mu_max, Ks and/or Yxs, and report the differences."""
+
+    permission_classes = [IsAuthenticated]
+    serializer_class = TwinWhatIfSerializer
+
+    def post(self, request):
+        ser = TwinWhatIfSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        data = dict(ser.validated_data)
+        changes = {k: v for k, v in data.pop("whatif").items()}
+        if not changes:
+            raise ValidationError({"whatif": "Change at least one of s0, x0, temperature, mu_opt, ks, y_xs."})
+        inp = _resolve_inputs(data)
+        if "temperature" in changes and inp["params"].get("model", "base") != "extended":
+            raise ValidationError({"whatif": "Temperature only affects the extended model; switch the model to extended."})
+        base = _run(inp)
+        alt_inp = {**inp, "params": {**inp["params"], **changes}, "profiles": {} if "temperature" in changes else inp["profiles"]}
+        alt = _run(alt_inp)
+        bs, ws = base["summary"], alt["summary"]
+        pct = None if not bs["titre"] else round(100 * (ws["titre"] - bs["titre"]) / bs["titre"], 2)
+        return Response({
+            "changes": changes, "baseline": _curve(base), "whatif": _curve(alt), "parameters": {"baseline": base["parameters"], "whatif": alt["parameters"]},
+            "inputs_source": inp["source"], "organism_defaults": inp["organism"],
+            "delta": {
+                "titre_g_l": _delta(bs["titre"], ws["titre"]), "titre_pct": pct,
+                "productivity_g_l_h": _delta(bs["productivity"], ws["productivity"]),
+                "time_to_95pct_substrate_h": _delta(bs["time_to_95pct_substrate_h"], ws["time_to_95pct_substrate_h"], 3),
+            },
+            "units": {"titre_g_l": "g/L", "productivity_g_l_h": "g/L/h", "time_to_95pct_substrate_h": "h"},
+            "note": "Model prediction with unfitted parameters: compare scenarios, do not read the numbers as forecasts.",
+        })

@@ -136,6 +136,7 @@ class FeroviaRepository @Inject constructor(
     }
 
     suspend fun simulateV2(body: Map<String, Any>) = call("Simulation failed.") { api.simulateV2(body) }
+    suspend fun whatIf(body: Map<String, Any>) = call("What-if simulation failed.") { api.whatIf(body) }
     suspend fun twinPresets() = cachedCall("twin_presets", TwinPresetsDto::class.java, "Failed to load presets.") { api.twinPresets() }
     suspend fun simulate(r: SimulateRequest) = call("Simulation failed.") { api.simulate(r) }
     suspend fun afie(r: AfieEvaluateRequest) = call("AFIE evaluation failed.") { api.afieEvaluate(r) }

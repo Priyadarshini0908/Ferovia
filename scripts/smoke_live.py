@@ -253,6 +253,11 @@ def main():
         rec("yeast Yp/s below the Gay-Lussac maximum 0.511 g/g", 0.3 < r.json()["summary"]["yp_s"] <= 0.511, r.json()["summary"]["yp_s"])
     check("simulator invalid cardinals -> 400", "POST", "api/digital-twin/v2/simulate/", V, expect=(400,), json={"t_min": 40, "t_opt": 30})
     check("simulator fed-batch model rejected -> 400", "POST", "api/digital-twin/v2/simulate/", V, expect=(400,), json={"model": "fed-batch"})
+    r = check("what-if (S0 x2)", "POST", "api/digital-twin/v2/whatif/", V, json={"model": "base", "mu_opt": 0.45, "ks": 2.5, "y_xs": 0.5, "alpha": 0.35, "x0": 1, "s0": 25, "duration_hours": 24, "dt": 0.25, "whatif": {"s0": 50}})
+    if r:
+        d = r.json()
+        rec("what-if doubles titre and delays 95 % substrate use", 90 < d["delta"]["titre_pct"] < 110 and d["delta"]["time_to_95pct_substrate_h"] > 0, d["delta"])
+    check("what-if without a change -> 400", "POST", "api/digital-twin/v2/whatif/", V, expect=(400,), json={"whatif": {}})
     check("simulator unknown preset -> 400", "POST", "api/digital-twin/v2/simulate/", V, expect=(400,), json={"preset": "nope"})
     # measured overlay: use a batch that has readings (seeded demo batches do)
     rb = check("batches with readings (search FERM-2026-001)", "GET", "api/batches/?search=FERM-2026-001", V)

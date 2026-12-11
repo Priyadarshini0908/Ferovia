@@ -101,6 +101,9 @@ interface FeroviaApiService {
     @GET("api/digital-twin/v2/presets/")
     suspend fun twinPresets(): Response<TwinPresetsDto>
 
+    @POST("api/digital-twin/v2/whatif/")
+    suspend fun whatIf(@Body body: Map<String, @JvmSuppressWildcards Any>): Response<TwinWhatIfDto>
+
     @POST("api/digital-twin/simulate/")
     suspend fun simulate(@Body body: SimulateRequest): Response<SimulationResponse>
 

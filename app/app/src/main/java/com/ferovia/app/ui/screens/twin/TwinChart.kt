@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.sp
 import com.ferovia.app.ui.theme.NavyBorder
 import com.ferovia.app.ui.theme.TextMuted
 
-data class SimSeries(val label: String, val color: Color, val values: List<Double?>)
+data class SimSeries(val label: String, val color: Color, val values: List<Double?>, val dashed: Boolean = false)
 data class MeasuredPoints(val label: String, val color: Color, val times: List<Double>, val values: List<Double?>)
 
 /** Simulated curves (lines) with measured readings overlaid as dots, over elapsed hours. */
@@ -65,7 +65,7 @@ fun SimChart(
                         if (!started) { path.moveTo(px(hours[i]), py(v)); started = true } else path.lineTo(px(hours[i]), py(v))
                     }
                 }
-                drawPath(path, s.color, style = Stroke(2.5.dp.toPx()))
+                drawPath(path, s.color, style = Stroke(2.5.dp.toPx(), pathEffect = if (s.dashed) androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(14f, 10f)) else null))
             }
             measured.forEach { m ->
                 m.times.forEachIndexed { i, t ->

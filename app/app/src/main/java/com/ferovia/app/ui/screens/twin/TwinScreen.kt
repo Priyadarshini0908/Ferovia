@@ -6,6 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -36,6 +37,9 @@ data class TwinState(
     val presets: List<TwinPresetDto> = emptyList(),
     val presetsError: String? = null,
     val batches: List<BatchDto> = emptyList(),
+    val whatIf: com.ferovia.app.data.remote.dto.TwinWhatIfDto? = null,
+    val whatIfLoading: Boolean = false,
+    val whatIfError: String? = null,
 )
 
 data class TwinField(val key: String, val label: String, val default: String, val min: Double, val max: Double)
@@ -67,6 +71,22 @@ val ADV_FIELDS = listOf(
 )
 
 val MODEL_CHOICES = listOf("base" to "Base: Monod", "extended" to "Extended: lag, T, death, maintenance, Luedeking-Piret")
+
+/** What-if slider: backend key, label, lower/upper bound as a multiple of the baseline (temperature: absolute offset in deg C). */
+data class WhatIfSlider(val key: String, val label: String, val lo: Double, val hi: Double, val extendedOnly: Boolean = false)
+
+val WHATIF_SLIDERS = listOf(
+    WhatIfSlider("s0", "S0 (g/L)", 0.25, 3.0),
+    WhatIfSlider("x0", "X0 (g/L)", 0.25, 4.0),
+    WhatIfSlider("temperature", "Temperature (°C, extended model)", -10.0, 10.0, extendedOnly = true),
+    WhatIfSlider("mu_opt", "μmax (1/h)", 0.25, 2.0),
+    WhatIfSlider("ks", "Ks (g/L)", 0.25, 4.0),
+    WhatIfSlider("y_xs", "Yxs (g/g)", 0.5, 1.5),
+)
+
+/** Slider range [lo, hi] for a baseline value. */
+fun whatIfRange(sl: WhatIfSlider, base: Double): Pair<Double, Double> =
+    if (sl.key == "temperature") (base + sl.lo) to (base + sl.hi) else (base * sl.lo) to (base * sl.hi)
 
 /** Core field key -> backend parameter name (the other keys are identical). */
 val CORE_PARAM = mapOf("mu_max" to "mu_opt", "y_px" to "alpha", "duration" to "duration_hours")
@@ -166,6 +186,16 @@ class TwinViewModel @Inject constructor(private val repo: FeroviaRepository) : V
         }
     }
 
+    fun whatIf(body: Map<String, Any>) {
+        viewModelScope.launch {
+            _s.update { it.copy(whatIfLoading = true, whatIfError = null) }
+            when (val r = repo.whatIf(body)) {
+                is ApiResult.Success -> _s.update { it.copy(whatIfLoading = false, whatIf = r.data) }
+                is ApiResult.Error -> _s.update { it.copy(whatIfLoading = false, whatIfError = r.message) }
+            }
+        }
+    }
+
     fun fail(message: String) = _s.update { it.copy(error = message) }
 }
 
@@ -187,6 +217,7 @@ fun TwinScreen(vm: TwinViewModel = hiltViewModel()) {
     var batchId by remember { mutableStateOf("") }
     var advanced by remember { mutableStateOf(false) }
     var equations by remember { mutableStateOf(false) }
+    var lastBody by remember { mutableStateOf<Map<String, Any>?>(null) }
 
     Column(Modifier.fillMaxSize().background(NavyBackground).verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -236,7 +267,7 @@ fun TwinScreen(vm: TwinViewModel = hiltViewModel()) {
 
         FeroviaPrimaryButton("Run simulation", "twin_run_btn", {
             val (body, err) = buildTwinBody(values, model, preset.ifEmpty { null }, presetBase, presetModel, batchId.toIntOrNull())
-            if (body == null) vm.fail(err ?: "Invalid input.") else vm.simulate(body)
+            if (body == null) vm.fail(err ?: "Invalid input.") else { lastBody = body; vm.simulate(body) }
         }, loading = s.loading)
         s.error?.let { FeroviaErrorBanner(it, "twin_error_banner") }
         s.result?.let { r ->
@@ -272,8 +303,48 @@ fun TwinScreen(vm: TwinViewModel = hiltViewModel()) {
             SectionTitle("Specific growth rate μ (1/h)", "twin_mu_title_text")
             SimChart(r.timeHours, listOf(SimSeries("μ", ChartPalette[3], r.mu)), emptyList(), "twin_mu_chart")
             LegendText("μ in 1/h (coral). Inputs: ${when (r.inputsSource) { "readings" -> "measured readings"; "batch_fields" -> "batch fields"; else -> "parameters" }}", tag = "twin_mu_legend_text")
+
+            // ---- what-if: baseline vs changed S0, X0, T, mu_max, Ks, Yxs ----
+            SectionTitle("What-if simulator", "twin_whatif_title_text")
+            LegendText("Move a slider and run: dashed = what-if, solid = baseline. Model predictions with unfitted parameters, not forecasts. pH and DO are not in the model.", tag = "twin_whatif_note_text")
+            val ext = (r.parameters["model"] as? String) == "extended"
+            val wi = remember(r) { mutableStateMapOf<String, Float>() }
+            val changed = mutableMapOf<String, Any>()
+            WHATIF_SLIDERS.forEach { sl ->
+                val base = (r.parameters[sl.key] as? Number)?.toDouble() ?: (r.parameters["t_opt"] as? Number)?.toDouble()
+                if (base == null || (sl.extendedOnly && !ext)) return@forEach
+                val (lo, hi) = whatIfRange(sl, base)
+                val v = wi[sl.key]?.toDouble() ?: base
+                if (Math.abs(v - base) > 1e-9) changed[sl.key] = v
+                Text("${sl.label}: %.3f (baseline %.3f)".format(v, base), color = TextSecondary, modifier = Modifier.testTag("twin_whatif_${sl.key}_value_text"))
+                Slider(value = v.toFloat(), onValueChange = { wi[sl.key] = it }, valueRange = lo.toFloat()..hi.toFloat(), modifier = Modifier.testTag("twin_whatif_${sl.key}_slider"))
+            }
+            FeroviaPrimaryButton("Run what-if", "twin_whatif_run_btn", {
+                val b = lastBody
+                if (b == null) vm.fail("Run the simulation first.")
+                else if (changed.isEmpty()) vm.fail("Move at least one slider.")
+                else vm.whatIf(b + ("whatif" to changed))
+            }, loading = s.whatIfLoading)
+            s.whatIfError?.let { FeroviaErrorBanner(it, "twin_whatif_error_banner") }
+            s.whatIf?.let { w ->
+                SimChart(
+                    w.baseline.timeHours,
+                    listOf(
+                        SimSeries("X", ChartPalette[0], w.baseline.biomass), SimSeries("P", ChartPalette[2], w.baseline.product),
+                        SimSeries("X what-if", ChartPalette[0], w.whatif.biomass, dashed = true), SimSeries("P what-if", ChartPalette[2], w.whatif.product, dashed = true),
+                    ),
+                    emptyList(), "twin_whatif_chart",
+                )
+                val d = w.delta
+                LegendText(
+                    "Change vs baseline: final titre ${fmtSigned(d.titre)} g/L (${fmtSigned(d.titrePct)} %) · productivity ${fmtSigned(d.productivity)} g/L·h · time to 95 % substrate use ${fmtSigned(d.timeTo95)} h",
+                    color = TextSecondary, tag = "twin_whatif_delta_text",
+                )
+            }
         }
     }
 }
 
 private fun fmtOrDash(v: Double?) = if (v == null) "–" else "%.3f".format(v)
+
+private fun fmtSigned(v: Double?) = if (v == null) "–" else "%+.3f".format(v)

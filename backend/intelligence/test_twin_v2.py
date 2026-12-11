@@ -248,3 +248,109 @@ def test_clear_resets_temperature_to_topt(viewer):
     d = viewer.post("/api/digital-twin/v2/simulate/", {"preset": "yeast_ethanol_batch", "duration_hours": 5, "clear": ["temperature"]}, format="json").json()
     assert d["parameters"]["temperature"] == d["parameters"]["t_opt"]
     assert viewer.post("/api/digital-twin/v2/simulate/", {"clear": ["mu_opt"]}, format="json").status_code == 400
+
+
+# ---------------- RK4 vs scipy solve_ivp (LSODA), dt <= 0.05 h ----------------
+def _reference(params, profiles=None, dt=0.05):
+    import numpy as np
+    from scipy.integrate import solve_ivp
+
+    p = {**m.DEFAULTS, **params}
+    if p["temperature"] is None:
+        p["temperature"] = p["t_opt"]
+    tfn = m.make_profile((profiles or {}).get("temperature"), p["temperature"]) if p["model"] == "extended" else (lambda t: p["t_opt"])
+    rates = m.make_rates(p, tfn)
+    grid = np.arange(0.0, p["duration_hours"] + 1e-9, p["dt"])
+    sol = solve_ivp(lambda t, y: rates(t, list(y))[0], (0, p["duration_hours"]), [p["x0"], p["s0"], p["p0"]], method="LSODA", t_eval=grid, rtol=1e-10, atol=1e-12)
+    assert sol.success
+    return grid, sol.y
+
+
+@pytest.mark.parametrize("params", [
+    dict(model="base", mu_opt=0.45, ks=2.5, y_xs=0.5, alpha=0.35, x0=1.0, s0=25.0, duration_hours=24.0, dt=0.05),
+    dict(model="base", mu_opt=0.9, ks=0.2, y_xs=0.4, alpha=1.5, x0=0.1, s0=60.0, duration_hours=20.0, dt=0.05),
+    dict(model="extended", mu_opt=0.4, ks=1.0, y_xs=0.1, alpha=4.2, beta=0.03, lag_h=1.5, kd=0.005, ms=0.02, t_min=5, t_opt=33, t_max=45,
+         temperature=30.0, x0=0.5, s0=100.0, duration_hours=30.0, dt=0.05),
+    dict(model="extended", mu_opt=0.16, ks=0.3, y_xs=0.5, alpha=0.0, beta=0.006, lag_h=6.0, kd=0.003, ms=0.02, t_min=10, t_opt=27, t_max=37,
+         temperature=25.0, x0=0.5, s0=40.0, duration_hours=100.0, dt=0.05),
+])
+def test_rk4_matches_scipy_lsoda_within_one_percent(params):
+    import numpy as np
+    grid, ref = _reference(params)
+    r = m.simulate(params)
+    ours = np.array([r["biomass_X"], r["substrate_S"], r["product_P"]])
+    assert ours.shape == ref.shape
+    for k, name in enumerate(("X", "S", "P")):
+        scale = max(np.max(np.abs(ref[k])), 1e-9)
+        err = np.max(np.abs(ours[k] - ref[k])) / scale      # error relative to the variable's range over the run
+        assert err < 0.01, (name, err)
+
+
+def test_rk4_matches_scipy_with_temperature_profile():
+    import numpy as np
+    params = dict(model="extended", mu_opt=0.4, ks=1.0, y_xs=0.1, alpha=4.0, lag_h=1.0, t_min=5, t_opt=30, t_max=45, x0=0.5, s0=80.0, duration_hours=24.0, dt=0.05)
+    prof = {"temperature": [(0, 28.0), (8, 33.0), (16, 22.0), (24, 30.0)]}
+    grid, ref = _reference(params, prof)
+    r = m.simulate(params, prof)
+    ours = np.array([r["biomass_X"], r["substrate_S"], r["product_P"]])
+    for k in range(3):
+        assert np.max(np.abs(ours[k] - ref[k])) / max(np.max(np.abs(ref[k])), 1e-9) < 0.01
+
+
+# ---------------- what-if, organism defaults, time to 95 % substrate ----------------
+def test_time_to_95pct_substrate_interpolates():
+    assert m.time_to_fraction_consumed([0, 1, 2], [100.0, 20.0, 0.0], 100.0, 0.95) == 1.75      # S = 5 g/L: t = 1 + (20-5)/20
+    assert m.time_to_fraction_consumed([0, 1, 2], [100.0, 90.0, 80.0], 100.0, 0.95) is None
+    assert m.time_to_fraction_consumed([0, 1], [0.0, 0.0], 0.0) is None
+    r = m.simulate(m.PRESETS["yeast_ethanol_batch"]["params"])
+    t95 = r["summary"]["time_to_95pct_substrate_h"]
+    assert t95 is not None and 5 < t95 < 15
+
+
+@pytest.mark.django_db
+def test_whatif_reports_differences_and_validates(viewer):
+    url = "/api/digital-twin/v2/whatif/"
+    base = {"model": "base", "mu_opt": 0.45, "ks": 2.5, "y_xs": 0.5, "alpha": 0.35, "x0": 1, "s0": 25, "duration_hours": 24, "dt": 0.25}
+    r = viewer.post(url, {**base, "whatif": {"s0": 50}}, format="json")
+    assert r.status_code == 200
+    d = r.json()
+    # doubling S0 doubles the biomass made and (alpha constant) the titre; hand check: P = alpha (X_end - X0), X_end = X0 + Yxs S0
+    assert d["baseline"]["summary"]["titre"] == pytest.approx(0.35 * 0.5 * 25, rel=2e-3)
+    assert d["whatif"]["summary"]["titre"] == pytest.approx(0.35 * 0.5 * 50, rel=2e-3)
+    assert d["delta"]["titre_pct"] == pytest.approx(100.0, abs=0.5) and d["delta"]["titre_g_l"] > 0
+    assert d["delta"]["time_to_95pct_substrate_h"] > 0                       # more substrate takes longer to use up
+    assert d["changes"] == {"s0": 50.0} and d["units"]["titre_g_l"] == "g/L" and "unfitted" in d["note"]
+    # faster growth finishes substrate sooner
+    d = viewer.post(url, {**base, "whatif": {"mu_opt": 0.9}}, format="json").json()
+    assert d["delta"]["time_to_95pct_substrate_h"] < 0 and abs(d["delta"]["titre_pct"]) < 1
+    # lower yield -> less product
+    d = viewer.post(url, {**base, "whatif": {"y_xs": 0.25}}, format="json").json()
+    assert d["delta"]["titre_pct"] == pytest.approx(-50.0, abs=0.5)
+    # validation
+    assert viewer.post(url, {**base, "whatif": {}}, format="json").status_code == 400                   # nothing changed
+    assert viewer.post(url, {**base, "whatif": {"temperature": 35}}, format="json").status_code == 400  # T needs the extended model
+    assert viewer.post(url, {**base, "whatif": {"mu_opt": -1}}, format="json").status_code == 400
+    assert viewer.post(url, base, format="json").status_code == 400                                     # whatif is required
+    assert APIClient().post(url, {**base, "whatif": {"s0": 5}}, format="json").status_code == 401
+    # temperature what-if on the extended model changes growth
+    ext = {**base, "model": "extended", "t_min": 5, "t_opt": 30, "t_max": 45, "temperature": 30, "duration_hours": 8}
+    d = viewer.post(url, {**ext, "whatif": {"temperature": 15}}, format="json").json()
+    assert d["whatif"]["biomass_X"][-1] < d["baseline"]["biomass_X"][-1]
+
+
+@pytest.mark.django_db
+def test_batch_with_organism_uses_organism_defaults_and_batch_initial_values(viewer):
+    b = Batch.objects.create(batch_code="OD1", name="n", organism="E. coli K12", s0_g_l=12.0, x0_g_l=0.3, product_yield=0.0)
+    from batches.models import Organism
+    ec = Organism.objects.get(name="Escherichia coli")
+    d = viewer.post("/api/digital-twin/v2/simulate/", {"batch_id": b.id, "model": "extended", "duration_hours": 6}, format="json").json()
+    p = d["parameters"]
+    assert d["organism_defaults"] == "Escherichia coli" and d["inputs_source"] == "batch_fields"
+    assert (p["mu_opt"], p["ks"], p["y_xs"], p["alpha"], p["t_opt"]) == (ec.mu_max, ec.ks, ec.yxs, ec.a, ec.t_opt)
+    assert (p["x0"], p["s0"]) == (0.3, 12.0)
+    # base model takes Ypx as alpha; an explicit value wins over the organism preset
+    d = viewer.post("/api/digital-twin/v2/simulate/", {"batch_id": b.id, "mu_opt": 0.2}, format="json").json()
+    assert d["parameters"]["mu_opt"] == 0.2 and d["parameters"]["alpha"] == ec.ypx
+    # a named preset replaces the organism defaults
+    d = viewer.post("/api/digital-twin/v2/simulate/", {"batch_id": b.id, "preset": "yeast_ethanol_batch", "duration_hours": 5}, format="json").json()
+    assert d["organism_defaults"] is None and d["parameters"]["mu_opt"] == m.PRESETS["yeast_ethanol_batch"]["params"]["mu_opt"]

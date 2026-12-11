@@ -258,6 +258,7 @@ data class TwinV2Summary(
     val titre: Double? = null,
     val productivity: Double? = null,
     @SerializedName("yp_s") val ypS: Double? = null,
+    @SerializedName("time_to_95pct_substrate_h") val timeTo95: Double? = null,
     val points: Int = 0,
 )
 
@@ -275,6 +276,23 @@ data class TwinFit(
     @SerializedName("n_points") val n: Int = 0,
 )
 
+data class TwinCurveDto(
+    @SerializedName("time_hours") val timeHours: List<Double> = emptyList(),
+    @SerializedName("biomass_X") val biomass: List<Double> = emptyList(),
+    @SerializedName("substrate_S") val substrate: List<Double> = emptyList(),
+    @SerializedName("product_P") val product: List<Double> = emptyList(),
+    val summary: TwinV2Summary = TwinV2Summary(),
+)
+
+data class TwinDeltaDto(
+    @SerializedName("titre_g_l") val titre: Double? = null,
+    @SerializedName("titre_pct") val titrePct: Double? = null,
+    @SerializedName("productivity_g_l_h") val productivity: Double? = null,
+    @SerializedName("time_to_95pct_substrate_h") val timeTo95: Double? = null,
+)
+
+data class TwinWhatIfDto(val baseline: TwinCurveDto = TwinCurveDto(), val whatif: TwinCurveDto = TwinCurveDto(), val delta: TwinDeltaDto = TwinDeltaDto(), val note: String = "")
+
 data class TwinV2Dto(
     @SerializedName("time_hours") val timeHours: List<Double> = emptyList(),
     @SerializedName("biomass_X") val biomass: List<Double> = emptyList(),
@@ -286,4 +304,5 @@ data class TwinV2Dto(
     @SerializedName("inputs_source") val inputsSource: String = "parameters",
     val measured: TwinMeasured? = null,
     val fit: TwinFit? = null,
+    val parameters: Map<String, Any?> = emptyMap(),
 )

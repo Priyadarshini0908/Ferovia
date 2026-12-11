@@ -98,14 +98,9 @@ def lag_alpha(t: float, lag_h: float) -> float:
     return 1.0 if lag_h <= 0 else 1.0 - math.exp(-t / lag_h)
 
 
-def simulate(params: dict | None = None, profiles: dict | None = None) -> dict:
-    """Run the batch-mode kinetic model (base or extended). `profiles` may hold {"temperature": [(t_hours, deg C), ...]}."""
-    p = {**DEFAULTS, **(params or {})}
-    if p["temperature"] is None:
-        p["temperature"] = p["t_opt"]
-    _validate(p)
+def make_rates(p: dict, temp_fn):
+    """Right-hand side rates(t, [X, S, P]) -> ([dX, dS, dP], diagnostics) for the model in `p` (also used by the tests and, later, the fitter)."""
     extended = p["model"] == "extended"
-    temp_fn = make_profile((profiles or {}).get("temperature"), p["temperature"]) if extended else (lambda t: p["t_opt"])
 
     def rates(t: float, y: list[float]) -> tuple[list[float], dict]:
         x, s, pr = max(y[0], 0.0), max(y[1], 0.0), max(y[2], 0.0)
@@ -119,6 +114,20 @@ def simulate(params: dict | None = None, profiles: dict | None = None) -> dict:
             mu = p["mu_opt"] * (s / (p["ks"] + s) if s > 0 else 0.0)
             dx, ds, dp = mu * x, -mu * x / p["y_xs"], p["alpha"] * mu * x
         return [dx, ds, dp], {"mu": mu, "temperature": temp}
+
+    return rates
+
+
+def simulate(params: dict | None = None, profiles: dict | None = None) -> dict:
+    """Run the batch-mode kinetic model (base or extended). `profiles` may hold {"temperature": [(t_hours, deg C), ...]}."""
+    p = {**DEFAULTS, **(params or {})}
+    if p["temperature"] is None:
+        p["temperature"] = p["t_opt"]
+    _validate(p)
+    extended = p["model"] == "extended"
+    temp_fn = make_profile((profiles or {}).get("temperature"), p["temperature"]) if extended else (lambda t: p["t_opt"])
+
+    rates = make_rates(p, temp_fn)
 
     def clamp(y):
         return [max(v, 0.0) for v in y]
@@ -174,12 +183,35 @@ def simulate(params: dict | None = None, profiles: dict | None = None) -> dict:
         "titre": out["product_P"][-1],
         "productivity": round(d_p / dur, 5) if dur > 0 else None,
         "yp_s": round(d_p / d_s, 4) if d_s >= 0.5 else None,
+        "time_to_95pct_substrate_h": time_to_fraction_consumed(out["time_hours"], out["substrate_S"], p["s0"], 0.95),
         "internal_steps": substeps_total,
     }
     return {"parameters": p, **out, "summary": summary}
 
 
 # ------------------------------------------------------------------ measured vs simulated
+def time_to_fraction_consumed(times: list[float], substrate: list[float], s0: float, fraction: float = 0.95) -> float | None:
+    """First time (h, linear interpolation) at which `fraction` of the initial substrate is consumed; None if never reached."""
+    if s0 <= 0:
+        return None
+    target = s0 * (1.0 - fraction)
+    for i in range(1, len(times)):
+        if substrate[i] <= target:
+            s_prev, s_now = substrate[i - 1], substrate[i]
+            if s_prev <= target or s_prev == s_now:
+                return round(times[i], 3)
+            return round(times[i - 1] + (times[i] - times[i - 1]) * (s_prev - target) / (s_prev - s_now), 3)
+    return None
+
+
+def organism_params(org, model: str) -> dict:
+    """Model parameters from an Organism preset (typical defaults, not fitted). alpha = Ypx (base) or a (extended)."""
+    return dict(
+        mu_opt=org.mu_max, ks=org.ks, y_xs=org.yxs, alpha=org.a if model == "extended" else org.ypx, beta=org.b, kd=org.kd, ms=org.m,
+        lag_h=org.lag_lambda, t_min=org.t_min, t_opt=org.t_opt, t_max=org.t_max,
+    )
+
+
 def interp(ts: list[float], vs: list[float], t: float) -> float:
     return make_profile(list(zip(ts, vs)), vs[0])(t)
 

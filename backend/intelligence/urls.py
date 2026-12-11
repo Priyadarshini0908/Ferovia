@@ -12,11 +12,13 @@ from .views import (
     DigitalTwinSimulateView,
     TwinV2PresetsView,
     TwinV2SimulateView,
+    TwinV2WhatIfView,
 )
 
 urlpatterns = [
     path("digital-twin/v2/presets/", TwinV2PresetsView.as_view(), name="digital-twin-v2-presets"),
     path("digital-twin/v2/simulate/", TwinV2SimulateView.as_view(), name="digital-twin-v2-simulate"),
+    path("digital-twin/v2/whatif/", TwinV2WhatIfView.as_view(), name="digital-twin-v2-whatif"),
     path("digital-twin/simulate/", DigitalTwinSimulateView.as_view(), name="digital-twin-simulate"),
     path("afie/rules/", AfieRulesView.as_view(), name="afie-rules"),
     path("afie/evaluate/", AfieEvaluateView.as_view(), name="afie-evaluate"),

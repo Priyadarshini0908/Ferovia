@@ -84,6 +84,7 @@
     simulate: (b) => raw("api/digital-twin/simulate/", { method: "POST", json: b }),
     simulateV2: (b) => raw("api/digital-twin/v2/simulate/", { method: "POST", json: b }),
     twinPresets: () => raw("api/digital-twin/v2/presets/"),
+    whatIf: (b) => raw("api/digital-twin/v2/whatif/", { method: "POST", json: b }),
     afie: (b) => raw("api/afie/evaluate/", { method: "POST", json: b }),
     ai: (b) => raw("api/ai/recommend/", { method: "POST", json: b }),
     alerts: (sev) => raw("api/alerts/" + (sev ? "?severity=" + encodeURIComponent(sev) : "")),
@@ -579,12 +580,43 @@
     [0, 0.5, 1].forEach((f) => { const xv = x0 + (x1 - x0) * f; svg.append(h("text", { x: px(xv), y: H - PB + 16, "text-anchor": "middle", fill: "#94A3B8", "font-size": 10 }, xv.toFixed(0) + " h")); });
     series.forEach((s) => {
       let d = ""; s.values.forEach((v, i) => { if (v != null) d += (d ? "L" : "M") + px(hours[i]).toFixed(1) + "," + py(v).toFixed(1); });
-      svg.append(h("path", { d, fill: "none", stroke: s.color, "stroke-width": 2.5, "stroke-linejoin": "round" }));
+      svg.append(h("path", { d, fill: "none", stroke: s.color, "stroke-width": 2.5, "stroke-linejoin": "round", ...(s.dash ? { "stroke-dasharray": "7 5" } : {}) }));
     });
     measured.forEach((m) => m.times.forEach((t, i) => {
       if (m.values[i] != null && t >= x0 && t <= x1) svg.append(h("circle", { cx: px(t).toFixed(1), cy: py(m.values[i]).toFixed(1), r: 4.5, fill: m.color, stroke: "#fff", "stroke-width": 1.5, class: "measured" }));
     }));
     return svg;
+  }
+
+  const WHATIF = [["s0", "S0 (g/L)", 0.25, 3], ["x0", "X0 (g/L)", 0.25, 4], ["temperature", "Temperature (°C, extended model)", -10, 10, true], ["mu_opt", "μmax (1/h)", 0.25, 2], ["ks", "Ks (g/L)", 0.25, 4], ["y_xs", "Yxs (g/g)", 0.5, 1.5]];
+  const sgn = (v, nd = 3) => (v == null ? "–" : (v >= 0 ? "+" : "") + Number(v).toFixed(nd));
+
+  /* What-if: sliders around the baseline of the last run; dashed = what-if, solid = baseline. */
+  function whatIfBlock(r, body) {
+    const ext = r.parameters.model === "extended", out = h("div"), vals = {}, changed = {};
+    const rows = [];
+    WHATIF.forEach(([k, label, lo, hi, extOnly]) => {
+      const base = r.parameters[k] != null ? Number(r.parameters[k]) : (k === "temperature" ? Number(r.parameters.t_opt) : null);
+      if (base == null || (extOnly && !ext)) return;
+      const [a, b] = k === "temperature" ? [base + lo, base + hi] : [base * lo, base * hi];
+      const txt = h("div", { class: "muted", ...T(`twin_whatif_${k}_value_text`) }, `${label}: ${base.toFixed(3)} (baseline ${base.toFixed(3)})`);
+      const inp = h("input", { type: "range", min: a, max: b, step: (b - a) / 200, value: base, style: "width:100%", ...T(`twin_whatif_${k}_slider`) });
+      inp.oninput = () => { const v = Number(inp.value); txt.textContent = `${label}: ${v.toFixed(3)} (baseline ${base.toFixed(3)})`; if (Math.abs(v - base) > 1e-9) changed[k] = v; else delete changed[k]; };
+      rows.push(txt, inp);
+    });
+    return h("div", {}, h("h2", T("twin_whatif_title_text"), "What-if simulator"),
+      h("div", { class: "muted", ...T("twin_whatif_note_text") }, "Move a slider and run: dashed = what-if, solid = baseline. Model predictions with unfitted parameters, not forecasts. pH and DO are not in the model."),
+      ...rows, h("div", { style: "margin-top:8px" }, h("button", { class: "btn", ...T("twin_whatif_run_btn"), onclick: async (e) => {
+        out.replaceChildren();
+        if (!Object.keys(changed).length) return out.append(errBox("Move at least one slider.", "twin_whatif_error_banner"));
+        e.target.disabled = true;
+        try {
+          const w = await api.whatIf({ ...body, whatif: changed }), d = w.delta;
+          out.replaceChildren(
+            simChart(w.baseline.time_hours, [{ color: PALETTE[0], values: w.baseline.biomass_X }, { color: PALETTE[2], values: w.baseline.product_P }, { color: PALETTE[0], dash: true, values: w.whatif.biomass_X }, { color: PALETTE[2], dash: true, values: w.whatif.product_P }], [], "twin_whatif_chart"),
+            h("div", { ...T("twin_whatif_delta_text") }, `Change vs baseline: final titre ${sgn(d.titre_g_l)} g/L (${sgn(d.titre_pct, 2)} %) · productivity ${sgn(d.productivity_g_l_h)} g/L·h · time to 95 % substrate use ${sgn(d.time_to_95pct_substrate_h)} h`));
+        } catch (x) { out.replaceChildren(errBox(x.message, "twin_whatif_error_banner")); } finally { e.target.disabled = false; }
+      } }, "Run what-if")), out);
   }
 
   views.twin = () => {
@@ -640,7 +672,8 @@
               r.fit ? h("div", { ...T("twin_fit_text") }, `Model vs measured (RMSE, g/L, ${r.fit.n_points} readings): X ${f(r.fit.rmse_X)} · S ${f(r.fit.rmse_S)} · P ${f(r.fit.rmse_P)}`) : "",
               h("h2", T("twin_mu_title_text"), "Specific growth rate μ (1/h)"),
               simChart(r.time_hours, [{ color: PALETTE[3], values: r.mu }], [], "twin_mu_chart"),
-              h("div", { class: "muted", ...T("twin_mu_legend_text") }, `μ in 1/h (coral). Inputs: ${{ readings: "measured readings", batch_fields: "batch fields" }[r.inputs_source] || "parameters"}`));
+              h("div", { class: "muted", ...T("twin_mu_legend_text") }, `μ in 1/h (coral). Inputs: ${{ readings: "measured readings", batch_fields: "batch fields" }[r.inputs_source] || "parameters"}`),
+              whatIfBlock(r, p.body));
           } catch (x) { res.replaceChildren(errBox(x.message, "twin_error_banner")); } finally { e.target.disabled = false; }
         } }, "Run simulation"))), err, res);
 

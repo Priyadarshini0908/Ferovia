@@ -48,6 +48,21 @@ class TwinV2SimulateSerializer(serializers.Serializer):
     )
 
 
+class WhatIfChangesSerializer(serializers.Serializer):
+    """The six what-if sliders; every field optional (an omitted slider keeps the baseline value)."""
+
+    s0 = serializers.FloatField(required=False, min_value=0.0, max_value=1000.0)
+    x0 = serializers.FloatField(required=False, min_value=0.001, max_value=500.0)
+    temperature = serializers.FloatField(required=False, min_value=-10.0, max_value=120.0)
+    mu_opt = serializers.FloatField(required=False, min_value=0.001, max_value=5.0)
+    ks = serializers.FloatField(required=False, min_value=0.0001, max_value=200.0)
+    y_xs = serializers.FloatField(required=False, min_value=0.01, max_value=5.0)
+
+
+class TwinWhatIfSerializer(TwinV2SimulateSerializer):
+    whatif = WhatIfChangesSerializer()
+
+
 class AfieEvaluateSerializer(serializers.Serializer):
     batch_id = serializers.IntegerField(required=False, allow_null=True)
     current_temperature = serializers.FloatField(required=False, min_value=-10.0, max_value=120.0)
