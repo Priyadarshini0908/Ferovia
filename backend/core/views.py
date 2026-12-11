@@ -178,7 +178,9 @@ class SyncView(APIView):
         flat = {k: {kk: (iso(vv) if kk == "last_updated" else vv) for kk, vv in v.items()} for k, v in resources.items()}
         digest = hashlib.sha1(json.dumps(flat, sort_keys=True).encode()).hexdigest()[:16]
         etag = f'"{digest}"'
-        if request.headers.get("If-None-Match") == etag:
+        # Proxies (e.g. Render's edge) may weaken the ETag to W/"..." and clients may send a list, so compare tolerantly.
+        sent = {t.strip().removeprefix("W/") for t in request.headers.get("If-None-Match", "").split(",")}
+        if etag in sent or "*" in sent:
             resp = Response(status=status.HTTP_304_NOT_MODIFIED)
             resp["ETag"] = etag
             return resp

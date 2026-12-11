@@ -168,3 +168,11 @@ def test_profile_blank_full_name_rejected(operator):
     r = c.patch("/api/auth/profile/", {"full_name": "   ", "organization": "x", "bio": ""}, format="json")
     assert r.status_code == 400
     assert "full_name" in r.json()
+
+
+def test_sync_accepts_weak_etag_from_proxy(admin):
+    api_client, _ = admin
+    etag = api_client.get("/api/sync/")["ETag"]
+    assert api_client.get("/api/sync/", HTTP_IF_NONE_MATCH="W/" + etag).status_code == 304
+    assert api_client.get("/api/sync/", HTTP_IF_NONE_MATCH='"other", W/' + etag).status_code == 304
+    assert api_client.get("/api/sync/", HTTP_IF_NONE_MATCH='"other"').status_code == 200
