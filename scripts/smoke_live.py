@@ -218,6 +218,33 @@ def main():
         rec("twin series + summary", all(k in d for k in ("time_hours", "biomass_X", "substrate_S", "product_P", "summary")) and d["summary"]["points"] > 10, list(d))
     check("twin invalid -> 400", "POST", "api/digital-twin/simulate/", V, expect=(400,), json={**sim, "mu_max": 99})
 
+    # ---- digital twin v2 ----
+    r = check("twin v2 presets", "GET", "api/digital-twin/v2/presets/", V)
+    keys = [p["key"] for p in r.json()["presets"]] if r else []
+    rec("3 presets (yeast batch, E. coli fed-batch, Penicillium fed-batch)", len(keys) == 3, keys)
+    for key in keys:
+        r = check(f"twin v2 preset {key}", "POST", "api/digital-twin/v2/simulate/", V, json={"preset": key})
+        if r:
+            d = r.json()
+            ok_phys = min(d["substrate_S"]) >= 0 and min(d["biomass_X"]) > 0 and d["summary"]["final_V"] >= d["parameters"]["v0"] and d["summary"]["titre"] > 0
+            rec(f"twin v2 {key}: physical (S>=0, X>0, V>=V0, titre>0)", ok_phys, d["summary"])
+    r = check("twin v2 yeast batch keeps volume", "POST", "api/digital-twin/v2/simulate/", V, json={"preset": "yeast_ethanol_batch"})
+    if r:
+        rec("yeast Yp/s below the Gay-Lussac maximum 0.511 g/g", 0.3 < r.json()["summary"]["yp_s_mass"] <= 0.511, r.json()["summary"]["yp_s_mass"])
+    check("twin v2 invalid cardinals -> 400", "POST", "api/digital-twin/v2/simulate/", V, expect=(400,), json={"t_min": 40, "t_opt": 30})
+    check("twin v2 fed-batch without feed -> 400", "POST", "api/digital-twin/v2/simulate/", V, expect=(400,), json={"feed_mode": "constant"})
+    check("twin v2 unknown preset -> 400", "POST", "api/digital-twin/v2/simulate/", V, expect=(400,), json={"preset": "nope"})
+    # measured overlay: use a batch that has readings (seeded demo batches do)
+    rb = check("batches with readings (search FERM-2026-001)", "GET", "api/batches/?search=FERM-2026-001", V)
+    seeded = rb.json()["results"][0]["id"] if rb and rb.json()["results"] else None
+    if seeded:
+        r = check("twin v2 from batch readings", "POST", "api/digital-twin/v2/simulate/", V, json={"batch_id": seeded, "mu_opt": 0.4, "ks": 1.0, "y_xs": 0.1, "alpha": 4.2})
+        if r:
+            d = r.json()
+            rec("twin v2 uses measured readings + reports RMSE", d["inputs_source"] == "readings" and d["measured"] and d["fit"]["n_points"] > 5, d["fit"])
+    else:
+        rec("twin v2 measured overlay (skipped: seeded batch FERM-2026-001 not found)", True)
+
     # ---- AFIE + AI ----
     afie = {"current_temperature": 45, "target_temperature": 30, "current_ph": 5.5, "target_ph": 5.5, "dissolved_oxygen": 45, "elapsed_hours": 0}
     r = check("afie evaluate", "POST", "api/afie/evaluate/", V, json=afie)

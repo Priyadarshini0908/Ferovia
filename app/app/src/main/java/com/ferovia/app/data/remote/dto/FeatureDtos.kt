@@ -229,3 +229,56 @@ data class AnalyticsDto(
 data class GlossaryTermDto(val term: String = "", val unit: String = "", val definition: String = "")
 
 data class GlossaryDto(val terms: List<GlossaryTermDto> = emptyList())
+
+// ---- Digital Twin v2 (POST /api/digital-twin/v2/simulate/, GET /api/digital-twin/v2/presets/) ----
+data class TwinPresetDto(
+    val key: String = "",
+    val label: String = "",
+    val organism: String = "",
+    val description: String = "",
+    val params: Map<String, Any?> = emptyMap(),
+)
+
+data class TwinPresetsDto(val presets: List<TwinPresetDto> = emptyList())
+
+data class TwinV2Summary(
+    @SerializedName("final_X") val finalX: Double = 0.0,
+    @SerializedName("final_S") val finalS: Double = 0.0,
+    @SerializedName("final_P") val finalP: Double = 0.0,
+    @SerializedName("final_V") val finalV: Double = 0.0,
+    @SerializedName("peak_growth_rate") val peakGrowthRate: Double = 0.0,
+    val titre: Double? = null,
+    val productivity: Double? = null,
+    @SerializedName("yp_s_mass") val ypS: Double? = null,
+    val points: Int = 0,
+)
+
+data class TwinMeasured(
+    @SerializedName("time_hours") val timeHours: List<Double> = emptyList(),
+    @SerializedName("biomass_X") val biomass: List<Double?> = emptyList(),
+    @SerializedName("substrate_S") val substrate: List<Double?> = emptyList(),
+    @SerializedName("product_P") val product: List<Double?> = emptyList(),
+)
+
+data class TwinFit(
+    @SerializedName("rmse_X") val rmseX: Double? = null,
+    @SerializedName("rmse_S") val rmseS: Double? = null,
+    @SerializedName("rmse_P") val rmseP: Double? = null,
+    @SerializedName("n_points") val n: Int = 0,
+)
+
+data class TwinV2Dto(
+    @SerializedName("time_hours") val timeHours: List<Double> = emptyList(),
+    @SerializedName("biomass_X") val biomass: List<Double> = emptyList(),
+    @SerializedName("substrate_S") val substrate: List<Double> = emptyList(),
+    @SerializedName("product_P") val product: List<Double> = emptyList(),
+    @SerializedName("volume_L") val volume: List<Double> = emptyList(),
+    val mu: List<Double> = emptyList(),
+    @SerializedName("lag_factor") val lagFactor: List<Double> = emptyList(),
+    val temperature: List<Double> = emptyList(),
+    val ph: List<Double> = emptyList(),
+    val summary: TwinV2Summary = TwinV2Summary(),
+    @SerializedName("inputs_source") val inputsSource: String = "parameters",
+    val measured: TwinMeasured? = null,
+    val fit: TwinFit? = null,
+)

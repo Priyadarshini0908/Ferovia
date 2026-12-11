@@ -82,6 +82,8 @@
     photo: (id, f) => { const fd = new FormData(); fd.append("photo", f); return raw(`api/batches/${id}/upload-photo/`, { method: "POST", body: fd }); },
     csv: (f) => { const fd = new FormData(); fd.append("file", f); return raw("api/batches/import-csv/", { method: "POST", body: fd }); },
     simulate: (b) => raw("api/digital-twin/simulate/", { method: "POST", json: b }),
+    simulateV2: (b) => raw("api/digital-twin/v2/simulate/", { method: "POST", json: b }),
+    twinPresets: () => raw("api/digital-twin/v2/presets/"),
     afie: (b) => raw("api/afie/evaluate/", { method: "POST", json: b }),
     ai: (b) => raw("api/ai/recommend/", { method: "POST", json: b }),
     alerts: (sev) => raw("api/alerts/" + (sev ? "?severity=" + encodeURIComponent(sev) : "")),
@@ -509,27 +511,145 @@
     }
     return { out };
   }
-  const TWIN = [["mu_max", "μmax (1/h)", 0.45, 0.001, 5], ["ks", "Ks (g/L)", 2.5, 0.001, 200], ["y_xs", "Yxs", 0.5, 0.01, 5], ["y_px", "Ypx", 0.35, 0, 5], ["x0", "X0 biomass (g/L)", 1, 0.001, 200],
-    ["s0", "S0 substrate (g/L)", 25, 0, 500], ["p0", "P0 product (g/L)", 0, 0, 500], ["duration", "Duration (h)", 24, 0.5, 240], ["dt", "Step dt (h)", 0.5, 0.05, 4]];
+  const TWIN = [["mu_max", "μmax / μopt (1/h)", 0.45, 0.001, 5], ["ks", "Ks (g/L)", 2.5, 0.001, 200], ["y_xs", "Yxs", 0.5, 0.01, 5], ["y_px", "Ypx / α growth-linked product (g P/g X)", 0.35, 0, 50], ["x0", "X0 biomass (g/L)", 1, 0.001, 200],
+    ["s0", "S0 substrate (g/L)", 25, 0, 500], ["p0", "P0 product (g/L)", 0, 0, 500], ["duration", "Duration (h)", 24, 0.5, 500], ["dt", "Step dt (h)", 0.5, 0.05, 4]];
+  // advanced (v2) parameters: [key, label, default, min, max, optional]. Defaults equal the backend's neutral model.
+  const TWIN_ADV = [
+    ["ki", "Ki substrate inhibition (g/L, blank = none)", "", 0.01, 100000, true], ["k_o", "K_O oxygen half-sat. (% air sat., 0 = off)", 0, 0, 100],
+    ["t_min", "Tmin (°C)", 5, -10, 100], ["t_opt", "Topt (°C)", 30, -10, 100], ["t_max", "Tmax (°C)", 45, -10, 120],
+    ["ph_min", "pHmin", 3, 0, 14], ["ph_opt", "pHopt", 5.5, 0, 14], ["ph_max", "pHmax", 8, 0, 14],
+    ["lag_h", "Baranyi lag λ (h, 0 = none)", 0, 0, 200], ["kd", "Death kd (1/h)", 0, 0, 5], ["ms", "Maintenance ms (g S/g X/h)", 0, 0, 5], ["beta", "β non-growth product (g P/g X/h)", 0, 0, 5],
+    ["kr", "Kr catabolite repression (g/L, blank = none)", "", 0.0001, 1000, true], ["v0", "V0 volume (L)", 10, 0.1, 500000],
+    ["feed_f0", "Feed rate F / F0 (L/h)", 0, 0, 100000], ["feed_sf", "Feed substrate Sf (g/L)", 0, 0, 2000], ["feed_mu", "Exponential feed constant (1/h)", 0, 0, 2], ["feed_start_h", "Feed start (h)", 0, 0, 1000],
+    ["v_max", "Vmax: stop feeding at (L, blank = none)", "", 0.1, 1000000, true], ["temperature", "Temperature (°C, blank = Topt)", "", -10, 120, true], ["ph", "pH (blank = pHopt)", "", 0, 14, true],
+    ["dissolved_oxygen", "Dissolved O2 (% air sat.)", 100, 0, 100]];
+  const CORE_PARAM = { mu_max: "mu_opt", y_px: "alpha", duration: "duration_hours" };
+  const FEED_MODES = [["none", "Batch (no feed)"], ["constant", "Fed-batch: constant feed"], ["exponential", "Fed-batch: exponential feed"]];
+  const TWIN_EQUATIONS = [
+    "μ = μopt · fT(T) · fpH(pH) · S/(Ks + S + S²/Ki) · DO/(K_O + DO) · a(t)",
+    "fT, fpH: Rosso cardinal models (0 at Tmin/Tmax, 1 at Topt); a(t): Baranyi lag",
+    "dX/dt = (μ − kd)·X − D·X      D = F/V",
+    "dS/dt = −(μ/Yxs + ms)·X + D·(Sf − S)",
+    "dP/dt = (α·μ + β)·X · Kr/(Kr + S) − D·P",
+    "dV/dt = F (constant, or F0·e^(g·t))",
+    "Solved with RK4 (automatic sub-steps for stiff fed-batch). Full definitions: docs/SCIENCE.md."].join("\n");
+  const fmtParam = (v) => (v == null ? "" : String(v));
+  const twinStr = (id) => document.getElementById(id).value.trim();
+
+  /* Builds the v2 request. With a preset only fields the user CHANGED are sent (so preset profiles such as a pH shift keep working). */
+  function twinBody(preset, base, baseFeed, batchId) {
+    const body = {}, nums = {};
+    const changed = (key, now) => !base || now !== (base[key] ?? "");
+    for (const [k, label, , lo, hi] of TWIN) {
+      const raw = twinStr("tw_" + k), v = Number(raw);
+      if (raw === "" || Number.isNaN(v)) return { error: `${label} must be a number.` };
+      if (v < lo || v > hi) return { error: `${label} must be between ${lo} and ${hi}.` };
+      nums[CORE_PARAM[k] || k] = v; if (changed(k, raw)) body[CORE_PARAM[k] || k] = v;
+    }
+    for (const [k, label, , lo, hi, optional] of TWIN_ADV) {
+      const raw = twinStr("twa_" + k);
+      if (raw === "") {
+        if (!optional) return { error: `${label} is required.` };
+        if (base && changed(k, raw)) body[k] = null;   // clear a preset value
+        continue;
+      }
+      const v = Number(raw);
+      if (Number.isNaN(v)) return { error: `${label} must be a number.` };
+      if (v < lo || v > hi) return { error: `${label} must be between ${lo} and ${hi}.` };
+      nums[k] = v; if (changed(k, raw)) body[k] = v;
+    }
+    if (!(nums.t_min < nums.t_opt && nums.t_opt < nums.t_max)) return { error: "Temperature cardinals need Tmin < Topt < Tmax." };
+    if (!(nums.ph_min < nums.ph_opt && nums.ph_opt < nums.ph_max)) return { error: "pH cardinals need pHmin < pHopt < pHmax." };
+    if (nums.dt > nums.duration_hours) return { error: "Step dt must not exceed the duration." };
+    if (nums.duration_hours / nums.dt > 2000) return { error: "Too many integration steps; increase dt or reduce the duration." };
+    const feed = twinStr("tw_feed_mode");
+    if (feed !== "none" && !(nums.feed_f0 > 0 && nums.feed_sf > 0)) return { error: "Fed-batch needs feed rate and feed substrate > 0." };
+    if (!base || feed !== baseFeed) body.feed_mode = feed;
+    if (preset) body.preset = preset;
+    if (batchId) body.batch_id = Number(batchId);
+    return { body };
+  }
+
+  // Simulated curves with measured readings overlaid as dots.
+  function simChart(hours, series, measured, id) {
+    const vals = series.flatMap((s) => s.values).concat(measured.flatMap((m) => m.values)).filter((v) => v != null);
+    if (!vals.length || hours.length < 2) return h("div", { class: "card muted", ...T(id) }, "No data");
+    const svg = h("svg", { class: "chart", viewBox: `0 0 ${W} ${H}`, role: "img", ...T(id) });
+    const lo = Math.min(0, ...vals); let hi = Math.max(...vals); hi += (hi - lo > 1e-9 ? hi - lo : 1) * 0.06;
+    axes(svg, lo, hi);
+    const x0 = hours[0], x1 = hours[hours.length - 1];
+    const px = (x) => PL + ((W - PL - PR) * (x - x0)) / (x1 - x0), py = (y) => PT + (H - PT - PB) * (1 - (y - lo) / (hi - lo));
+    [0, 0.5, 1].forEach((f) => { const xv = x0 + (x1 - x0) * f; svg.append(h("text", { x: px(xv), y: H - PB + 16, "text-anchor": "middle", fill: "#94A3B8", "font-size": 10 }, xv.toFixed(0) + " h")); });
+    series.forEach((s) => {
+      let d = ""; s.values.forEach((v, i) => { if (v != null) d += (d ? "L" : "M") + px(hours[i]).toFixed(1) + "," + py(v).toFixed(1); });
+      svg.append(h("path", { d, fill: "none", stroke: s.color, "stroke-width": 2.5, "stroke-linejoin": "round" }));
+    });
+    measured.forEach((m) => m.times.forEach((t, i) => {
+      if (m.values[i] != null && t >= x0 && t <= x1) svg.append(h("circle", { cx: px(t).toFixed(1), cy: py(m.values[i]).toFixed(1), r: 4.5, fill: m.color, stroke: "#fff", "stroke-width": 1.5, class: "measured" }));
+    }));
+    return svg;
+  }
+
   views.twin = () => {
     const res = h("div"), err = h("div");
-    shell("twin", h("h1", T("twin_title_text"), "Digital Twin"), h("div", { class: "muted", ...T("twin_subtitle_text") }, "Monod kinetics, RK4 solver"),
+    let presets = [], base = null, baseFeed = null, preset = "";
+    const presetSel = h("select", { id: "tw_preset", "data-testid": "twin_preset_dropdown" }, h("option", { value: "" }, "Custom (neutral Monod)"));
+    const presetDesc = h("div", { class: "muted", ...T("twin_preset_description_text") });
+    const batchSel = h("select", { id: "tw_batch", "data-testid": "twin_batch_dropdown" }, h("option", { value: "" }, "None (use parameters)"));
+    const batchNote = h("div", { class: "muted", ...T("twin_batch_note_text") });
+    const feedSel = h("select", { id: "tw_feed_mode", "data-testid": "twin_feed_mode_dropdown" }, FEED_MODES.map(([v, t]) => h("option", { value: v }, t)));
+    const setVal = (id, v) => { document.getElementById(id).value = v; };
+    function applyPreset(key) {
+      preset = key; const pr = presets.find((x) => x.key === key);
+      presetDesc.textContent = pr ? pr.description + " Literature-style values, not fitted." : "";
+      if (!pr) { base = null; baseFeed = null; TWIN.forEach(([k, , d]) => setVal("tw_" + k, d)); TWIN_ADV.forEach(([k, , d]) => setVal("twa_" + k, d)); feedSel.value = "none"; return; }
+      base = {};
+      TWIN.forEach(([k, , d]) => { const v = pr.params[CORE_PARAM[k] || k]; base[k] = v == null ? String(d) : fmtParam(v); setVal("tw_" + k, base[k]); });
+      TWIN_ADV.forEach(([k, , d]) => { base[k] = k in pr.params ? fmtParam(pr.params[k]) : String(d === "" ? "" : d); setVal("twa_" + k, base[k]); });
+      baseFeed = pr.params.feed_mode || "none"; feedSel.value = baseFeed;
+    }
+    presetSel.onchange = () => applyPreset(presetSel.value);
+    batchSel.onchange = () => { batchNote.textContent = batchSel.value ? "Initial conditions and T / pH / DO follow the batch's measured readings; measurements are overlaid on the curves." : ""; };
+    const advBox = h("div", { style: "display:none", ...T("twin_advanced_section") }, h("div", {}, h("label", { for: "tw_feed_mode" }, "Mode"), feedSel),
+      TWIN_ADV.map(([k, label, def]) => field(label, "twa_" + k, def, { num: true, t: `twin_adv_${k}_input` })));
+    const advBtn = h("button", { class: "btn ghost", ...T("twin_advanced_toggle_btn"), onclick: () => { const open = advBox.style.display === "none"; advBox.style.display = open ? "" : "none"; advBtn.textContent = open ? "Hide advanced parameters" : "Advanced parameters (T, pH, O2, lag, feed...)"; } }, "Advanced parameters (T, pH, O2, lag, feed...)");
+    const eqBox = h("pre", { class: "muted", style: "display:none;white-space:pre-wrap", ...T("twin_equations_text") }, TWIN_EQUATIONS);
+    const eqBtn = h("button", { class: "btn ghost", ...T("twin_equations_toggle_btn"), onclick: () => { const open = eqBox.style.display === "none"; eqBox.style.display = open ? "" : "none"; eqBtn.textContent = open ? "Hide model equations" : "Show model equations"; } }, "Show model equations");
+
+    shell("twin", h("h1", T("twin_title_text"), "Digital Twin"), h("div", { class: "muted", ...T("twin_subtitle_text") }, "Environment-aware kinetics, RK4 solver"),
       banner("ill_twin.svg", "twin_banner_image"), photo("photo_microscope.webp", "Growth kinetics: from cells to curves", "twin_photo_image"),
-      h("div", { class: "card", style: "margin-top:10px" }, TWIN.map(([k, label, def]) => field(label, "tw_" + k, def, { num: true, t: `twin_${k}_input` })),
+      h("div", { class: "card", style: "margin-top:10px" },
+        h("div", {}, h("label", { for: "tw_preset" }, "Preset"), presetSel), presetDesc,
+        h("div", {}, h("label", { for: "tw_batch" }, "Measured batch"), batchSel), batchNote,
+        TWIN.map(([k, label, def]) => field(label, "tw_" + k, def, { num: true, t: `twin_${k}_input` })),
+        h("div", { style: "margin-top:8px" }, advBtn), advBox, h("div", { style: "margin-top:8px" }, eqBtn), eqBox,
         h("div", { style: "margin-top:12px" }, h("button", { class: "btn", ...T("twin_run_btn"), onclick: async (e) => {
           err.replaceChildren();
-          const p = numericForm(TWIN, "tw_"); if (p.error) return err.replaceChildren(errBox(p.error, "twin_error_banner"));
+          const p = twinBody(preset, base, baseFeed, batchSel.value); if (p.error) return err.replaceChildren(errBox(p.error, "twin_error_banner"));
           e.target.disabled = true; res.replaceChildren(spinner("twin_loading_indicator"));
           try {
-            const o = p.out, r = await api.simulate({ mu_max: o.mu_max, ks: o.ks, y_xs: o.y_xs, y_px: o.y_px, x0: o.x0, s0: o.s0, p0: o.p0, duration_hours: o.duration, dt: o.dt });
+            const r = await api.simulateV2(p.body), sm = r.summary, m = r.measured, f = (v, n = 3) => (v == null ? "–" : Number(v).toFixed(n));
             res.replaceChildren(h("div", { class: "grid" },
-              kpi("Final biomass X", r.summary.final_X.toFixed(3), "twin_final_x_card", "#2DD4BF"), kpi("Final substrate S", r.summary.final_S.toFixed(3), "twin_final_s_card", "#FBBF24"),
-              kpi("Final product P", r.summary.final_P.toFixed(3), "twin_final_p_card", "#A78BFA"), kpi("Peak growth rate μ", r.summary.peak_growth_rate.toFixed(4), "twin_peak_mu_card", "#FB7185")),
-              h("h2", T("twin_chart_title_text"), "X (biomass), S (substrate), P (product) vs time"), lineChart([r.biomass_X, r.substrate_S, r.product_P], "twin_chart"),
+              kpi("Final biomass X", sm.final_X.toFixed(3), "twin_final_x_card", "#2DD4BF"), kpi("Final substrate S", sm.final_S.toFixed(3), "twin_final_s_card", "#FBBF24"),
+              kpi("Final product P", sm.final_P.toFixed(3), "twin_final_p_card", "#A78BFA"), kpi("Peak growth rate μ", sm.peak_growth_rate.toFixed(4), "twin_peak_mu_card", "#FB7185"),
+              kpi("Productivity (g/L/h)", f(sm.productivity), "twin_productivity_card", "#38BDF8"), kpi("Yp/s mass (g/g)", f(sm.yp_s_mass), "twin_yps_card", "#22C55E"),
+              kpi("Final volume (L)", sm.final_V.toFixed(2), "twin_final_v_card", "#38BDF8")),
+              h("h2", T("twin_chart_title_text"), "X (biomass), S (substrate), P (product) vs time"),
+              simChart(r.time_hours, [{ color: PALETTE[0], values: r.biomass_X }, { color: PALETTE[1], values: r.substrate_S }, { color: PALETTE[2], values: r.product_P }],
+                m ? [{ color: PALETTE[0], times: m.time_hours, values: m.biomass_X }, { color: PALETTE[1], times: m.time_hours, values: m.substrate_S }, { color: PALETTE[2], times: m.time_hours, values: m.product_P }] : [], "twin_chart"),
               legend([[PALETTE[0], "X biomass"], [PALETTE[1], "S substrate"], [PALETTE[2], "P product"]]),
-              h("div", { class: "muted", ...T("twin_legend_text") }, `Series order: X, S, P over ${r.summary.points} points`));
+              h("div", { class: "muted", ...T("twin_legend_text") }, `Lines: simulation over ${sm.points} points (g/L)` + (m ? ". Dots = measured readings." : "")),
+              r.fit ? h("div", { ...T("twin_fit_text") }, `Model vs measured (RMSE, g/L, ${r.fit.n_points} readings): X ${f(r.fit.rmse_X)} · S ${f(r.fit.rmse_S)} · P ${f(r.fit.rmse_P)}`) : "",
+              h("h2", T("twin_mu_title_text"), "Growth rate μ (1/h) and lag factor"),
+              simChart(r.time_hours, [{ color: PALETTE[3], values: r.mu }, { color: PALETTE[0], values: r.lag_factor }], [], "twin_mu_chart"),
+              h("div", { class: "muted", ...T("twin_mu_legend_text") }, `μ coral, Baranyi lag factor teal. Inputs: ${{ readings: "measured readings", batch_fields: "batch fields" }[r.inputs_source] || "parameters"}`));
           } catch (x) { res.replaceChildren(errBox(x.message, "twin_error_banner")); } finally { e.target.disabled = false; }
         } }, "Run simulation"))), err, res);
+
+    // lists (non-blocking: the form works without them)
+    api.twinPresets().then((d) => { presets = d.presets; presets.forEach((pr) => presetSel.append(h("option", { value: pr.key }, pr.label))); })
+      .catch((e) => presetDesc.replaceChildren(errBox("Presets unavailable: " + e.message, "twin_presets_error_text")));
+    api.batches({ page: 1, page_size: 100 }).then((d) => d.results.filter((b) => b.status !== "planned").forEach((b) => batchSel.append(h("option", { value: String(b.id) }, `${b.batch_code} – ${b.name}`)))).catch(() => null);
   };
 
   const AFIE = [["current_temp", "Current temperature (°C)", 30, -10, 120], ["target_temp", "Target temperature (°C)", 30, 0, 100], ["current_ph", "Current pH", 5.5, 0, 14],

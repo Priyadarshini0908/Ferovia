@@ -98,8 +98,8 @@ class FeroviaRepository @Inject constructor(
     suspend fun dashboard() = cachedCall("dashboard", DashboardSummaryDto::class.java, "Failed to load dashboard.") { api.dashboard() }
 
     suspend fun batches(
-        page: Int, search: String, status: String, organism: String, dateFrom: String, dateTo: String,
-    ) = cachedCall("batches_${page}_${search.trim()}_${status}_${organism.trim()}_${dateFrom}_${dateTo}",
+        page: Int, search: String, status: String, organism: String, dateFrom: String, dateTo: String, pageSize: Int? = null,
+    ) = cachedCall("batches_${pageSize}_${page}_${search.trim()}_${status}_${organism.trim()}_${dateFrom}_${dateTo}",
         object : TypeToken<PaginatedResponse<BatchDto>>() {}.type, "Failed to load batches.") {
         api.listBatches(
             page,
@@ -108,6 +108,7 @@ class FeroviaRepository @Inject constructor(
             organism.trim().ifEmpty { null },
             dateFrom.trim().ifEmpty { null },
             dateTo.trim().ifEmpty { null },
+            pageSize,
         )
     }
 
@@ -134,6 +135,8 @@ class FeroviaRepository @Inject constructor(
         api.importCsv(MultipartBody.Part.createFormData("file", name, bytes.toRequestBody("text/csv".toMediaTypeOrNull())))
     }
 
+    suspend fun simulateV2(body: Map<String, Any>) = call("Simulation failed.") { api.simulateV2(body) }
+    suspend fun twinPresets() = cachedCall("twin_presets", TwinPresetsDto::class.java, "Failed to load presets.") { api.twinPresets() }
     suspend fun simulate(r: SimulateRequest) = call("Simulation failed.") { api.simulate(r) }
     suspend fun afie(r: AfieEvaluateRequest) = call("AFIE evaluation failed.") { api.afieEvaluate(r) }
     suspend fun ai(r: AiRecommendRequest) = call("AI recommendation failed.") { api.aiRecommend(r) }

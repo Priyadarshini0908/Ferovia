@@ -222,3 +222,12 @@
 - Android + web dashboards: organism selector, Yp/s / Yx/s / titre / Qp / % time in spec / deviation cards (means only within one organism, n shown), trajectory chart vs golden envelope with variable selector, per-batch KPI rows, Glossary dialog. The former global Avg yield/temp/pH cards keep their test ids but are now organism-scoped. New test ids generated into docs/TEST_IDS.md (145 -> 181; none removed).
 - Verified: backend pytest 123 passed (15 new); smoke_live.py 99/99 vs a LOCAL seeded backend; jsdom web smoke 48/48 vs the local backend (12 new analytics checks); Android compile + new DTO unit tests.
 - NOT verified: the new endpoints are not on Render until deployed (the web then shows an analytics error banner, rest works); Android UI/Canvas chart not seen on a device; real browser; Appium still 0.
+
+## Scientific redesign - Part B (Digital Twin v2)
+- Backend `intelligence/twin_v2.py` + `POST /api/digital-twin/v2/simulate/`, `GET /api/digital-twin/v2/presets/` (v1 endpoint untouched): Rosso cardinal T/pH, Haldane, dual-Monod O2, Baranyi lag, death, maintenance, Luedeking-Piret with catabolite repression, batch / constant / exponential fed-batch with dilution and V; RK4 with automatic sub-stepping for stiff fed-batch (my first fixed-step version blew up: biomass 1147 g/L; fixed and covered by mass-balance tests).
+- Inputs can come from the batch's measured readings (Part A): T/pH/DO profiles + initial conditions; response carries `measured` points and RMSE `fit`; both apps overlay dots. No parameter fitting is done.
+- Presets (yeast/ethanol batch, E. coli/protein exponential fed-batch, Penicillium/penicillin constant fed-batch with pH shift): literature-STYLE orders of magnitude, NOT fitted or validated.
+- Android + web: preset + measured-batch dropdowns, advanced parameter section, feed mode, equations, extra KPI cards, chart with measured dots, mu/lag chart. All existing twin test ids kept (9 inputs, run button, 4 cards, chart); new ones added (TEST_IDS 181 -> 198, none removed). With nothing changed the form reproduces the old Monod result.
+- Docs: docs/SCIENCE.md Part B (equations, every parameter + unit, assumptions, preset tables generated from code, verification).
+- Verified: backend pytest 155 passed (32 new twin tests); smoke_live.py 115/115 vs a LOCAL seeded backend; jsdom web smoke 58/58 (10 new twin checks) vs local backend; Android testDebugUnitTest 18 passed + assembleDebug.
+- NOT verified: new endpoints are not on Render until pushed; Android UI not run on a device; web only in jsdom; Appium still 0.

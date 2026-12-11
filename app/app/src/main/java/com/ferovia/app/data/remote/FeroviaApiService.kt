@@ -72,6 +72,7 @@ interface FeroviaApiService {
         @Query("organism") organism: String?,
         @Query("date_from") dateFrom: String?,
         @Query("date_to") dateTo: String?,
+        @Query("page_size") pageSize: Int?,
     ): Response<PaginatedResponse<BatchDto>>
 
     @GET("api/batches/{id}/")
@@ -93,6 +94,12 @@ interface FeroviaApiService {
     @Multipart
     @POST("api/batches/import-csv/")
     suspend fun importCsv(@Part file: MultipartBody.Part): Response<CsvImportResponse>
+
+    @POST("api/digital-twin/v2/simulate/")
+    suspend fun simulateV2(@Body body: Map<String, @JvmSuppressWildcards Any>): Response<TwinV2Dto>
+
+    @GET("api/digital-twin/v2/presets/")
+    suspend fun twinPresets(): Response<TwinPresetsDto>
 
     @POST("api/digital-twin/simulate/")
     suspend fun simulate(@Body body: SimulateRequest): Response<SimulationResponse>
