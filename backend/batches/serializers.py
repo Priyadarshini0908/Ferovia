@@ -30,12 +30,13 @@ class BatchSerializer(serializers.ModelSerializer):
             "started_at",
             "ended_at",
             "notes",
+            "photo",
             "created_by",
             "created_by_email",
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "created_by", "created_by_email", "created_at", "updated_at"]
+        read_only_fields = ["id", "photo", "created_by", "created_by_email", "created_at", "updated_at"]
 
     def validate_batch_code(self, value: str) -> str:
         cleaned = value.strip()

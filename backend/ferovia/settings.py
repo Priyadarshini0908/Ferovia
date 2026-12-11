@@ -3,9 +3,12 @@ Django settings for Ferovia (FermentIQ) backend.
 """
 
 from datetime import timedelta
+import os
 from pathlib import Path
+import sys
 
 import environ
+from django.core.management.utils import get_random_secret_key
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = BASE_DIR.parent
@@ -23,7 +26,10 @@ for env_candidate in (REPO_ROOT / ".env", BASE_DIR / ".env"):
         environ.Env.read_env(str(env_candidate))
         break
 
-SECRET_KEY = env("DJANGO_SECRET_KEY")
+if "pytest" in sys.modules and not os.environ.get("DJANGO_SECRET_KEY"):
+    SECRET_KEY = get_random_secret_key()
+else:
+    SECRET_KEY = env("DJANGO_SECRET_KEY")
 DEBUG = env("DJANGO_DEBUG")
 ALLOWED_HOSTS = env.list(
     "DJANGO_ALLOWED_HOSTS",
@@ -46,6 +52,7 @@ INSTALLED_APPS = [
     # Ferovia apps
     "core",
     "batches",
+    "intelligence",
 ]
 
 MIDDLEWARE = [
@@ -105,6 +112,7 @@ USE_TZ = True
 
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+STATIC_ROOT.mkdir(parents=True, exist_ok=True)
 STORAGES = {
     "default": {
         "BACKEND": "django.core.files.storage.FileSystemStorage",

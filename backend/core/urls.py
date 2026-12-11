@@ -1,7 +1,7 @@
 """URL routes for authentication, profile, and user management."""
 
 from django.urls import include, path
-from rest_framework.routers import DefaultRouter
+from rest_framework.routers import SimpleRouter
 
 from .views import (
     AdminUserViewSet,
@@ -13,7 +13,7 @@ from .views import (
     RegisterView,
 )
 
-router = DefaultRouter()
+router = SimpleRouter()
 router.register("users", AdminUserViewSet, basename="admin-users")
 
 urlpatterns = [

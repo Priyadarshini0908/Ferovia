@@ -1,10 +1,13 @@
 """Unit and integration tests for fermentation batch CRUD, RBAC, search, filter, and dashboard."""
 
 from datetime import timedelta
+import io
 
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
+from PIL import Image
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -215,3 +218,82 @@ def test_dashboard_summary_endpoint(api_client, role_users, sample_batches):
     assert len(resp.data["temperature_trend"]) == 2
     assert len(resp.data["ph_trend"]) == 2
     assert len(resp.data["yield_trend"]) == 2
+
+
+def _make_png_bytes() -> bytes:
+    buf = io.BytesIO()
+    img = Image.new("RGB", (32, 32), color=(6, 13, 38))
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+@pytest.mark.django_db
+def test_batch_photo_upload_validation_and_rbac(api_client, role_users, sample_batches, tmp_path, settings):
+    settings.MEDIA_ROOT = tmp_path
+    batch = sample_batches[0]
+    url = reverse("batch-upload-photo", args=[batch.id])
+
+    # Viewer forbidden
+    api_client.force_authenticate(user=role_users["viewer"])
+    valid_png = SimpleUploadedFile("bioreactor.png", _make_png_bytes(), content_type="image/png")
+    assert api_client.post(url, {"photo": valid_png}, format="multipart").status_code == status.HTTP_403_FORBIDDEN
+
+    api_client.force_authenticate(user=role_users["operator"])
+
+    # Double extension rejected
+    dbl = SimpleUploadedFile("shell.php.png", _make_png_bytes(), content_type="image/png")
+    assert api_client.post(url, {"photo": dbl}, format="multipart").status_code == status.HTTP_400_BAD_REQUEST
+
+    # Executable MZ payload disguised as .png rejected
+    exe = SimpleUploadedFile("malware.png", b"MZ\x90\x00fake-pe-binary", content_type="image/png")
+    assert api_client.post(url, {"photo": exe}, format="multipart").status_code == status.HTTP_400_BAD_REQUEST
+
+    # Valid PNG succeeds with sanitized UUID filename
+    ok_png = SimpleUploadedFile("bioreactor.png", _make_png_bytes(), content_type="image/png")
+    resp = api_client.post(url, {"photo": ok_png}, format="multipart")
+    assert resp.status_code == status.HTTP_200_OK
+    assert resp.data["filename"].endswith(".png")
+    assert resp.data["filename"] != "bioreactor.png"
+
+
+@pytest.mark.django_db
+def test_batch_csv_import_validation_and_atomicity(api_client, role_users):
+    url = reverse("batch-import-csv")
+
+    # Viewer forbidden
+    api_client.force_authenticate(user=role_users["viewer"])
+    csv_ok = SimpleUploadedFile(
+        "batches.csv",
+        b"batch_code,name,organism,status\nFERM-CSV-1,CSV Batch 1,Yeast,planned\n",
+        content_type="text/csv",
+    )
+    assert api_client.post(url, {"file": csv_ok}, format="multipart").status_code == status.HTTP_403_FORBIDDEN
+
+    api_client.force_authenticate(user=role_users["operator"])
+
+    # Reject double extension
+    bad_ext = SimpleUploadedFile("evil.exe.csv", b"batch_code,name,organism\nA,B,C\n", content_type="text/csv")
+    assert api_client.post(url, {"file": bad_ext}, format="multipart").status_code == status.HTTP_400_BAD_REQUEST
+
+    # Reject formula injection
+    formula_csv = SimpleUploadedFile(
+        "formula.csv",
+        b"batch_code,name,organism\nFERM-F1,=CMD('calc'),Yeast\n",
+        content_type="text/csv",
+    )
+    assert api_client.post(url, {"file": formula_csv}, format="multipart").status_code == status.HTTP_400_BAD_REQUEST
+
+    # Valid CSV import creates batches
+    good_csv = SimpleUploadedFile(
+        "batches.csv",
+        (
+            b"batch_code,name,organism,status,target_temperature\n"
+            b"FERM-CSV-101,CSV Batch One,Saccharomyces cerevisiae,planned,30.0\n"
+            b"FERM-CSV-102,CSV Batch Two,Escherichia coli,active,37.0\n"
+        ),
+        content_type="text/csv",
+    )
+    ok_resp = api_client.post(url, {"file": good_csv}, format="multipart")
+    assert ok_resp.status_code == status.HTTP_201_CREATED
+    assert ok_resp.data["created_count"] == 2
+    assert Batch.objects.filter(batch_code="FERM-CSV-101").exists()

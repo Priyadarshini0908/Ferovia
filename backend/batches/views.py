@@ -2,19 +2,23 @@
 
 from datetime import datetime, time
 
+from django.db import transaction
 from django.db.models import Avg, Count, Q
+from django.shortcuts import get_object_or_404
 from django.utils.dateparse import parse_date, parse_datetime
-from django.utils.timezone import make_aware, is_naive
+from django.utils.timezone import is_naive, make_aware
 from rest_framework import status, viewsets
 from rest_framework.exceptions import ValidationError
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.permissions import IsOperatorOrAdminForWrite
+from core.permissions import IsOperatorOrAdmin, IsOperatorOrAdminForWrite
 
 from .models import Batch, BatchStatus
 from .serializers import BatchSerializer
+from .uploads import parse_and_validate_csv, validate_and_sanitize_photo
 
 ALLOWED_ORDERING_FIELDS = {
     "created_at",
@@ -156,4 +160,56 @@ class DashboardSummaryView(APIView):
                 "recent_batches": BatchSerializer(recent[:5], many=True).data,
             },
             status=status.HTTP_200_OK,
+        )
+
+
+class BatchPhotoUploadView(APIView):
+    """Upload and validate a batch photo (Operator/Admin only)."""
+
+    permission_classes = [IsAuthenticated, IsOperatorOrAdmin]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request, pk: int):
+        batch = get_object_or_404(Batch, pk=pk)
+        uploaded = request.FILES.get("photo") or request.FILES.get("file")
+        sanitized = validate_and_sanitize_photo(uploaded)
+        batch.photo.save(sanitized.name, sanitized, save=True)
+        return Response(
+            {
+                "batch_id": batch.id,
+                "photo_url": batch.photo.url,
+                "filename": sanitized.name,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class BatchCsvImportView(APIView):
+    """Import fermentation batches from a validated CSV file (Operator/Admin only)."""
+
+    permission_classes = [IsAuthenticated, IsOperatorOrAdmin]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        uploaded = request.FILES.get("file")
+        rows = parse_and_validate_csv(uploaded)
+        created_batches = []
+        row_errors = []
+
+        with transaction.atomic():
+            for idx, row in enumerate(rows, start=2):
+                serializer = BatchSerializer(data=row)
+                if serializer.is_valid():
+                    created_batches.append(serializer.save(created_by=request.user))
+                else:
+                    row_errors.append({"row": idx, "errors": serializer.errors})
+            if row_errors:
+                raise ValidationError({"rows": row_errors})
+
+        return Response(
+            {
+                "created_count": len(created_batches),
+                "batches": BatchSerializer(created_batches, many=True).data,
+            },
+            status=status.HTTP_201_CREATED,
         )

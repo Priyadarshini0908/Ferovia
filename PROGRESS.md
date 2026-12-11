@@ -1,7 +1,7 @@
 # Ferovia (FermentIQ) — Build & QA Progress Log
 
-**Current Phase:** P1 — Backend Core (Complete)  
-**Next Phase:** P2 — Backend Features (waiting for `"next"` confirmation)
+**Current Phase:** P2 — Backend Features (Complete)  
+**Next Phase:** P3 — Android Foundation (waiting for `"next"` confirmation)
 
 ---
 
@@ -11,7 +11,7 @@
 |---|---|---|---|
 | **P0** | Understanding, repo tree, README skeleton, PROGRESS.md, `.gitignore`, `.env.example`, `docs/APPLICABILITY.md`, risks/assumptions | **Done** | Verified local CLI availability; no feature code written |
 | **P1** | Backend core: models, JWT, roles, throttling, batch CRUD/search/filter, profile, `seed_demo`, unit tests | **Done** | 17/17 pytest tests passed; migrations & `seed_demo` verified |
-| **P2** | Backend features: Digital Twin (RK4), AFIE, alerts, AI endpoint + fallback, uploads/CSV, OpenAPI, tests | Pending | — |
+| **P2** | Backend features: Digital Twin (RK4), AFIE, alerts, AI endpoint + fallback, uploads/CSV, OpenAPI, tests | **Done** | 26/26 pytest tests passed with 0 warnings; AFIE alerts seeded |
 | **P3** | Android foundation: theme, nav, DI, network, token handling, login/register/profile | Pending | — |
 | **P4** | Android features: dashboard charts, batches, Digital Twin, AFIE, alerts, upload | Pending | — |
 | **P5** | Offline handling (Room) + full `testTag` audit + `docs/TEST_IDS.md` | Pending | — |
@@ -99,3 +99,35 @@
    - `Created operator user: operator@ferovia.local`
    - `Created viewer user: viewer@ferovia.local`
    - `Seeded batches: 8 created, 0 updated.`
+
+---
+
+## P2 Execution Record
+
+### Warning Fixes Applied Before P2
+- Replaced `DefaultRouter` with `SimpleRouter` in `backend/core/urls.py` and `backend/batches/urls.py` to eliminate duplicate `drf_format_suffix` converter registration (`RemovedInDjango60Warning`).
+- Added `backend/staticfiles/.gitkeep` and `backend/media/.gitkeep` (updated `.gitignore` to keep `.gitkeep` placeholders) to eliminate the missing `staticfiles/` `UserWarning`.
+- Added `pytest_load_initial_conftests` / `pytest` ephemeral key fallback in `backend/ferovia/settings.py` so `pytest -v` runs without requiring manual env vars.
+
+### Files Created / Updated
+- `backend/intelligence/{__init__.py,apps.py,models.py,digital_twin.py,afie.py,ai_service.py,serializers.py,views.py,urls.py,admin.py,tests.py}`
+- `backend/intelligence/migrations/0001_initial.py`
+- `backend/batches/uploads.py`, `backend/batches/migrations/0003_batch_photo.py`
+- Updated `backend/batches/{models.py,serializers.py,views.py,urls.py,tests.py}`, `backend/ferovia/{settings.py,urls.py}`, `backend/core/management/commands/seed_demo.py`, `backend/staticfiles/.gitkeep`, `backend/media/.gitkeep`, `.gitignore`.
+
+### Implemented Capabilities
+- **Digital Twin (RK4):** `POST /api/digital-twin/simulate/` integrating Monod kinetics ($\mu = \mu_{\max} S / (K_s + S)$) with 4th-order Runge-Kutta.
+- **AFIE & Alerts:** `GET /api/afie/rules/`, `POST /api/afie/evaluate/` (temp, pH, DO, duration rules; `create_alerts` restricted to Operator/Admin), `GET /api/alerts/` (severity, `is_read`, batch filters), `GET /api/alerts/unread-count/`, `POST /api/alerts/<id>/mark-read/`.
+- **AI Yield Recommendation:** `POST /api/ai/recommend/` calling Anthropic Claude via `ANTHROPIC_API_KEY`/`ANTHROPIC_MODEL` on backend only, with deterministic fallback (`"source": "fallback"`).
+- **Secure Uploads:** `POST /api/batches/<id>/upload-photo/` (5 MB max, single extension, MIME/magic-byte/Pillow verification, UUID filename) and `POST /api/batches/import-csv/` (2 MB max, single `.csv`, formula-prefix defense, atomic import).
+- **OpenAPI:** `GET /api/schema/`, `GET /api/docs/`, `GET /api/redoc/` via `drf-spectacular`.
+
+### Commands Run & Real Output
+1. `makemigrations batches intelligence`, `check`, `migrate`:
+   - `System check identified no issues (0 silenced).`
+   - Applied `batches.0003_batch_photo` and `intelligence.0001_initial`.
+2. `manage.py seed_demo`:
+   - `Seeded batches: 0 created, 8 updated.`
+   - `Seeded AFIE alerts: 7 created.`
+3. `backend\.venv\Scripts\pytest.exe -v`:
+   - `26 passed in 40.97s` (0 warnings).

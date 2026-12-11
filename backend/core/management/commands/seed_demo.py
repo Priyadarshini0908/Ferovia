@@ -8,6 +8,8 @@ from django.utils import timezone
 
 from batches.models import Batch, BatchStatus
 from core.models import User, UserRole
+from intelligence.afie import evaluate_telemetry
+from intelligence.models import Alert
 
 
 SAMPLE_BATCHES = [
@@ -244,3 +246,28 @@ class Command(BaseCommand):
                 f"Seeded batches: {created_batches} created, {updated_batches} updated."
             )
         )
+
+        created_alerts = 0
+        for batch in Batch.objects.all():
+            elapsed = 0.0
+            if batch.started_at:
+                end_ref = batch.ended_at or now
+                elapsed = max((end_ref - batch.started_at).total_seconds() / 3600.0, 0.0)
+            result = evaluate_telemetry(
+                current_temperature=batch.current_temperature,
+                target_temperature=batch.target_temperature,
+                current_ph=batch.current_ph,
+                target_ph=batch.target_ph,
+                dissolved_oxygen=batch.dissolved_oxygen,
+                elapsed_hours=elapsed,
+            )
+            for finding in result["findings"]:
+                _, alert_created = Alert.objects.get_or_create(
+                    batch=batch,
+                    title=finding["title"],
+                    defaults=finding,
+                )
+                if alert_created:
+                    created_alerts += 1
+
+        self.stdout.write(self.style.SUCCESS(f"Seeded AFIE alerts: {created_alerts} created."))
