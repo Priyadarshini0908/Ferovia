@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-11T17:45:56.354215+00:00",
-  "run_number": "8",
+  "generated_at": "2026-12-11T19:03:50.809510+00:00",
+  "run_number": "11",
   "meta": {
-    "run_number": "8",
-    "commit": "c50291b15dcc1ee7f11cfbf0233052861e99f5d3",
+    "run_number": "11",
+    "commit": "0578c652bd3be7a5fee58675aedf932764440530",
     "branch": "main",
     "apk_version": "1.0.0",
     "device": {
@@ -18,7 +18,7 @@
     },
     "shards_missing_infra": [],
     "wall_clock_s": null,
-    "report_url": "https://Priyadarshini0908.github.io/Ferovia/reports/history/build-8/execution-report.html"
+    "report_url": "https://Priyadarshini0908.github.io/Ferovia/reports/history/build-11/execution-report.html"
   },
   "infra": {
     "emulator": true,
@@ -28,7 +28,7 @@
   "shards": [
     {
       "shard": "local",
-      "duration_s": 0.57,
+      "duration_s": 0.48,
       "exit_status": 0,
       "tests": 0
     }

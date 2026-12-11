@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Build Number | 8 |
-| Execution Date | 2026-12-11 17:45 UTC |
-| Git Commit | c50291b15dcc1ee7f11cfbf0233052861e99f5d3 |
+| Build Number | 11 |
+| Execution Date | 2026-12-11 19:03 UTC |
+| Git Commit | 0578c652bd3be7a5fee58675aedf932764440530 |
 | Branch | main |
 | APK Version | 1.0.0 |
 | Device | sdk_gphone64_x86_64 |
@@ -14,7 +14,7 @@
 | Skipped / Blocked | 0 / 407 |
 | Pass % / Fail % | 0.0% / 0.0% |
 | Critical failures | 0 of 0 (0.0%) |
-| Duration (sum of shards) | 0.6s |
+| Duration (sum of shards) | 0.5s |
 | **Gate** | **FAIL** - No tests executed |
 
 ## PASSED TESTS
@@ -89,4 +89,4 @@
 ## Top failing modules
 - No failing modules
 
-Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-8/execution-report.html
+Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-11/execution-report.html
