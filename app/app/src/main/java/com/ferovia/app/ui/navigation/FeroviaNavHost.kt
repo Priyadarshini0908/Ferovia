@@ -24,7 +24,23 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.ferovia.app.ui.screens.auth.LoginScreen
 import com.ferovia.app.ui.screens.auth.RegisterScreen
-import com.ferovia.app.ui.screens.placeholder.FeaturePlaceholderScreen
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
+import com.ferovia.app.data.repository.FeroviaRepository
+import com.ferovia.app.ui.screens.afie.AfieScreen
+import com.ferovia.app.ui.screens.alerts.AlertsScreen
+import com.ferovia.app.ui.screens.batches.BatchDetailScreen
+import com.ferovia.app.ui.screens.batches.BatchFormScreen
+import com.ferovia.app.ui.screens.batches.BatchListScreen
+import com.ferovia.app.ui.screens.dashboard.DashboardScreen
+import com.ferovia.app.ui.screens.twin.TwinScreen
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 import com.ferovia.app.ui.screens.profile.ProfileScreen
 import com.ferovia.app.ui.theme.NavyBackground
 import com.ferovia.app.ui.theme.NavySurface
@@ -33,11 +49,20 @@ import com.ferovia.app.ui.theme.TealPrimary
 import com.ferovia.app.ui.theme.TextPrimary
 import com.ferovia.app.ui.theme.TextSecondary
 
+@HiltViewModel
+class AppViewModel @Inject constructor(private val repo: FeroviaRepository) : ViewModel() {
+    val unread = repo.unreadCount
+    fun refreshUnread() { viewModelScope.launch { repo.refreshUnread() } }
+    fun clear() = repo.clearUnread()
+}
+
 @Composable
 fun FeroviaNavHost(
     isLoggedIn: Boolean,
-    unreadAlertCount: Int = 0,
+    appVm: AppViewModel = hiltViewModel(),
 ) {
+    val unreadAlertCount by appVm.unread.collectAsStateWithLifecycle()
+    LaunchedEffect(isLoggedIn) { if (isLoggedIn) appVm.refreshUnread() else appVm.clear() }
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -131,41 +156,41 @@ fun FeroviaNavHost(
                     },
                 )
             }
-            composable(Route.Dashboard.path) {
-                FeaturePlaceholderScreen(
-                    title = "Dashboard",
-                    subtitle = "KPIs & trend charts arriving in Phase 4",
-                    tagPrefix = "dashboard",
-                )
-            }
+            composable(Route.Dashboard.path) { DashboardScreen() }
             composable(Route.Batches.path) {
-                FeaturePlaceholderScreen(
-                    title = "Batches",
-                    subtitle = "Batch CRUD, search & filters arriving in Phase 4",
-                    tagPrefix = "batches",
+                BatchListScreen(
+                    onOpen = { navController.navigate("batches/$it") },
+                    onCreate = { navController.navigate(Route.BatchNew.path) },
                 )
             }
-            composable(Route.DigitalTwin.path) {
-                FeaturePlaceholderScreen(
-                    title = "Digital Twin",
-                    subtitle = "Monod kinetics RK4 simulator arriving in Phase 4",
-                    tagPrefix = "twin",
+            composable(Route.BatchNew.path) {
+                BatchFormScreen(
+                    onBack = { navController.popBackStack() },
+                    onSaved = { navController.popBackStack() },
                 )
             }
-            composable(Route.Afie.path) {
-                FeaturePlaceholderScreen(
-                    title = "AFIE & AI",
-                    subtitle = "Deviation rules & Claude recommendations arriving in Phase 4",
-                    tagPrefix = "afie",
+            composable(
+                Route.BatchDetail.path,
+                arguments = listOf(navArgument("id") { type = NavType.IntType }),
+            ) {
+                BatchDetailScreen(
+                    onBack = { navController.popBackStack() },
+                    onEdit = { navController.navigate("batches/$it/edit") },
+                    onDeleted = { navController.popBackStack() },
                 )
             }
-            composable(Route.Alerts.path) {
-                FeaturePlaceholderScreen(
-                    title = "Alerts",
-                    subtitle = "Severity filter & notifications arriving in Phase 4",
-                    tagPrefix = "alerts",
+            composable(
+                Route.BatchEdit.path,
+                arguments = listOf(navArgument("id") { type = NavType.IntType }),
+            ) {
+                BatchFormScreen(
+                    onBack = { navController.popBackStack() },
+                    onSaved = { navController.popBackStack() },
                 )
             }
+            composable(Route.DigitalTwin.path) { TwinScreen() }
+            composable(Route.Afie.path) { AfieScreen() }
+            composable(Route.Alerts.path) { AlertsScreen() }
             composable(Route.Profile.path) {
                 ProfileScreen(
                     onLoggedOut = {

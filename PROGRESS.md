@@ -13,7 +13,7 @@
 | **P1** | Backend core: models, JWT, roles, throttling, batch CRUD/search/filter, profile, `seed_demo`, unit tests | **Done** | 17/17 pytest tests passed; migrations & `seed_demo` verified |
 | **P2** | Backend features: Digital Twin (RK4), AFIE, alerts, AI endpoint + fallback, uploads/CSV, OpenAPI, tests | **Done** | 26/26 pytest tests passed with 0 warnings; AFIE alerts seeded |
 | **P3** | Android foundation: theme, nav, DI, network, token handling, login/register/profile | **Done** | `gradlew testDebugUnitTest assembleDebug` BUILD SUCCESSFUL; 3/3 unit tests pass; debug APK built |
-| **P4** | Android features: dashboard charts, batches, Digital Twin, AFIE, alerts, upload | Pending | — |
+| **P4** | Android features: dashboard charts, batches, Digital Twin, AFIE, alerts, upload | **Done (core, compiled; not yet run on a device)** | Dashboard (Vico charts), batch list/search/filter/pagination/CRUD/photo/CSV, Twin, AFIE+AI, Alerts+badge, role-gated actions; 12 unit tests pass |
 | **P5** | Offline handling (Room) + full `testTag` audit + `docs/TEST_IDS.md` | Pending | — |
 | **P6** | Appium framework + `tc` marker + report generators + first 50 tests run on emulator | Pending | — |
 | **P7** | Appium suite scaled to 400+ tests module by module | Pending | — |
@@ -164,3 +164,9 @@
 - Upgraded: AGP 8.7.3 -> 8.13.2, Kotlin 2.0.21 -> 2.2.21, KSP -> 2.3.4, Hilt 2.52 -> 2.57.2, Room 2.6.1 -> 2.8.4, Compose BOM -> 2025.10.01, compileSdk/targetSdk 35 -> 36 (AGP auto-fetched platform 36).
 - Real result: `./gradlew testDebugUnitTest assembleDebug --no-daemon` -> `BUILD SUCCESSFUL in 6m 4s`; unit tests: 3 run, 0 failed, 0 skipped; `app-debug.apk` 21.5 MB.
 - `docs/MASTER_PROMPT.md` was missing; the master prompt was at repo root as `Ferovia_Antigravity_Master_Prompt.md` and has been moved there.
+
+## P4 Execution Record
+- New: `data/remote/dto/FeatureDtos.kt`, `data/repository/FeroviaRepository.kt`, `ui/components/FeatureComponents.kt`, screens under `ui/screens/{dashboard,batches,twin,afie,alerts}`; nav routes `batches/new`, `batches/{id}`, `batches/{id}/edit`; alert badge fed by `AppViewModel`.
+- Real result: `./gradlew testDebugUnitTest assembleDebug` OK; unit tests 12 run / 0 failed / 0 skipped (`AuthValidationTest` 3 + `FeatureValidationTest` 9).
+- NOT verified at runtime: no emulator locally, so screens have only been compile-checked. First runtime verification happens in the CI emulator (android-e2e.yml).
+- Deferred: Room offline cache + offline banner (only error/retry states exist) and `docs/TEST_IDS.md` generation.

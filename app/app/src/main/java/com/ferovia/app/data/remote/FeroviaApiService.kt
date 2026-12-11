@@ -15,7 +15,14 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import com.ferovia.app.data.remote.dto.*
+import okhttp3.MultipartBody
+import retrofit2.http.DELETE
+import retrofit2.http.Multipart
+import retrofit2.http.PUT
+import retrofit2.http.Part
 import retrofit2.http.Path
+import retrofit2.http.Query
 
 interface FeroviaApiService {
     @POST("api/auth/login/")
@@ -44,4 +51,55 @@ interface FeroviaApiService {
         @Path("id") userId: Int,
         @Body request: AdminUserUpdateRequest,
     ): Response<UserDto>
+
+    @GET("api/dashboard/summary/")
+    suspend fun dashboard(): Response<DashboardSummaryDto>
+
+    @GET("api/batches/")
+    suspend fun listBatches(
+        @Query("page") page: Int,
+        @Query("search") search: String?,
+        @Query("status") status: String?,
+        @Query("organism") organism: String?,
+        @Query("date_from") dateFrom: String?,
+        @Query("date_to") dateTo: String?,
+    ): Response<PaginatedResponse<BatchDto>>
+
+    @GET("api/batches/{id}/")
+    suspend fun getBatch(@Path("id") id: Int): Response<BatchDto>
+
+    @POST("api/batches/")
+    suspend fun createBatch(@Body body: BatchRequest): Response<BatchDto>
+
+    @PUT("api/batches/{id}/")
+    suspend fun updateBatch(@Path("id") id: Int, @Body body: BatchRequest): Response<BatchDto>
+
+    @DELETE("api/batches/{id}/")
+    suspend fun deleteBatch(@Path("id") id: Int): Response<Unit>
+
+    @Multipart
+    @POST("api/batches/{id}/upload-photo/")
+    suspend fun uploadPhoto(@Path("id") id: Int, @Part file: MultipartBody.Part): Response<PhotoUploadResponse>
+
+    @Multipart
+    @POST("api/batches/import-csv/")
+    suspend fun importCsv(@Part file: MultipartBody.Part): Response<CsvImportResponse>
+
+    @POST("api/digital-twin/simulate/")
+    suspend fun simulate(@Body body: SimulateRequest): Response<SimulationResponse>
+
+    @POST("api/afie/evaluate/")
+    suspend fun afieEvaluate(@Body body: AfieEvaluateRequest): Response<AfieEvaluateResponse>
+
+    @POST("api/ai/recommend/")
+    suspend fun aiRecommend(@Body body: AiRecommendRequest): Response<AiRecommendResponse>
+
+    @GET("api/alerts/")
+    suspend fun alerts(@Query("severity") severity: String?): Response<PaginatedResponse<AlertDto>>
+
+    @GET("api/alerts/unread-count/")
+    suspend fun unreadCount(): Response<UnreadCountResponse>
+
+    @POST("api/alerts/{id}/mark-read/")
+    suspend fun markRead(@Path("id") id: Int): Response<AlertDto>
 }

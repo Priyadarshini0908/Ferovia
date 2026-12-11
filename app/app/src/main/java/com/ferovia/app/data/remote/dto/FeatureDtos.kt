@@ -1,0 +1,167 @@
+package com.ferovia.app.data.remote.dto
+
+import com.google.gson.annotations.SerializedName
+
+data class BatchDto(
+    val id: Int = 0,
+    @SerializedName("batch_code") val batchCode: String = "",
+    val name: String = "",
+    val organism: String = "",
+    val status: String = "planned",
+    @SerializedName("volume_liters") val volumeLiters: Double = 0.0,
+    @SerializedName("target_temperature") val targetTemperature: Double = 0.0,
+    @SerializedName("current_temperature") val currentTemperature: Double = 0.0,
+    @SerializedName("target_ph") val targetPh: Double = 0.0,
+    @SerializedName("current_ph") val currentPh: Double = 0.0,
+    @SerializedName("dissolved_oxygen") val dissolvedOxygen: Double = 0.0,
+    @SerializedName("substrate_concentration") val substrateConcentration: Double = 0.0,
+    @SerializedName("biomass_concentration") val biomassConcentration: Double = 0.0,
+    @SerializedName("product_yield") val productYield: Double = 0.0,
+    val notes: String = "",
+    val photo: String? = null,
+    @SerializedName("created_by_email") val createdByEmail: String? = null,
+)
+
+data class BatchRequest(
+    @SerializedName("batch_code") val batchCode: String,
+    val name: String,
+    val organism: String,
+    val status: String,
+    @SerializedName("volume_liters") val volumeLiters: Double,
+    @SerializedName("target_temperature") val targetTemperature: Double,
+    @SerializedName("current_temperature") val currentTemperature: Double,
+    @SerializedName("target_ph") val targetPh: Double,
+    @SerializedName("current_ph") val currentPh: Double,
+    @SerializedName("dissolved_oxygen") val dissolvedOxygen: Double,
+    @SerializedName("substrate_concentration") val substrateConcentration: Double,
+    @SerializedName("biomass_concentration") val biomassConcentration: Double,
+    @SerializedName("product_yield") val productYield: Double,
+    val notes: String,
+)
+
+data class TempTrendPoint(
+    @SerializedName("batch_code") val batchCode: String,
+    @SerializedName("target_temperature") val target: Double,
+    @SerializedName("current_temperature") val current: Double,
+)
+
+data class PhTrendPoint(
+    @SerializedName("batch_code") val batchCode: String,
+    @SerializedName("target_ph") val target: Double,
+    @SerializedName("current_ph") val current: Double,
+)
+
+data class YieldTrendPoint(
+    @SerializedName("batch_code") val batchCode: String,
+    @SerializedName("product_yield") val productYield: Double,
+    @SerializedName("biomass_concentration") val biomass: Double,
+)
+
+data class DashboardSummaryDto(
+    @SerializedName("total_batches") val totalBatches: Int = 0,
+    @SerializedName("active_batches") val activeBatches: Int = 0,
+    @SerializedName("completed_batches") val completedBatches: Int = 0,
+    @SerializedName("status_breakdown") val statusBreakdown: Map<String, Int> = emptyMap(),
+    @SerializedName("avg_temperature") val avgTemperature: Double = 0.0,
+    @SerializedName("avg_ph") val avgPh: Double = 0.0,
+    @SerializedName("avg_dissolved_oxygen") val avgDissolvedOxygen: Double = 0.0,
+    @SerializedName("avg_product_yield") val avgProductYield: Double = 0.0,
+    @SerializedName("temperature_trend") val temperatureTrend: List<TempTrendPoint> = emptyList(),
+    @SerializedName("ph_trend") val phTrend: List<PhTrendPoint> = emptyList(),
+    @SerializedName("yield_trend") val yieldTrend: List<YieldTrendPoint> = emptyList(),
+)
+
+data class SimulateRequest(
+    @SerializedName("mu_max") val muMax: Double,
+    val ks: Double,
+    @SerializedName("y_xs") val yXs: Double,
+    @SerializedName("y_px") val yPx: Double,
+    val x0: Double,
+    val s0: Double,
+    val p0: Double,
+    @SerializedName("duration_hours") val durationHours: Double,
+    val dt: Double,
+)
+
+data class SimulationSummary(
+    @SerializedName("final_X") val finalX: Double = 0.0,
+    @SerializedName("final_S") val finalS: Double = 0.0,
+    @SerializedName("final_P") val finalP: Double = 0.0,
+    @SerializedName("peak_growth_rate") val peakGrowthRate: Double = 0.0,
+    val points: Int = 0,
+)
+
+data class SimulationResponse(
+    @SerializedName("time_hours") val timeHours: List<Double> = emptyList(),
+    @SerializedName("biomass_X") val biomass: List<Double> = emptyList(),
+    @SerializedName("substrate_S") val substrate: List<Double> = emptyList(),
+    @SerializedName("product_P") val product: List<Double> = emptyList(),
+    val summary: SimulationSummary = SimulationSummary(),
+)
+
+data class AfieEvaluateRequest(
+    @SerializedName("current_temperature") val currentTemperature: Double,
+    @SerializedName("target_temperature") val targetTemperature: Double,
+    @SerializedName("current_ph") val currentPh: Double,
+    @SerializedName("target_ph") val targetPh: Double,
+    @SerializedName("dissolved_oxygen") val dissolvedOxygen: Double,
+    @SerializedName("elapsed_hours") val elapsedHours: Double,
+    @SerializedName("create_alerts") val createAlerts: Boolean = false,
+)
+
+data class AfieFinding(
+    val severity: String = "info",
+    val category: String = "",
+    val title: String = "",
+    val message: String = "",
+    val recommendation: String = "",
+)
+
+data class AfieEvaluateResponse(
+    @SerializedName("overall_status") val overallStatus: String = "nominal",
+    @SerializedName("findings_count") val findingsCount: Int = 0,
+    val findings: List<AfieFinding> = emptyList(),
+)
+
+data class AiRecommendRequest(
+    val organism: String,
+    @SerializedName("current_temperature") val currentTemperature: Double,
+    @SerializedName("target_temperature") val targetTemperature: Double,
+    @SerializedName("current_ph") val currentPh: Double,
+    @SerializedName("target_ph") val targetPh: Double,
+    @SerializedName("dissolved_oxygen") val dissolvedOxygen: Double,
+    @SerializedName("substrate_concentration") val substrateConcentration: Double,
+    @SerializedName("biomass_concentration") val biomassConcentration: Double,
+)
+
+data class AiRecommendResponse(
+    val source: String = "fallback",
+    val model: String = "",
+    @SerializedName("predicted_yield_gain_pct") val predictedYieldGainPct: Double = 0.0,
+    @SerializedName("risk_level") val riskLevel: String = "low",
+    val summary: String = "",
+    val recommendations: List<String> = emptyList(),
+)
+
+data class AlertDto(
+    val id: Int = 0,
+    @SerializedName("batch_code") val batchCode: String? = null,
+    val severity: String = "info",
+    val category: String = "",
+    val title: String = "",
+    val message: String = "",
+    val recommendation: String = "",
+    @SerializedName("is_read") val isRead: Boolean = false,
+)
+
+data class UnreadCountResponse(
+    @SerializedName("unread_count") val unreadCount: Int = 0,
+)
+
+data class CsvImportResponse(
+    @SerializedName("created_count") val createdCount: Int = 0,
+)
+
+data class PhotoUploadResponse(
+    @SerializedName("photo_url") val photoUrl: String? = null,
+)
