@@ -1,0 +1,246 @@
+package com.ferovia.app.ui.screens.profile
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ferovia.app.ui.components.FeroviaErrorBanner
+import com.ferovia.app.ui.components.FeroviaPrimaryButton
+import com.ferovia.app.ui.components.FeroviaRoleBadge
+import com.ferovia.app.ui.components.FeroviaTextField
+import com.ferovia.app.ui.theme.NavyBackground
+import com.ferovia.app.ui.theme.NavySurface
+import com.ferovia.app.ui.theme.StatusCritical
+import com.ferovia.app.ui.theme.StatusSuccess
+import com.ferovia.app.ui.theme.TealPrimary
+import com.ferovia.app.ui.theme.TextSecondary
+
+@Composable
+fun ProfileScreen(
+    onLoggedOut: () -> Unit,
+    viewModel: ProfileViewModel = hiltViewModel(),
+) {
+    val session by viewModel.session.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    var fullName by remember(session.fullName) { mutableStateOf(session.fullName) }
+    var organization by remember(session.organization) { mutableStateOf(session.organization) }
+    var bio by remember(session.bio) { mutableStateOf(session.bio) }
+
+    var oldPassword by remember { mutableStateOf("") }
+    var newPassword by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) {
+        viewModel.refreshProfile()
+    }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(NavyBackground)
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column {
+                Text(
+                    text = "Profile",
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.testTag("profile_title_text"),
+                )
+                Text(
+                    text = session.email,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.testTag("profile_email_text"),
+                )
+            }
+            FeroviaRoleBadge(role = session.role, tag = "profile_role_text")
+        }
+
+        if (uiState.error != null) {
+            FeroviaErrorBanner(message = uiState.error!!, tag = "profile_error_banner")
+        }
+
+        if (uiState.statusMessage != null) {
+            Text(
+                text = uiState.statusMessage!!,
+                color = StatusSuccess,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.testTag("profile_status_text"),
+            )
+        }
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = NavySurface),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.padding(16.dp),
+            ) {
+                Text(text = "Account Details", style = MaterialTheme.typography.titleMedium)
+                FeroviaTextField(
+                    value = fullName,
+                    onValueChange = { fullName = it },
+                    label = "Full Name",
+                    tag = "profile_fullname_input",
+                )
+                FeroviaTextField(
+                    value = organization,
+                    onValueChange = { organization = it },
+                    label = "Organization",
+                    tag = "profile_org_input",
+                )
+                FeroviaTextField(
+                    value = bio,
+                    onValueChange = { bio = it },
+                    label = "Bio",
+                    tag = "profile_bio_input",
+                    singleLine = false,
+                )
+                FeroviaPrimaryButton(
+                    text = "Save Profile",
+                    tag = "profile_save_btn",
+                    loading = uiState.isLoading,
+                    onClick = { viewModel.updateProfile(fullName, organization, bio) },
+                )
+            }
+        }
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = NavySurface),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.padding(16.dp),
+            ) {
+                Text(text = "Change Password", style = MaterialTheme.typography.titleMedium)
+                FeroviaTextField(
+                    value = oldPassword,
+                    onValueChange = { oldPassword = it },
+                    label = "Current Password",
+                    tag = "profile_old_password_input",
+                    isPassword = true,
+                    keyboardType = KeyboardType.Password,
+                )
+                FeroviaTextField(
+                    value = newPassword,
+                    onValueChange = { newPassword = it },
+                    label = "New Password",
+                    tag = "profile_new_password_input",
+                    isPassword = true,
+                    keyboardType = KeyboardType.Password,
+                )
+                FeroviaTextField(
+                    value = confirmPassword,
+                    onValueChange = { confirmPassword = it },
+                    label = "Confirm New Password",
+                    tag = "profile_confirm_password_input",
+                    isPassword = true,
+                    keyboardType = KeyboardType.Password,
+                )
+                FeroviaPrimaryButton(
+                    text = "Update Password",
+                    tag = "profile_change_password_btn",
+                    loading = uiState.isLoading,
+                    onClick = {
+                        viewModel.changePassword(oldPassword, newPassword, confirmPassword)
+                        oldPassword = ""
+                        newPassword = ""
+                        confirmPassword = ""
+                    },
+                )
+            }
+        }
+
+        if (session.isAdmin && uiState.managedUsers.isNotEmpty()) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = NavySurface),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("profile_admin_users_card"),
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(16.dp),
+                ) {
+                    Text(text = "User Role Management (Admin)", style = MaterialTheme.typography.titleMedium)
+                    uiState.managedUsers.forEachIndexed { idx, user ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(text = user.email, style = MaterialTheme.typography.bodyLarge)
+                                Text(text = "Role: ${user.role}", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                            }
+                            if (user.id != session.userId) {
+                                val nextRole = if (user.role == "viewer") "operator" else "viewer"
+                                OutlinedButton(
+                                    onClick = { viewModel.updateUserRole(user.id, nextRole) },
+                                    modifier = Modifier
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                        .testTag("profile_user_${idx}_role_btn"),
+                                ) {
+                                    Text(text = "Set $nextRole", color = TealPrimary)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        OutlinedButton(
+            onClick = { viewModel.logout(onLoggedOut) },
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusCritical),
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                .testTag("profile_logout_btn"),
+        ) {
+            Text("Sign Out")
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+    }
+}

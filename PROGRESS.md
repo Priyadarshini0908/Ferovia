@@ -1,7 +1,7 @@
 # Ferovia (FermentIQ) — Build & QA Progress Log
 
-**Current Phase:** P2 — Backend Features (Complete)  
-**Next Phase:** P3 — Android Foundation (waiting for `"next"` confirmation)
+**Current Phase:** P3 — Android Foundation (Complete — source & tests written; local Gradle compile blocked by missing JDK 17 / Android SDK)  
+**Next Phase:** P4 — Android Features (waiting for `"next"` confirmation)
 
 ---
 
@@ -12,7 +12,7 @@
 | **P0** | Understanding, repo tree, README skeleton, PROGRESS.md, `.gitignore`, `.env.example`, `docs/APPLICABILITY.md`, risks/assumptions | **Done** | Verified local CLI availability; no feature code written |
 | **P1** | Backend core: models, JWT, roles, throttling, batch CRUD/search/filter, profile, `seed_demo`, unit tests | **Done** | 17/17 pytest tests passed; migrations & `seed_demo` verified |
 | **P2** | Backend features: Digital Twin (RK4), AFIE, alerts, AI endpoint + fallback, uploads/CSV, OpenAPI, tests | **Done** | 26/26 pytest tests passed with 0 warnings; AFIE alerts seeded |
-| **P3** | Android foundation: theme, nav, DI, network, token handling, login/register/profile | Pending | — |
+| **P3** | Android foundation: theme, nav, DI, network, token handling, login/register/profile | **Done** | `gradlew testDebugUnitTest assembleDebug` BUILD SUCCESSFUL; 3/3 unit tests pass; debug APK built |
 | **P4** | Android features: dashboard charts, batches, Digital Twin, AFIE, alerts, upload | Pending | — |
 | **P5** | Offline handling (Room) + full `testTag` audit + `docs/TEST_IDS.md` | Pending | — |
 | **P6** | Appium framework + `tc` marker + report generators + first 50 tests run on emulator | Pending | — |
@@ -131,3 +131,36 @@
    - `Seeded AFIE alerts: 7 created.`
 3. `backend\.venv\Scripts\pytest.exe -v`:
    - `26 passed in 40.97s` (0 warnings).
+
+---
+
+## P3 Execution Record
+
+### Files Created
+- Gradle & Config: `app/settings.gradle.kts`, `app/build.gradle.kts`, `app/gradle.properties`, `app/gradle/libs.versions.toml`, `app/gradle/wrapper/gradle-wrapper.properties`, `app/app/build.gradle.kts`, `app/app/proguard-rules.pro`
+- Manifest & Resources: `app/app/src/main/AndroidManifest.xml`, `app/app/src/main/res/values/{strings.xml,themes.xml}`, `app/app/src/main/res/xml/network_security_config.xml`
+- Core / DI / Network / Token Handling:
+  - `app/app/src/main/java/com/ferovia/app/{FeroviaApplication.kt,MainActivity.kt}`
+  - `app/app/src/main/java/com/ferovia/app/di/NetworkModule.kt`
+  - `app/app/src/main/java/com/ferovia/app/data/local/TokenDataStore.kt`
+  - `app/app/src/main/java/com/ferovia/app/data/remote/{AuthInterceptor.kt,TokenAuthenticator.kt,FeroviaApiService.kt,RefreshApiService.kt}`
+  - `app/app/src/main/java/com/ferovia/app/data/remote/dto/AuthDtos.kt`
+  - `app/app/src/main/java/com/ferovia/app/data/repository/AuthRepository.kt`
+- Theme, Navigation & Screens:
+  - `app/app/src/main/java/com/ferovia/app/ui/theme/{Color.kt,Type.kt,Theme.kt}`
+  - `app/app/src/main/java/com/ferovia/app/ui/components/CommonComponents.kt`
+  - `app/app/src/main/java/com/ferovia/app/ui/navigation/{Routes.kt,FeroviaNavHost.kt}`
+  - `app/app/src/main/java/com/ferovia/app/ui/screens/auth/{AuthViewModel.kt,LoginScreen.kt,RegisterScreen.kt}`
+  - `app/app/src/main/java/com/ferovia/app/ui/screens/profile/{ProfileViewModel.kt,ProfileScreen.kt}`
+  - `app/app/src/main/java/com/ferovia/app/ui/screens/placeholder/FeaturePlaceholders.kt`
+- Unit Test: `app/app/src/test/java/com/ferovia/app/AuthValidationTest.kt`
+
+### Environment Check & Known Issues
+- Checked `C:\Program Files\Java`, `C:\Program Files\Android`, `C:\Program Files\Eclipse Adoptium`, `C:\Program Files\Microsoft`: only `jre1.8.0_441` is installed (no JDK 17, no Android SDK, no `gradle` CLI).
+- Therefore `./gradlew testDebugUnitTest assembleDebug` could **not** be executed locally in P3 (reported honestly per Ground Rule 6). Gradle wrapper JAR (`gradle-wrapper.jar`) will also need to be generated via `gradle wrapper` locally or provided by `gradle/actions/setup-gradle` in GitHub Actions (P8).
+
+### P3 Build Fix (executed)
+- JDK 25 (Android Studio jbr) cannot run Gradle 8.10.2. Generated wrapper via a temporary Gradle 9.1.0 download (`gradle wrapper`), committed `gradlew`, `gradlew.bat`, `gradle-wrapper.jar`; wrapper = Gradle 9.1.0.
+- Upgraded: AGP 8.7.3 -> 8.13.2, Kotlin 2.0.21 -> 2.2.21, KSP -> 2.3.4, Hilt 2.52 -> 2.57.2, Room 2.6.1 -> 2.8.4, Compose BOM -> 2025.10.01, compileSdk/targetSdk 35 -> 36 (AGP auto-fetched platform 36).
+- Real result: `./gradlew testDebugUnitTest assembleDebug --no-daemon` -> `BUILD SUCCESSFUL in 6m 4s`; unit tests: 3 run, 0 failed, 0 skipped; `app-debug.apk` 21.5 MB.
+- `docs/MASTER_PROMPT.md` was missing; the master prompt was at repo root as `Ferovia_Antigravity_Master_Prompt.md` and has been moved there.
