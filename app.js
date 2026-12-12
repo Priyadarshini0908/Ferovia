@@ -157,6 +157,8 @@
   const sevChip = (s, id) => h("span", { class: "chip", style: `--c:${sevColor(s)}`, ...T(id) }, String(s).toUpperCase());
   const kpi = (label, value, id, accent) => h("div", { class: "kpi", style: `--accent:${accent}`, ...T(id) }, h("div", { class: "l" }, label, KPI_ICONS[id] ? svgIcon(KPI_ICONS[id], 20) : null), h("div", { class: "v" }, value));
   const errBox = (msg, id) => (msg ? h("div", { class: "err", role: "alert", ...T(id) }, msg) : null);
+  // Element.append(null) writes the text "null": drop empty children first.
+  const addAll = (el, ...kids) => el.append(...kids.flat().filter((k) => k != null && k !== false));
   const spinner = (id) => h("div", { class: "spin", ...T(id) });
   // field(): id is the DOM id; testId (optional) is the data-testid
   function field(label, id, value, o = {}) {
@@ -528,6 +530,7 @@
     ["productivity", "Productivity", "g/L/h", 3], ["substrate_conversion_pct", "Substrate conversion", "%", 1], ["max_mu_obs", "Max observed μ", "1/h", 3], ["doubling_time_h", "Doubling time", "h", 2]];
   const SAMPLE_FIELDS = [["time_h", "Time (h)", 0, 5000, true], ["biomass_g_l", "Biomass (g DCW/L)", 0, 500], ["od600", "OD600 (AU, → estimated biomass)", 0, 1000], ["substrate_g_l", "Substrate (g/L)", 0, 1000], ["product_g_l", "Product (g/L)", 0, 500]];
   const PHASE_LABEL = { lag: "Lag", exponential: "Exponential", deceleration: "Deceleration", stationary: "Stationary", death: "Death" };
+  const dash = (v, unit = "") => (v == null || v === "" ? "–" : `${v}${unit ? " " + unit : ""}`);   // never print "null"
   const f3 = (v, n = 3) => (v == null ? "–" : Number(v).toFixed(n));
 
   /* Samples, KPIs with units, phase and open alerts of one batch. */
@@ -555,7 +558,7 @@
           if (Number.isNaN(v) || v < lo || v > hi) return msg.replaceChildren(errBox(`${label} must be a number between ${lo} and ${hi}.`, "batch_detail_sample_error_banner"));
           body[fk] = v;
         }
-        if (["biomass_g_l", "od600", "substrate_g_l", "product_g_l"].every((x) => body[x] == null)) return msg.replaceChildren(errBox("Enter at least one of biomass, OD600, substrate or product.", "batch_detail_sample_error_banner"));
+        if (body.biomass_g_l == null && body.od600 == null) return msg.replaceChildren(errBox("Enter biomass (g DCW/L) or OD600: either one is enough. Substrate and product are optional.", "batch_detail_sample_error_banner"));
         if (body.biomass_g_l == null && body.od600 != null) body.biomass_method = "OD600"; else if (body.biomass_g_l != null) body.biomass_method = "DCW";
         try { await api.addSample(id, body); rerun(); } catch (x) { msg.replaceChildren(errBox(x.message, "batch_detail_sample_error_banner")); }
       } }, h("h3", { style: "margin-top:0" }, "Add sample"),
@@ -599,17 +602,17 @@
           h("button", { class: "btn ghost", ...T("batch_detail_delete_cancel_btn"), onclick: () => dlg.remove() }, "Cancel"))));
         document.body.append(dlg);
       };
-      el.append(h("div", { class: "row" }, h("button", { class: "btn ghost", ...T("batch_detail_back_btn"), onclick: () => { location.hash = "#/batches"; } }, "Back")), msg, photoIn,
+      addAll(el, h("div", { class: "row" }, h("button", { class: "btn ghost", ...T("batch_detail_back_btn"), onclick: () => { location.hash = "#/batches"; } }, "Back")), msg, photoIn,
         h("h1", T("batch_detail_code_text"), b.batch_code), h("div", { style: "font-weight:600", ...T("batch_detail_name_text") }, b.name),
         h("p", { class: "muted", ...T("batch_detail_organism_text") }, "Organism: " + b.organism),
         h("p", { class: "muted", ...T("batch_detail_status_text") }, "Status: " + b.status), chip(b.status, "batch_detail_status_chip"),
-        h("p", { class: "muted", ...T("batch_detail_volume_text") }, `Volume: ${b.volume_liters} L`),
-        h("p", { class: "muted", ...T("batch_detail_temp_text") }, `Temperature: ${b.current_temperature} / ${b.target_temperature} °C`),
-        h("p", { class: "muted", ...T("batch_detail_ph_text") }, `pH: ${b.current_ph} / ${b.target_ph}`),
-        h("p", { class: "muted", ...T("batch_detail_do_text") }, `Dissolved O₂: ${b.dissolved_oxygen} %`),
-        h("p", { class: "muted", ...T("batch_detail_metrics_text") }, `Substrate: ${b.substrate_concentration} g/L  Biomass: ${b.biomass_concentration} g/L  Yield: ${b.product_yield} g/L`),
+        h("p", { class: "muted", ...T("batch_detail_volume_text") }, `Volume: ${dash(b.volume_liters, "L")}`),
+        h("p", { class: "muted", ...T("batch_detail_temp_text") }, `Temperature: ${dash(b.current_temperature)} / ${dash(b.target_temperature)} °C`),
+        h("p", { class: "muted", ...T("batch_detail_ph_text") }, `pH: ${dash(b.current_ph)} / ${dash(b.target_ph)}`),
+        h("p", { class: "muted", ...T("batch_detail_do_text") }, `Dissolved O₂: ${dash(b.dissolved_oxygen, "%")}`),
+        h("p", { class: "muted", ...T("batch_detail_metrics_text") }, `Substrate: ${dash(b.substrate_concentration, "g/L")}  Biomass: ${dash(b.biomass_concentration, "g/L")}  Titre: ${dash(b.product_yield, "g/L")}`),
         h("p", { class: "muted", ...T("batch_detail_notes_text") }, "Notes: " + (b.notes || "-")),
-        h("p", { class: "muted", ...T("batch_detail_science_text") }, `Substrate: ${b.substrate_name || "–"} · S0 ${b.s0_g_l} g/L · X0 ${b.x0_g_l} g/L · mode: ${b.mode}`),
+        h("p", { class: "muted", ...T("batch_detail_science_text") }, `Substrate: ${b.substrate_name || "–"} · S0 ${dash(b.s0_g_l, "g/L")} · X0 ${dash(b.x0_g_l, "g/L")} · mode: ${b.mode || "–"}`),
         b.photo ? h("img", { src: /^https?:/.test(b.photo) ? b.photo : API.replace(/\/$/, "") + b.photo, alt: "Batch photo", style: "max-width:100%;border-radius:12px", ...T("batch_detail_photo_image") }) : null,
         canWrite() ? h("div", { class: "row", style: "margin-top:12px" },
           h("button", { class: "btn", ...T("batch_detail_edit_btn"), onclick: () => { location.hash = `#/batches/${id}/edit`; } }, "Edit"),
@@ -758,14 +761,14 @@
         const b = await api.batch(batchSel.value); let o = null;
         try { const od = await api.organisms(); o = (od.results || od).find((x) => x.id === b.organism_ref) || null; } catch (e) { /* organism defaults are optional */ }
         applyPreset("");
-        setVal("tw_s0", b.s0_g_l); setVal("tw_x0", b.x0_g_l);
-        const note = [`S0 ${b.s0_g_l} g/L, X0 ${b.x0_g_l} g/L, T ${b.target_temperature} °C`];
+        if (b.s0_g_l != null) setVal("tw_s0", b.s0_g_l); if (b.x0_g_l != null) setVal("tw_x0", b.x0_g_l);
+        const note = [`S0 ${dash(b.s0_g_l, "g/L")}, X0 ${dash(b.x0_g_l, "g/L")}, T ${dash(b.target_temperature, "°C")}`];
         if (o) {
           setVal("tw_mu_max", o.mu_max); setVal("tw_ks", o.ks); setVal("tw_y_xs", o.yxs); setVal("tw_y_px", o.ypx);
           [["t_min", o.t_min], ["t_opt", o.t_opt], ["t_max", o.t_max], ["lag_h", o.lag_lambda], ["kd", o.kd], ["ms", o.m], ["beta", o.b]].forEach(([k, v]) => setVal("twa_" + k, v));
           note.push(`${o.name} typical kinetics (not fitted)`);
         }
-        setVal("twa_temperature", b.target_temperature); modelSel.value = "extended"; syncModel();
+        if (b.target_temperature != null) setVal("twa_temperature", b.target_temperature); modelSel.value = "extended"; syncModel();
         const sm = await api.samples(b.id), last = (sm.results || []).reduce((m, r) => Math.max(m, r.time_h), 0);
         if (last > 0) { setVal("tw_duration", Math.min(500, Math.max(0.5, Math.ceil(last)))); note.push(`duration ${Math.ceil(last)} h to cover ${sm.count} sample(s)`); }
         useMsg.textContent = "Loaded from batch: " + note.join("; ") + ". Samples are overlaid as dots after you run the simulation (extended model).";
