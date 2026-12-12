@@ -5,6 +5,7 @@ on:
     inputs:
       scenario: { description: "baseline | stress | spike | endurance | all", default: "baseline", required: true }
       target: { description: "ci-local (default) or render", default: "ci-local", required: true }
+      tools: { description: "also run Artillery and JMeter once (ci-local only): yes | no", default: "yes", required: true }
   schedule:
     - cron: "0 3 * * 0" # weekly (baseline+stress+spike; endurance only via dispatch)
 
@@ -21,6 +22,8 @@ jobs:
         with: { python-version: "3.12", cache: pip, cache-dependency-path: backend/requirements.txt }
       - name: Install k6
         run: curl -sSL "https://github.com/grafana/k6/releases/download/v2.4.0/k6-v2.4.0-linux-amd64.tar.gz" | sudo tar -xz --strip-components=1 -C /usr/local/bin k6-v2.4.0-linux-amd64/k6
+      - uses: actions/setup-node@v7
+        with: { node-version: "22" }
       - name: Credentials
         run: |
           pw="${{ secrets.SEED_ADMIN_PASSWORD }}"; [ -z "$pw" ] && pw="Load-Admin-Pass-1!"
@@ -38,15 +41,42 @@ jobs:
           mkdir -p load-tests/results
           sc="${{ github.event.inputs.scenario || 'all' }}"
           [ "$sc" = "all" ] && sc="baseline stress spike"
+          export ENDURANCE_DURATION=30m
           for s in $sc; do
             k6 run -e SCENARIO=$s -e WRITE=$WRITE --summary-export "load-tests/results/$s.json" load-tests/scenarios.js | tee "load-tests/results/$s.log" || true
           done
+      - name: Artillery (executed once against the CI-local backend)
+        if: always() && github.event.inputs.target != 'render' && github.event.inputs.tools != 'no'
+        continue-on-error: true
+        env:
+          TARGET_URL: http://127.0.0.1:8000
+          ADMIN_EMAIL: admin@ferovia.local
+          ADMIN_PASSWORD: ${{ env.SEED_ADMIN_PASSWORD }}
+        run: npx --yes artillery@2 run --output load-tests/results/artillery.json "Vulnerability Test Results/artillery-load-test.yml" | tee load-tests/results/artillery.log
+      - name: JMeter (executed once against the CI-local backend)
+        if: always() && github.event.inputs.target != 'render' && github.event.inputs.tools != 'no'
+        continue-on-error: true
+        run: |
+          curl -fsSL https://archive.apache.org/dist/jmeter/binaries/apache-jmeter-5.6.3.tgz | tar -xz -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/apache-jmeter-5.6.3/bin/jmeter" -n -t "Vulnerability Test Results/jmeter-test-plan.jmx" -Jhost=127.0.0.1 -Jport=8000 \
+            -Jemail=admin@ferovia.local -Jpassword="$SEED_ADMIN_PASSWORD" -l load-tests/results/jmeter.jtl -j load-tests/results/jmeter.log
+      - name: Security catalogue incl. the load-test results (CI-local backend still running)
+        if: always() && github.event.inputs.target != 'render'
+        continue-on-error: true
+        env:
+          THROTTLE_LOGIN_RATE: 5000/minute
+          SEED_OPERATOR_PASSWORD: ${{ env.SEED_OPERATOR_PASSWORD }}
+        run: |
+          pip install -q openpyxl requests
+          mkdir -p "Vulnerability Test Results/raw"
+          for s in baseline stress spike endurance; do [ -f load-tests/results/$s.json ] && cp load-tests/results/$s.json "Vulnerability Test Results/raw/$s.json"; done
+          python scripts/security/run_catalog.py "Vulnerability Test Results" http://127.0.0.1:8000
       - name: Performance report
         if: always()
         run: python scripts/perf/generate_report.py load-tests/results "Vulnerability Test Results/performance-report.md" "GitHub-hosted ubuntu-latest runner; target=${{ github.event.inputs.target || 'ci-local' }}; gunicorn 3 workers; SQLite"
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: load-test-results, path: "load-tests/results\nVulnerability Test Results/performance-report.md", retention-days: 30 }
+        with: { name: load-test-results, path: "load-tests/results\nVulnerability Test Results/performance-report.md\nVulnerability Test Results/test-cases.xlsx\nVulnerability Test Results/raw/catalog-results.json", retention-days: 30 }
       - name: Step summary
         if: always()
         run: cat "Vulnerability Test Results/performance-report.md" >> "$GITHUB_STEP_SUMMARY"

@@ -9,6 +9,7 @@ export DJANGO_ALLOWED_HOSTS="localhost,127.0.0.1,10.0.2.2"
 export DATABASE_URL="sqlite:///$PWD/ci-e2e.sqlite3"
 # E2E runs hundreds of logins from one IP; relax throttles here only (throttling is verified by the security suite).
 export THROTTLE_LOGIN_RATE="5000/minute" THROTTLE_ANON_RATE="50000/minute" THROTTLE_USER_RATE="500000/minute"
+python manage.py collectstatic --noinput >/dev/null
 python manage.py migrate --noinput
 python manage.py seed_demo
 mkdir -p ../"Test Results"/Logs

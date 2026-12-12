@@ -171,12 +171,12 @@ for lbl, mut in [("payload tampered (role=admin)", "payload"), ("signature strip
     A(f"Tampered JWT rejected: {lbl}", "Forged tokens never grant access", "GET /api/auth/users/ with forged token", lbl, "401", "Critical", lambda mut=mut: tamper(mut))
 for lbl, body in [("too short", "ab1"), ("common password", "password"), ("numeric only", "12345678"), ("empty", "")]:
     A(f"Registration rejects weak password: {lbl}", "Password policy enforced", "POST /api/auth/register/", lbl, "400", "Medium",
-      lambda body=body: (lambda r: ok(r.status_code in (400, 429), r.status_code))(call("POST", "api/auth/register/", json={"email": f"w{uuid.uuid4().hex[:6]}@example.com", "full_name": "W", "password": body, "confirm_password": body})))
+      lambda body=body: (lambda r: ok(r.status_code in (400, 429), r.status_code))(call("POST", "api/auth/register/", json={"email": f"w{uuid.uuid4().hex[:6]}@example.com", "full_name": "W", "password": body, "password_confirm": body})))
 
 
 def reg_no_admin():
     e = f"esc{uuid.uuid4().hex[:6]}@example.com"
-    call("POST", "api/auth/register/", json={"email": e, "full_name": "Esc", "password": "Str0ng#Pass123", "confirm_password": "Str0ng#Pass123", "role": "admin", "is_staff": True, "is_superuser": True})
+    call("POST", "api/auth/register/", json={"email": e, "full_name": "Esc", "password": "Str0ng#Pass123", "password_confirm": "Str0ng#Pass123", "role": "admin", "is_staff": True, "is_superuser": True})
     lg = call("POST", "api/auth/login/", json={"email": e, "password": "Str0ng#Pass123"})
     if lg.status_code == 429:
         raise NotExec("throttled")
@@ -185,11 +185,11 @@ def reg_no_admin():
 
 A("Registration cannot self-assign admin role", "No privilege escalation at sign-up", "register with role=admin then log in", "role=admin", "created user is not admin", "Critical", reg_no_admin)
 A("Duplicate registration rejected", "Unique email", "register the admin email again", EMAIL["admin"], "400", "Medium",
-  lambda: (lambda r: ok(r.status_code in (400, 429), r.status_code))(call("POST", "api/auth/register/", json={"email": EMAIL["admin"], "full_name": "D", "password": "Str0ng#Pass123", "confirm_password": "Str0ng#Pass123"})))
+  lambda: (lambda r: ok(r.status_code in (400, 429), r.status_code))(call("POST", "api/auth/register/", json={"email": EMAIL["admin"], "full_name": "D", "password": "Str0ng#Pass123", "password_confirm": "Str0ng#Pass123"})))
 A("Change-password rejects wrong old password", "Re-authentication enforced", "POST /api/auth/change-password/", "old=wrong", "400", "High",
-  lambda: (need("viewer"), (lambda r: ok(r.status_code == 400, r.status_code))(call("POST", "api/auth/change-password/", "viewer", json={"old_password": "wrong-old", "new_password": "N3w#Password123", "confirm_password": "N3w#Password123"})))[1])
+  lambda: (need("viewer"), (lambda r: ok(r.status_code == 400, r.status_code))(call("POST", "api/auth/change-password/", "viewer", json={"old_password": "wrong-old", "new_password": "N3w#Password123", "password_confirm": "N3w#Password123"})))[1])
 A("Change-password rejects mismatched confirmation", "Typo protection", "POST change-password", "confirm differs", "400", "Low",
-  lambda: (need("viewer"), (lambda r: ok(r.status_code == 400, r.status_code))(call("POST", "api/auth/change-password/", "viewer", json={"old_password": PW["viewer"], "new_password": "N3w#Password123", "confirm_password": "other"})))[1])
+  lambda: (need("viewer"), (lambda r: ok(r.status_code == 400, r.status_code))(call("POST", "api/auth/change-password/", "viewer", json={"old_password": PW["viewer"], "new_password": "N3w#Password123", "password_confirm": "other"})))[1])
 
 
 def throttle():
@@ -215,8 +215,8 @@ for p in PROT_GET:
         case("authz", f"{role} GET {p} -> {exp}", "Role-based access", f"GET /{p} as {role}", role, str(exp), "High",
              lambda p=p, role=role, exp=exp: (need(role), (lambda r: ok(r.status_code == exp, r.status_code))(call("GET", p, role)))[1])
 WRITE = [("POST", "api/batches/", {"batch_code": "CAT-AZ", "name": "x", "organism": "x"}, {"viewer": 403}),
-         ("POST", "api/afie/evaluate/", {"organism": "Saccharomyces cerevisiae", "temperature": 30, "ph": 5, "dissolved_oxygen": 40}, {"viewer": 403}),
-         ("POST", "api/ai/recommend/", {"organism": "Saccharomyces cerevisiae", "temperature": 30, "ph": 5, "dissolved_oxygen": 40}, {"viewer": 403}),
+         ("POST", "api/afie/evaluate/", {"current_temperature": 30, "target_temperature": 30, "current_ph": 5, "target_ph": 5, "dissolved_oxygen": 40}, {"viewer": 403}),
+         ("POST", "api/ai/recommend/", {"current_temperature": 30, "target_temperature": 30, "current_ph": 5, "target_ph": 5, "dissolved_oxygen": 40}, {"viewer": 403}),
          ("POST", "api/auth/users/", {"email": "x@y.zz"}, {"viewer": 403, "operator": 403}),
          ("POST", "api/batches/import-csv/", None, {"viewer": 403}), ("POST", "api/alerts/1/mark-read/", {}, {"viewer": 403})]
 for m, p, body, forbid in WRITE:
@@ -412,7 +412,7 @@ def org_edit(role):
 
 def no_invented_gain():
     need("operator")
-    r = call("POST", "api/ai/recommend/", "operator", json={"organism": "Saccharomyces cerevisiae", "temperature": 30, "ph": 5, "dissolved_oxygen": 40})
+    r = call("POST", "api/ai/recommend/", "operator", json={"current_temperature": 30, "target_temperature": 30, "current_ph": 5, "target_ph": 5, "dissolved_oxygen": 40})
     d = r.json()
     return ok(r.status_code == 200 and (d.get("source") != "fallback" or d.get("predicted_yield_gain_pct") is None), f"source={d.get('source')} gain={d.get('predicted_yield_gain_pct')}")
 
@@ -433,8 +433,10 @@ def unread_count():
 
 
 def caps():
-    need("viewer", "admin")
-    return ok(len(call("GET", "api/auth/profile/", "viewer").json().get("capabilities", [])) < len(call("GET", "api/auth/profile/", "admin").json().get("capabilities", [])), "capability counts")
+    need("viewer", "operator")
+    v = call("GET", "api/auth/profile/", "viewer").json().get("capabilities", [])
+    o = call("GET", "api/auth/profile/", "operator").json().get("capabilities", [])
+    return ok(0 < len(v) < len(o), f"viewer {len(v)} vs operator {len(o)} capabilities")
 
 
 case("logic", "KPI endpoint returns computed yield KPIs", "KPIs derived from samples", "GET kpis", "4 samples", "titre/yp_s present", "Medium",
@@ -457,20 +459,66 @@ case("logic", "Unread alert count is a non-negative integer", "Counter sanity", 
 for role in ("admin", "operator"):
     case("logic", f"{role} can run the simulator with a batch's S0/X0", "Simulator uses batch inputs", "POST v2/simulate", role, "200", "Medium",
          lambda role=role: (need(role), (lambda r: ok(r.status_code == 200, r.status_code))(call("POST", "api/digital-twin/v2/simulate/", role, json={"organism": "Saccharomyces cerevisiae", "s0": 20, "x0": 0.2, "temperature": 30, "duration_h": 24})))[1])
-case("logic", "Viewer capabilities are fewer than admin capabilities", "Least privilege display", "GET profile as viewer and admin", "-", "viewer < admin", "Low", caps)
+case("logic", "Viewer capabilities are fewer than operator capabilities", "Least privilege display", "GET profile as viewer and admin", "-", "viewer < admin", "Low", caps)
 case("logic", "Mine filter answers for operator", "Data scoping", "GET batches?mine=true as operator", "-", "200", "Low",
      lambda: (need("operator"), (lambda r: ok(r.status_code == 200, r.status_code))(call("GET", "api/batches/?mine=true", "operator")))[1])
 case("logic", "Read-only role cannot import samples CSV", "Bulk write protection", "POST samples/import-csv as viewer", "-", "403", "High",
      lambda: (need("viewer", "operator"), (lambda r: ok(r.status_code == 403, r.status_code))(call("POST", f"api/batches/{shared_batch()}/samples/import-csv/", "viewer", files={"file": ("s.csv", b"time_h,biomass_g_l\n1,1\n", "text/csv")})))[1])
 case("logic", "Read-only role cannot import readings CSV", "Bulk write protection", "POST readings/import-csv as viewer", "-", "403", "High",
      lambda: (need("viewer", "operator"), (lambda r: ok(r.status_code == 403, r.status_code))(call("POST", f"api/batches/{shared_batch()}/readings/import-csv/", "viewer", files={"file": ("s.csv", b"x\n1\n", "text/csv")})))[1])
-for st in ["planned", "active", "completed", "failed", "paused"]:
+for st in ["planned", "active", "completed", "aborted", "paused"]:
     case("logic", f"Status filter '{st}' only returns that status", "Filter correctness", f"GET /api/batches/?status={st}", st, "all rows have the status", "Low",
          lambda st=st: (need("admin"), (lambda d: ok(all(b["status"] == st for b in (rl(d) or [])), "filter"))(call("GET", "api/batches/", "admin", params={"status": st}).json()))[1])
 case("logic", "Golden-batch comparison answers for a batch with samples", "Analytics availability", "GET golden-compare", "-", "never 5xx", "Low",
      lambda: (need("viewer", "operator"), (lambda r: ok(r.status_code < 500, r.status_code))(call("GET", f"api/batches/{shared_batch()}/golden-compare/", "viewer")))[1])
 case("logic", "Fits endpoint answers plainly when no fit exists", "No fabricated parameters", "GET fits", "-", "never 5xx", "Low",
      lambda: (need("viewer", "operator"), (lambda r: ok(r.status_code < 500, r.status_code))(call("GET", f"api/batches/{shared_batch()}/fits/", "viewer")))[1])
+
+def report_no_samples():
+    need("operator", "viewer")
+    b = mkbatch().json()["id"]
+    r = call("GET", f"api/batches/{b}/report.pdf", "viewer")
+    return ok(r.status_code == 200 and r.content[:5] == b"%PDF-", f"{r.status_code} {len(r.content)} bytes")
+
+
+def kpi_no_samples():
+    need("operator", "viewer")
+    b = mkbatch().json()["id"]
+    r = call("GET", f"api/batches/{b}/kpis/", "viewer")
+    return ok(r.status_code == 200 and "nan" not in r.text.lower().replace("nan_", ""), f"{r.status_code} {r.text[:80]}")
+
+
+def sim_deterministic():
+    need("operator")
+    body = {"organism": "Saccharomyces cerevisiae", "s0": 20, "x0": 0.2, "temperature": 30, "duration_h": 24}
+    a = call("POST", "api/digital-twin/v2/simulate/", "operator", json=body)
+    b = call("POST", "api/digital-twin/v2/simulate/", "operator", json=body)
+    return ok(a.status_code == 200 and a.json() == b.json(), "identical outputs")
+
+
+def status_transitions():
+    need("operator")
+    b = mkbatch().json()["id"]
+    codes = [call("PATCH", f"api/batches/{b}/", "operator", json={"status": st}).status_code for st in ("active", "paused", "active", "completed")]
+    return ok(all(c == 200 for c in codes), codes)
+
+
+def report_missing():
+    need("viewer")
+    return ok(call("GET", "api/batches/99999999/report.pdf", "viewer").status_code == 404, "404")
+
+
+def etag_or_cache():
+    need("viewer")
+    return ok("public" not in call("GET", "api/batches/", "viewer").headers.get("cache-control", ""), "cache-control")
+
+
+case("logic", "Report is generated for a batch with no samples", "Graceful empty state", "GET report.pdf for a new batch", "no samples", "200 PDF", "Medium", report_no_samples)
+case("logic", "KPIs for a batch without samples contain no NaN", "No fabricated numbers", "GET kpis for a new batch", "no samples", "200, no NaN", "Medium", kpi_no_samples)
+case("logic", "Simulator is deterministic for identical inputs", "Reproducibility", "POST simulate twice", "same body", "identical JSON", "Medium", sim_deterministic)
+case("logic", "Batch status transitions planned>active>paused>active>completed are accepted", "Lifecycle", "PATCH status x4", "-", "200 each", "Low", status_transitions)
+case("logic", "Report for a missing batch is a clean 404", "Error handling", "GET report.pdf batch 99999999", "-", "404", "Low", report_missing)
+case("logic", "Batch list is not publicly cacheable", "Data freshness", "GET /api/batches/", "-", "no public cache-control", "Low", etag_or_cache)
 
 # ------------------------------------------------------------------ CONFIGURATION
 
@@ -568,7 +616,7 @@ for lbl, ep in [("readings list", "readings/"), ("samples list", "samples/"), ("
     case("func", f"Batch sub-resource: {lbl}", "Endpoint availability", f"GET /api/batches/<id>/{ep}", lbl, "never 5xx", "Medium",
          lambda ep=ep: (need("viewer", "operator"), (lambda r: ok(r.status_code < 500, r.status_code))(call("GET", f"api/batches/{shared_batch()}/{ep}", "viewer")))[1])
 case("func", "Operator: add online reading", "Readings create", "POST readings", "-", "200/201", "Medium",
-     lambda: (need("operator"), (lambda r: ok(r.status_code in (200, 201), r.status_code))(call("POST", f"api/batches/{shared_batch()}/readings/", "operator", json={"time_h": 1, "temperature": 30, "ph": 5, "dissolved_oxygen": 40})))[1])
+     lambda: (need("operator"), (lambda r: ok(r.status_code in (200, 201), r.status_code))(call("POST", f"api/batches/{shared_batch()}/readings/", "operator", json={"time_h": 1, "temperature_c": 30, "ph": 5, "do_pct": 40})))[1])
 
 
 def csv_import():
@@ -618,11 +666,11 @@ case("func", "Operator: import batches by CSV", "CSV import", "POST import-csv",
 case("func", "Alerts list paginates", "Alerts list", "GET /api/alerts/?page_size=1", "-", "200", "Low", lambda: (need("viewer"), ok(call("GET", "api/alerts/?page_size=1", "viewer").status_code == 200, "alerts"))[1])
 case("func", "AFIE rules endpoint lists rules", "Rules listing", "GET /api/afie/rules/", "-", "non-empty", "Medium", afie_rules)
 case("func", "AFIE evaluate returns an overall status", "AFIE evaluate", "POST evaluate", "yeast in range", "200 with overall", "High",
-     lambda: (need("operator"), (lambda r: ok(r.status_code == 200 and "overall" in r.text.lower(), r.status_code))(call("POST", "api/afie/evaluate/", "operator", json={"organism": "Saccharomyces cerevisiae", "temperature": 30, "ph": 5, "dissolved_oxygen": 40})))[1])
+     lambda: (need("operator"), (lambda r: ok(r.status_code == 200 and "overall" in r.text.lower(), r.status_code))(call("POST", "api/afie/evaluate/", "operator", json={"current_temperature": 30, "target_temperature": 30, "current_ph": 5, "target_ph": 5, "dissolved_oxygen": 40})))[1])
 case("func", "AFIE evaluates a stored batch", "AFIE evaluate-batch", "GET/POST evaluate-batch/<id>/", "-", "not 5xx", "Medium",
      lambda: (need("operator"), ok(call("POST", f"api/afie/evaluate-batch/{shared_batch()}/", "operator").status_code < 500, "evaluate-batch"))[1])
 case("func", "AI recommend returns a source label", "AI recommend", "POST ai/recommend", "-", "source field present", "High",
-     lambda: (need("operator"), (lambda r: ok(r.status_code == 200 and "source" in r.json(), r.status_code))(call("POST", "api/ai/recommend/", "operator", json={"organism": "Saccharomyces cerevisiae", "temperature": 30, "ph": 5, "dissolved_oxygen": 40})))[1])
+     lambda: (need("operator"), (lambda r: ok(r.status_code == 200 and "source" in r.json(), r.status_code))(call("POST", "api/ai/recommend/", "operator", json={"current_temperature": 30, "target_temperature": 30, "current_ph": 5, "target_ph": 5, "dissolved_oxygen": 40})))[1])
 case("func", "Simulator presets list >= 3 organisms", "Simulator presets", "GET v2/presets", "-", ">= 3 presets", "Medium", presets_n)
 try:
     ORGS = [o["name"] for o in rl(call("GET", "api/organisms/", "admin").json())]
@@ -647,9 +695,31 @@ case("func", "Glossary lists terms", "Glossary", "GET glossary", "-", "non-empty
 case("func", "OpenAPI schema is served", "API documentation", "GET /api/schema/", "-", "200", "Low", lambda: ok(call("GET", "api/schema/").status_code == 200, "schema"))
 
 
+def organism_detail(oid):
+    need("viewer")
+    r = call("GET", f"api/organisms/{oid}/", "viewer")
+    return ok(r.status_code == 200 and "t_opt" in r.json(), r.status_code)
+
+
+try:
+    ORG_IDS = [(o["id"], o["name"]) for o in rl(call("GET", "api/organisms/", "admin").json())]
+except Exception:
+    ORG_IDS = []
+for oid, oname in ORG_IDS:
+    case("func", f"Organism preset detail: {oname}", "Preset retrieve", f"GET /api/organisms/{oid}/", oname, "200 with t_opt", "Low", lambda oid=oid: organism_detail(oid))
+for st in ("planned", "active", "paused", "completed", "aborted"):
+    case("func", f"Operator: create batch with status {st}", "Batch create per status", "POST /api/batches/", st, "201", "Low",
+         lambda st=st: (need("operator"), (lambda r: ok(r.status_code == 201, r.status_code))(mkbatch(status=st)))[1])
+for ep in ("readings/", "samples/"):
+    case("func", f"Viewer can list batch {ep}", "Read access to sub-resources", f"GET /api/batches/<id>/{ep}", "viewer", "200", "Low",
+         lambda ep=ep: (need("viewer", "operator"), (lambda r: ok(r.status_code == 200, r.status_code))(call("GET", f"api/batches/{shared_batch()}/{ep}", "viewer")))[1])
+case("func", "Alerts can be filtered to unread", "Alerts filter", "GET /api/alerts/?unread=true", "-", "200", "Low", lambda: (need("viewer"), ok(call("GET", "api/alerts/?unread=true", "viewer").status_code == 200, "unread filter"))[1])
+case("func", "Operator can PATCH batch notes", "Batch update", "PATCH notes", "-", "200", "Low", lambda: (need("operator"), ok(call("PATCH", f"api/batches/{shared_batch()}/", "operator", json={"notes": "updated"}).status_code == 200, "notes"))[1])
+case("func", "Health endpoint reports ok", "Health", "GET /api/health/", "-", "status ok", "Low", lambda: ok(call("GET", "api/health/").json().get("status", "ok") in ("ok", "healthy", "up"), call("GET", "api/health/").text[:60]))
+
 # ------------------------------------------------------------------ PERFORMANCE (k6 results; Not Executed when no result file)
 def k6(name):
-    for d in (RAW, Path("load-tests/results"), Path("../load-tests/results")):
+    for d in (RAW,):   # only results copied next to this run; never stale numbers from another machine
         f = d / f"{name}.json"
         if f.exists():
             return json.loads(f.read_text(encoding="utf8")), str(f)

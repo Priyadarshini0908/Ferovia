@@ -52,6 +52,35 @@ jobs:
           TARGET_URL: http://127.0.0.1:8000
           SEED_ADMIN_PASSWORD: ${{ secrets.SEED_ADMIN_PASSWORD || 'Ci-Admin-Pass-1!' }}
         run: WRITE=1 k6 run -e WRITE=1 --summary-export "Vulnerability Test Results/raw/k6-smoke.json" load-tests/smoke.js
+      - name: Executable security catalogue (500+ cases against the CI-local backend)
+        if: always()
+        continue-on-error: true
+        env:
+          THROTTLE_LOGIN_RATE: 5000/minute
+          SEED_ADMIN_PASSWORD: ${{ secrets.SEED_ADMIN_PASSWORD || 'Ci-Admin-Pass-1!' }}
+          SEED_OPERATOR_PASSWORD: ${{ secrets.SEED_OPERATOR_PASSWORD || 'Ci-Operator-Pass-1!' }}
+          SEED_VIEWER_PASSWORD: ${{ secrets.SEED_VIEWER_PASSWORD || 'Ci-Viewer-Pass-1!' }}
+        run: python scripts/security/run_catalog.py "Vulnerability Test Results" http://127.0.0.1:8000
+      - name: OWASP ZAP baseline against the CI-local backend (spider /api/schema/)
+        if: always()
+        continue-on-error: true
+        run: |
+          mkdir -p zap-out && chmod 777 zap-out
+          docker run --rm --network host -v "$PWD/zap-out:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable zap-baseline.py \
+            -t http://127.0.0.1:8000/api/schema/ -J zap-baseline.json -r zap-baseline.html -I -m 3
+          cp zap-out/zap-baseline.json "Vulnerability Test Results/raw/zap-baseline.json"; cp zap-out/zap-baseline.html "Vulnerability Test Results/zap-baseline-report.html"
+      - name: OWASP Dependency-Check (reported honestly if it cannot complete)
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          mkdir -p dc-out
+          curl -fsSL -o dc.zip "https://github.com/jeremylong/DependencyCheck/releases/download/v11.1.1/dependency-check-11.1.1-release.zip" && unzip -q dc.zip
+          dependency-check/bin/dependency-check.sh --project Ferovia --scan backend/requirements.txt --scan web --format JSON --format HTML --out dc-out --disableAssembly ${NVD_API_KEY:+--nvdApiKey "$NVD_API_KEY"} || echo "Dependency-Check could not complete (NVD database download requires an API key and is rate-limited)" | tee dc-out/NOT_COMPLETED.txt
+          [ -f dc-out/dependency-check-report.json ] && cp dc-out/dependency-check-report.json "Vulnerability Test Results/raw/dependency-check-report.json" || true
+          [ -f dc-out/NOT_COMPLETED.txt ] && cp dc-out/NOT_COMPLETED.txt "Vulnerability Test Results/raw/dependency-check-NOT_COMPLETED.txt" || true
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
       - name: Generate reports
         if: always()
         run: |

@@ -22,10 +22,9 @@ def test_unauthenticated_get_is_401(path):
 @pytest.mark.parametrize("path", ["api/afie/evaluate/", "api/ai/recommend/"])
 @pytest.mark.parametrize("role,expected", [("admin", 200), ("operator", 200), ("viewer", 403)])
 def test_afie_and_ai_permission(role, expected, path):
-    body = {"organism": "Saccharomyces cerevisiae", "temperature": 30, "ph": 5.0, "dissolved_oxygen": 40} if "afie" in path else \
-           {"organism": "Saccharomyces cerevisiae", "temperature": 30, "ph": 5.0, "dissolved_oxygen": 40, "substrate": 20, "biomass": 3, "product": 1}
+    body = {"current_temperature": 30, "target_temperature": 30, "current_ph": 5, "target_ph": 5, "dissolved_oxygen": 40}
     r = api("POST", path, role, json=body)
-    assert r.status_code == expected or (expected == 200 and r.status_code in (200, 400, 503) and r.status_code != 403)
+    assert r.status_code == expected
 
 
 @pytest.mark.parametrize("role,expected", [("admin", 200), ("operator", 403), ("viewer", 403)])

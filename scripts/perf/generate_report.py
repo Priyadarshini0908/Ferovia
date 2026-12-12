@@ -49,13 +49,71 @@ best = None
 if (RES / "baseline.json").exists():
     r = phase_rows(json.loads((RES / "baseline.json").read_text(encoding="utf-8")))[0]
     best = f"In the baseline, the API handled about **{r['rps']:.0f} requests every second** with 100 simulated users; half of the requests finished within {fmt(r['med'])} and 95% within {fmt(r['p95'])}."
+import csv, statistics
+
+def computed_observations():
+    out = []
+    for name in ("baseline", "stress", "spike", "endurance"):
+        p = RES / f"{name}.json"
+        if not p.exists():
+            continue
+        rows = phase_rows(json.loads(p.read_text(encoding="utf-8")))
+        for r in rows:
+            flag = []
+            if r["err"] > 1: flag.append(f"error rate {r['err']:.2f}%")
+            if r["p95"] and r["p95"] > 2000: flag.append(f"p95 {fmt(r['p95'])} (> 2 s)")
+            out.append(f"- {name}/{r['phase']}: {r['rps']:.1f} req/s, p95 {fmt(r['p95'])}, errors {r['err']:.2f}%" + (f"  **<- {'; '.join(flag)}**" if flag else ""))
+    return "\n".join(out) or "- No k6 scenario was executed in this run."
+
+
+def artillery_md():
+    f = RES / "artillery.json"
+    if not f.exists():
+        return "**Not executed in this run.**", "not executed"
+    try:
+        a = json.loads(f.read_text(encoding="utf-8"))["aggregate"]
+        c, sm, rt = a.get("counters", {}), a.get("summaries", {}), a.get("rates", {})
+        rtm = sm.get("http.response_time", {})
+        codes = {k.split(".")[-1]: v for k, v in c.items() if k.startswith("http.codes.")}
+        errs = {k: v for k, v in c.items() if k.startswith("errors.")}
+        return (f"| Requests | Request rate | Response time mean / median / p95 / p99 / max (ms) | HTTP codes | VUs created / failed | Errors |\n|---|---|---|---|---|---|\n"
+                f"| {c.get('http.requests', 0)} | {rt.get('http.request_rate', '-')} /s | {rtm.get('mean', '-')} / {rtm.get('median', '-')} / {rtm.get('p95', '-')} / {rtm.get('p99', '-')} / {rtm.get('max', '-')} | {codes} | {c.get('vusers.created', 0)} / {c.get('vusers.failed', 0)} | {errs or 'none'} |"), "executed"
+    except Exception as e:
+        return f"**Executed but the result file could not be parsed:** {e}", "executed (unparsed)"
+
+
+def jmeter_md():
+    f = RES / "jmeter.jtl"
+    if not f.exists():
+        return "**Not executed in this run.**", "not executed"
+    try:
+        rows = list(csv.DictReader(f.open(encoding="utf-8")))
+        el = sorted(int(r["elapsed"]) for r in rows)
+        ts = [int(r["timeStamp"]) for r in rows]
+        dur = max(1, (max(ts) - min(ts)) / 1000)
+        bad = sum(1 for r in rows if r["success"] != "true")
+        pct = lambda q: el[min(len(el) - 1, int(q * len(el)))]
+        by = {}
+        for r in rows: by.setdefault(r["label"], []).append(int(r["elapsed"]))
+        t = ("| Samples | Throughput | avg | median | p95 | p99 | max | Error rate |\n|---|---|---|---|---|---|---|---|\n"
+             f"| {len(rows)} | {len(rows) / dur:.1f} req/s | {statistics.mean(el):.0f} ms | {pct(.5)} ms | {pct(.95)} ms | {pct(.99)} ms | {el[-1]} ms | {100 * bad / len(rows):.2f}% |\n\n")
+        t += "| Sampler | Samples | avg (ms) |\n|---|---|---|\n" + "\n".join(f"| {k} | {len(v)} | {statistics.mean(v):.0f} |" for k, v in by.items())
+        return t, "executed"
+    except Exception as e:
+        return f"**Executed but the result file could not be parsed:** {e}", "executed (unparsed)"
+
+
+obs = computed_observations()
+art_md, art_state = artillery_md()
+jm_md, jm_state = jmeter_md()
+
 now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 OUT.write_text(f"""# Performance Report
 Generated {now} from real k6 summary exports (`load-tests/results/*.json`). Nothing here is estimated.
 
 **Test environment:** {ENV}
 **Journey per virtual user (VU):** login (10% of iterations) -> list batches -> batch detail -> Digital Twin simulate -> create batch (CI-local/throwaway DB only). Think time 0.2-0.7 s.
-**Executed:** {', '.join(seen) or 'nothing'}. Artillery and JMeter plans are provided (`Vulnerability Test Results/artillery-load-test.yml`, `jmeter-test-plan.jmx`) but were **not executed**; k6 is the executed tool.
+**Executed:** k6: {', '.join(seen) or 'nothing'}; Artillery: {art_state}; JMeter: {jm_state}. A tool that did not run in this execution is stated as **not executed** below, never filled in.
 
 ## How to read the numbers
 - *Throughput (req/s)*: e.g. 120 req/s means the API handled about 120 requests every second.
@@ -64,12 +122,15 @@ Generated {now} from real k6 summary exports (`load-tests/results/*.json`). Noth
 
 {best or ''}
 
-""" + "\n".join(sections) + """
-## Key observations (read from the tables above)
-- Capacity is roughly **100 VUs (~110 req/s)** on this setup. At 200 VUs throughput fell and p95 latency rose from ~1.1 s to ~12 s; at 500 and 1000 VUs requests were not refused (0% errors) but queued for ~17-19 s on average, which is unusable for a mobile app. "Failure point" here is therefore a **latency collapse**, not an error spike.
-- **Spike:** no errors, but the system had **not recovered 30 s after the spike ended** (recovery phase p95 ~21 s because the queued backlog was still draining). Recovery time is longer than the 30 s window measured.
-- Caveats: k6 and the server shared one laptop (they compete for CPU), waitress (8 threads) replaced gunicorn because gunicorn does not run on Windows, and the first stress/spike attempt was discarded because waitress' default 100-connection cap refused connections (a harness limit, fixed with `--connection-limit`). The CI workflow (`load-test.yml`, gunicorn on a Linux runner) will give different numbers.
-- Latency is only measured for requests that completed; k6's 60 s timeout appears as errors (2 in the baseline).
+""" + "\n".join(sections) + f"""
+## Key observations (computed from the tables above)
+{obs}
+
+## Artillery (journey plan: Vulnerability Test Results/artillery-load-test.yml)
+{art_md}
+
+## JMeter (plan: Vulnerability Test Results/jmeter-test-plan.jmx, 100 users / 60 s)
+{jm_md}
 
 ## Bottlenecks (analysis - hypotheses, not profiled)
 - **Password hashing**: Django's default PBKDF2 hasher makes every login CPU-heavy (tens to hundreds of ms of CPU). Under load, login traffic competes with every other request for the same cores.
