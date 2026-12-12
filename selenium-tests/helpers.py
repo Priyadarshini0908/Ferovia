@@ -1,0 +1,132 @@
+import json, os, re, time
+import requests
+from selenium.common.exceptions import TimeoutException
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.webdriver.support.ui import WebDriverWait
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+BASE_URL = (os.environ.get("BASE_URL") or "https://priyadarshini0908.github.io/Ferovia/").rstrip("/") + "/"
+CREDS = {
+    "admin": ("admin@ferovia.local", os.environ.get("SEED_ADMIN_PASSWORD", "")),
+    "operator": ("operator@ferovia.local", os.environ.get("SEED_OPERATOR_PASSWORD", "")),
+    "viewer": ("viewer@ferovia.local", os.environ.get("SEED_VIEWER_PASSWORD", "")),
+}
+ROLES = ["admin", "operator", "viewer"]
+
+
+def _api_from_config():
+    if os.environ.get("API_URL"):
+        return os.environ["API_URL"]
+    try:
+        m = re.search(r'API_BASE_URL:\s*"([^"]+)"', requests.get(BASE_URL + "config.js", timeout=30).text)
+        if m: return m.group(1)
+    except requests.RequestException:
+        pass
+    return "https://ferovia-backend-knl6.onrender.com/"
+
+
+API_URL = _api_from_config().rstrip("/") + "/"
+_tokens = None
+
+
+def tokens():
+    global _tokens
+    if _tokens is None:
+        p = os.path.join(HERE, "tokens.json")
+        _tokens = json.load(open(p)) if os.path.exists(p) else {}
+    return _tokens
+
+
+def token(role):
+    """Access token for a role, or None (the test is then Skipped, never passed)."""
+    t = tokens().get(role)
+    if t: return t
+    email, pw = CREDS[role]
+    if not pw: return None
+    for _ in range(5):
+        r = requests.post(API_URL + "api/auth/login/", json={"email": email, "password": pw}, timeout=90)
+        if r.status_code == 200:
+            d = r.json(); tokens()[role] = {"access": d["access"], "refresh": d["refresh"], "user": d.get("user")}; return tokens()[role]
+        if r.status_code != 429: return None
+        time.sleep(15)
+    return None
+
+
+def auth(role):
+    t = token(role)
+    return {"Authorization": "Bearer " + t["access"]} if t else None
+
+
+def api(method, path, role=None, **kw):
+    headers = kw.pop("headers", {})
+    if role:
+        a = auth(role)
+        if a is None: raise RuntimeError("no credentials for " + role)
+        headers.update(a)
+    for _ in range(4):
+        r = requests.request(method, API_URL + path.lstrip("/"), headers=headers, timeout=120, **kw)
+        if r.status_code != 429: return r
+        time.sleep(10)
+    return r
+
+
+def by_tid(tid):
+    return (By.CSS_SELECTOR, f'[data-testid="{tid}"]')
+
+
+def wait(driver, timeout=25):
+    return WebDriverWait(driver, timeout)
+
+
+def find(driver, tid, timeout=25):
+    return wait(driver, timeout).until(EC.presence_of_element_located(by_tid(tid)))
+
+
+def has(driver, tid, timeout=12):
+    try:
+        wait(driver, timeout).until(EC.presence_of_element_located(by_tid(tid))); return True
+    except TimeoutException:
+        return False
+
+
+def absent(driver, tid, settle=2.5):
+    time.sleep(settle)
+    return len(driver.find_elements(*by_tid(tid))) == 0
+
+
+def settle_page(driver, timeout=25):
+    """Wait until the SPA shows a shell (nav or login), i.e. app.js executed."""
+    wait(driver, timeout).until(lambda d: d.find_elements(By.CSS_SELECTOR, "nav, .auth"))
+
+
+def go(driver, route, role=None):
+    """Open a hash route as a role (None = signed out)."""
+    driver.get(BASE_URL + "?v=sel")
+    driver.execute_script("localStorage.removeItem('fa');localStorage.removeItem('fr');localStorage.removeItem('fu');")
+    if role:
+        t = token(role)
+        if t is None:
+            import pytest; pytest.skip(f"CI secrets missing: no credentials for {role}")
+        driver.execute_script("localStorage.setItem('fa',arguments[0]);localStorage.setItem('fr',arguments[1]);localStorage.setItem('fu',arguments[2]);",
+                              t["access"], t["refresh"], json.dumps(t.get("user") or {}))
+    driver.execute_script("location.hash=arguments[0];", "#/" + route.lstrip("#/"))
+    driver.get(BASE_URL + "?v=sel#/" + route.lstrip("#/"))
+    settle_page(driver)
+
+
+def text(driver):
+    return driver.find_element(By.TAG_NAME, "body").text
+
+
+def type_into(driver, tid, value):
+    el = find(driver, tid); el.clear(); el.send_keys(value); return el
+
+
+def click(driver, tid, timeout=25):
+    el = wait(driver, timeout).until(EC.element_to_be_clickable(by_tid(tid)))
+    driver.execute_script("arguments[0].scrollIntoView({block:'center'})", el); el.click(); return el
+
+
+def hash_now(driver):
+    return driver.execute_script("return location.hash")

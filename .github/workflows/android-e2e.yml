@@ -1,9 +1,38 @@
 name: Android E2E (Appium)
 
+# Pushes that only touch tests, docs, report generators or other workflows do not need an emulator run.
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "selenium-tests/**"
+      - "docs/**"
+      - "Vulnerability Test Results/**"
+      - "load-tests/**"
+      - "security/**"
+      - "scripts/security/**"
+      - "scripts/perf/**"
+      - "**.md"
+      - ".github/workflows/deploy-and-test.yml"
+      - ".github/workflows/security-review.yml"
+      - ".github/workflows/load-test.yml"
+      - ".github/workflows/web-pages.yml"
+      - ".github/workflows/android-e2e.yml"
   pull_request:
+    paths-ignore:
+      - "selenium-tests/**"
+      - "docs/**"
+      - "Vulnerability Test Results/**"
+      - "load-tests/**"
+      - "security/**"
+      - "scripts/security/**"
+      - "scripts/perf/**"
+      - "**.md"
+      - ".github/workflows/deploy-and-test.yml"
+      - ".github/workflows/security-review.yml"
+      - ".github/workflows/load-test.yml"
+      - ".github/workflows/web-pages.yml"
+      - ".github/workflows/android-e2e.yml"
   workflow_dispatch:
   schedule:
     - cron: "0 2 * * *" # nightly

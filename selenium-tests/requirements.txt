@@ -1,0 +1,6 @@
+selenium>=4.20
+pytest>=8
+pytest-xdist>=3.5
+pytest-rerunfailures>=14
+requests>=2.31
+openpyxl>=3.1

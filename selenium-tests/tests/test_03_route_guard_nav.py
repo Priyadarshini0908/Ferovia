@@ -1,0 +1,70 @@
+"""Route guards (signed out) and role-aware navigation."""
+import pytest
+from helpers import *
+from selenium.webdriver.common.by import By
+
+PROTECTED = ["dashboard", "batches", "batches/new", "batches/1", "twin", "afie", "alerts", "profile", "organisms", "batches/1/edit"]
+TABS = {"dashboard": "nav_dashboard_tab", "batches": "nav_batches_tab", "twin": "nav_digital_twin_tab", "afie": "nav_afie_tab",
+        "alerts": "nav_alerts_tab", "profile": "nav_profile_tab"}
+TITLES = {"dashboard": "dashboard_title_text", "batches": "batches_title_text", "twin": "twin_title_text", "afie": "afie_title_text",
+          "alerts": "alerts_title_text", "profile": "profile_title_text"}
+
+
+@pytest.mark.critical
+@pytest.mark.parametrize("route", PROTECTED)
+def test_signed_out_user_is_redirected_to_login(fresh, route):
+    go(fresh, route); assert has(fresh, "login_title_text") and "login" in hash_now(fresh)
+
+
+@pytest.mark.parametrize("route", PROTECTED)
+def test_signed_out_user_sees_no_app_nav(fresh, route):
+    go(fresh, route); assert absent(fresh, "nav_dashboard_tab", 1.0)
+
+
+@pytest.mark.critical
+@pytest.mark.parametrize("role", ROLES)
+@pytest.mark.parametrize("route", ["dashboard", "batches", "twin", "alerts", "profile"])
+def test_route_renders_for_every_role(fresh, role, route):
+    go(fresh, route, role); assert has(fresh, TITLES[route], 40)
+
+
+@pytest.mark.parametrize("role", ["admin", "operator"])
+def test_afie_page_for_privileged_roles(fresh, role):
+    go(fresh, "afie", role); assert has(fresh, "afie_title_text", 40)
+
+
+def test_viewer_cannot_open_afie(fresh):
+    go(fresh, "afie", "viewer"); assert has(fresh, "dashboard_title_text", 40) and "afie" not in hash_now(fresh)
+
+
+@pytest.mark.parametrize("role,tab,expected", [(r, t, not (r == "viewer" and t == "afie")) for r in ROLES for t in TABS])
+def test_nav_tab_visibility_by_role(fresh, role, tab, expected):
+    go(fresh, "dashboard", role); assert has(fresh, "nav_dashboard_tab", 40)
+    assert bool(fresh.find_elements(By.CSS_SELECTOR, f'[data-testid="{TABS[tab]}"]')) is expected
+
+
+@pytest.mark.parametrize("tab", ["batches", "twin", "alerts", "profile"])
+def test_clicking_nav_tab_changes_route(fresh, tab):
+    go(fresh, "dashboard", "admin"); click(fresh, TABS[tab]); assert has(fresh, TITLES[tab], 40) and tab in hash_now(fresh)
+
+
+def test_unknown_route_falls_back_to_dashboard(fresh):
+    go(fresh, "no-such-route-xyz", "admin"); assert has(fresh, "dashboard_title_text", 40)
+
+
+@pytest.mark.parametrize("role", ["operator", "viewer"])
+def test_organisms_admin_only(fresh, role):
+    go(fresh, "organisms", role); assert has(fresh, "profile_title_text", 40)
+
+
+def test_organisms_admin_allowed(fresh):
+    go(fresh, "organisms", "admin"); assert has(fresh, "organisms_title_text", 40)
+
+
+def test_viewer_cannot_open_new_batch_form(fresh):
+    go(fresh, "batches/new", "viewer"); assert has(fresh, "batches_title_text", 40) and absent(fresh, "batch_form_title_text", 1)
+
+
+@pytest.mark.parametrize("role", ["admin", "operator"])
+def test_writer_can_open_new_batch_form(fresh, role):
+    go(fresh, "batches/new", role); assert has(fresh, "batch_form_title_text", 40)
