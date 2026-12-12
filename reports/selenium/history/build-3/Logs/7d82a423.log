@@ -1,0 +1,3 @@
+URL: https://priyadarshini0908.github.io/Ferovia/?v=sel#/batches/161
+{"level": "SEVERE", "message": "https://ferovia-backend-knl6.onrender.com/api/batches/161/samples/ - Failed to load resource: the server responded with a status of 404 ()", "source": "network", "timestamp": 1797045782681}
+{"level": "SEVERE", "message": "https://ferovia-backend-knl6.onrender.com/api/batches/161/kpis/ - Failed to load resource: the server responded with a status of 404 ()", "source": "network", "timestamp": 1797045782681}
