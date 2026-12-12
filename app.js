@@ -36,6 +36,10 @@
   };
   const canWrite = () => ["admin", "operator"].includes((store.user || {}).role);
   const isAdmin = () => (store.user || {}).role === "admin";
+  const isViewer = () => !canWrite();
+  const ROLE_COLORS = { admin: "#A78BFA", operator: "#2DD4BF", viewer: "#38BDF8" };
+  const roleBadge = (role, id) => h("span", { class: "chip", style: `--c:${ROLE_COLORS[role] || "#94A3B8"}`, ...T(id) }, String(role || "").toUpperCase());
+  const fmtDate = (v) => (v ? new Date(v).toLocaleString() : "Never");
 
   function errMsg(data, status) {
     if (data && typeof data === "object") {
@@ -91,6 +95,14 @@
     unread: () => raw("api/alerts/unread-count/"),
     analytics: (variable) => raw("api/dashboard/analytics/?variable=" + encodeURIComponent(variable)),
     glossary: () => raw("api/glossary/"),
+    organisms: () => raw("api/organisms/"),
+    saveOrganism: (id, b) => raw(`api/organisms/${id}/`, { method: "PATCH", json: b }),
+    saveUser: (id, b) => raw(`api/auth/users/${id}/`, { method: "PATCH", json: b }),
+    mine: () => raw("api/batches/?mine=true&page_size=5"),
+    samples: (id) => raw(`api/batches/${id}/samples/`),
+    addSample: (id, b) => raw(`api/batches/${id}/samples/`, { method: "POST", json: b }),
+    kpis: (id) => raw(`api/batches/${id}/kpis/`),
+    batchAlerts: (id) => raw(`api/alerts/?batch=${id}&state=open`),
     markRead: (id) => raw(`api/alerts/${id}/mark-read/`, { method: "POST" }),
   };
 
@@ -248,12 +260,12 @@
   let unread = 0;
 
   function shell(active, ...content) {
-    const tabs = [["dashboard", "Dashboard", "nav_dashboard_tab"], ["batches", "Batches", "nav_batches_tab"], ["twin", "Twin", "nav_digital_twin_tab"],
+    const tabs = [["dashboard", "Dashboard", "nav_dashboard_tab"], ["batches", "Batches", "nav_batches_tab"], ["twin", "Simulator", "nav_digital_twin_tab"],
       ["afie", "AFIE & AI", "nav_afie_tab"], ["alerts", "Alerts", "nav_alerts_tab"], ["profile", "Profile", "nav_profile_tab"]];
-    const nav = h("nav", { class: "nav", "aria-label": "Main" }, tabs.map(([r, label, id]) =>
+    const nav = h("nav", { class: "nav", "aria-label": "Main" }, tabs.filter(([r]) => !(r === "afie" && isViewer())).map(([r, label, id]) =>
       h("button", { class: r === active ? "active" : "", "aria-label": label, ...T(id), onclick: () => { location.hash = "#/" + r; } }, svgIcon(ICONS[r]), h("span", { class: "lbl" }, label),
         r === "alerts" && unread > 0 ? h("span", { class: "badge", ...T("nav_alerts_badge_text") }, unread > 99 ? "99+" : unread) : null)));
-    root.replaceChildren(nav, h("main", { class: "shell" }, topbar(), ...content));
+    root.replaceChildren(nav, h("main", { class: "shell" }, topbar(), isViewer() ? h("div", { class: "readonly", ...T("readonly_banner_text") }, "Read-only access: you can view data and run the simulator, but not create, edit or delete.") : null, ...content));
     renderSync();
   }
   // quiet=true (live refresh): keep the current content on screen, swap it only when fresh data arrived.
@@ -372,8 +384,20 @@
 
   views.dashboard = () => {
     const host = h("div");
-    shell("dashboard", h("h1", T("dashboard_title_text"), "Dashboard"), banner("ill_dashboard.svg", "dashboard_banner_image"), photo("photo_tanks.webp", "Live fermentation overview", "dashboard_photo_image"), host);
+    const me = store.user || {}, mineBox = h("div");
+    shell("dashboard", h("h1", T("dashboard_title_text"), "Dashboard"),
+      h("div", { class: "row", style: "margin-bottom:8px", ...T("dashboard_signed_in_row") }, h("span", { class: "muted", ...T("dashboard_signed_in_text") }, `Signed in as ${me.full_name || me.email} · ${cap(me.role || "")}`), roleBadge(me.role, "dashboard_role_badge")),
+      me.role === "operator" ? mineBox : null, banner("ill_dashboard.svg", "dashboard_banner_image"), photo("photo_tanks.webp", "Live fermentation overview", "dashboard_photo_image"), host);
     const run = (q) => loadInto(host, "dashboard_loading_indicator", "dashboard_error_banner", async (el) => {
+      if (me.role === "operator") {
+        try {
+          const m = await api.mine();
+          mineBox.replaceChildren(h("h2", T("dashboard_my_batches_title_text"), "My batches"), m.results.length
+            ? h("div", T("dashboard_my_batches_list"), m.results.map((b, i) => h("div", { class: "card row sp", style: "margin-bottom:6px;cursor:pointer", ...T(`dashboard_my_batch_${i}_card`), onclick: () => { location.hash = "#/batches/" + b.id; } },
+              h("span", {}, `${b.batch_code} – ${b.name}`), chip(b.status, `dashboard_my_batch_${i}_status_chip`))))
+            : h("div", { class: "muted", ...T("dashboard_my_batches_empty_text") }, "You have not created any batches yet."));
+        } catch (e) { /* the rest of the dashboard still loads */ }
+      }
       const [d, anRes] = await Promise.all([api.dashboard(), api.analytics(dstate.variable).catch((e) => ({ error: e.message }))]);
       const an = anRes && !anRes.error ? anRes : null;
       const org = an && (an.organisms.find((o) => o.organism === dstate.organism) || an.organisms[0]);
@@ -445,15 +469,31 @@
     ["dissolved_oxygen", "Dissolved oxygen (%)", 0, 100, "45", "do"], ["substrate_concentration", "Substrate (g/L)", 0, 1000, "20", "substrate"],
     ["biomass_concentration", "Biomass (g/L)", 0, 500, "1", "biomass"], ["product_yield", "Product titre (g/L), derived from samples (read-only)", 0, 500, "0", "yield"]];
 
+  const SCI = [["s0_g_l", "Initial substrate S0 (g/L)", 0, 1000, "20", "s0"], ["x0_g_l", "Initial biomass X0 (g/L)", 0, 500, "1", "x0"]];
   views.batchForm = async (id) => {
-    const err = h("div"); let b = { batch_code: "", name: "", organism: "", status: "planned", notes: "" };
+    const err = h("div"); let b = { batch_code: "", name: "", organism: "", status: "planned", notes: "", substrate_name: "", mode: "batch" };
+    let orgs = [];
     shell("batches", h("h1", T("batch_form_title_text"), id ? "Edit batch" : "New batch"), err, h("div", { id: "bf" }, spinner("batch_form_loading_indicator")));
     if (id) { try { b = await api.batch(id); } catch (x) { document.getElementById("bf").replaceChildren(errBox(x.message, "batch_form_error_banner")); return; } }
+    try { const od = await api.organisms(); orgs = od.results || od; } catch (x) { /* the form still works with a free-text organism */ }
+    const ranges = h("div", { class: "muted", ...T("batch_form_ranges_text") }, "Choose an organism to fill the default setpoints and see its ranges.");
+    const setv = (k, v) => { const el = document.getElementById("bf_" + k); if (el) el.value = v; };
+    const showRanges = (o) => { ranges.textContent = o ? `${o.name} ranges: temperature ${o.t_min}–${o.t_max} °C (optimum ${o.t_opt} °C); pH ${o.ph_min}–${o.ph_max} (optimum ${o.ph_opt}); ` + (o.do_alerts ? `dissolved oxygen ≥ ${o.do_min} %` : "dissolved-oxygen alerts off for this organism") + (o.product_name ? `; product: ${o.product_name}` : "") + ". Typical values, edit for your strain." : "Choose an organism to fill the default setpoints and see its ranges."; };
+    const orgSel = h("select", { id: "bf_org_sel", "data-testid": "batch_form_organism_dropdown" }, h("option", { value: "" }, "Custom (type below)"), orgs.map((o) => h("option", { value: String(o.id) }, o.name)));
+    const cur = orgs.find((o) => o.id === b.organism_ref) || orgs.find((o) => o.name === b.organism);
+    orgSel.value = cur ? String(cur.id) : "";
+    setTimeout(() => { const t = document.getElementById("bf_org"); if (t) t.addEventListener("input", () => { orgSel.value = ""; }); }, 0);
+    orgSel.onchange = () => {
+      const o = orgs.find((x) => String(x.id) === orgSel.value); showRanges(o); if (!o) return;
+      setv("org", o.name); setv("target_temperature", o.t_opt); setv("target_ph", o.ph_opt);
+      if (!id) { setv("current_temperature", o.t_opt); setv("current_ph", o.ph_opt); if (o.do_alerts) setv("dissolved_oxygen", Math.max(o.do_min + 15, 45)); }
+    };
     const form = h("form", { novalidate: true, onsubmit: async (e) => {
       e.preventDefault(); err.replaceChildren();
-      const body = { batch_code: val("bf_code").trim(), name: val("bf_name").trim(), organism: val("bf_org").trim(), status: val("bf_status"), notes: val("bf_notes") };
+      const body = { batch_code: val("bf_code").trim(), name: val("bf_name").trim(), organism: val("bf_org").trim(), status: val("bf_status"), notes: val("bf_notes"), substrate_name: val("bf_substrate_name").trim(), mode: val("bf_mode") };
+      if (orgSel.value) body.organism_ref = Number(orgSel.value);
       if (!body.batch_code || !body.name || !body.organism) return err.replaceChildren(errBox("Batch code, name and organism are required.", "batch_form_error_banner"));
-      for (const [k, label, lo, hi] of NUMS) {
+      for (const [k, label, lo, hi] of NUMS.filter((n) => n[0] !== "product_yield").concat(SCI)) {
         const v = num("bf_" + k);
         if (val("bf_" + k).trim() === "" || Number.isNaN(v) || v < lo || v > hi) return err.replaceChildren(errBox(`${label} must be a number between ${lo} and ${hi}.`, "batch_form_error_banner"));
         body[k] = v;
@@ -461,14 +501,79 @@
       try { const r = await api.saveBatch(id, body); location.hash = "#/batches/" + r.id; } catch (x) { err.replaceChildren(errBox(x.message, "batch_form_error_banner")); }
     } },
       field("Batch code", "bf_code", b.batch_code, { t: "batch_form_code_input" }), field("Name", "bf_name", b.name, { t: "batch_form_name_input" }),
-      field("Organism", "bf_org", b.organism, { t: "batch_form_organism_input" }), select("Status", "bf_status", STATUSES.map((s) => [s, cap(s)]), b.status, "batch_form_status_dropdown"),
-      NUMS.map(([k, label, , , def, t]) => field(label, "bf_" + k, id ? b[k] : def, { num: true, t: `batch_form_${t}_input` })),
+      h("div", {}, h("label", { for: "bf_org_sel" }, "Organism preset"), orgSel), ranges,
+      field("Organism (name)", "bf_org", b.organism, { t: "batch_form_organism_input" }), select("Status", "bf_status", STATUSES.map((s) => [s, cap(s)]), b.status, "batch_form_status_dropdown"),
+      field("Substrate (name, e.g. glucose)", "bf_substrate_name", b.substrate_name, { t: "batch_form_substrate_name_input" }),
+      select("Mode (only batch is modelled)", "bf_mode", [["batch", "Batch"], ["fed-batch", "Fed-batch (not modelled)"]], b.mode || "batch", "batch_form_mode_dropdown"),
+      NUMS.filter((n) => n[0] !== "product_yield").map(([k, label, , , def, t]) => field(label, "bf_" + k, id ? b[k] : def, { num: true, t: `batch_form_${t}_input` })),
+      SCI.map(([k, label, , , def, t]) => field(label, "bf_" + k, id ? b[k] : def, { num: true, t: `batch_form_${t}_input` })),
+      field("Product titre (g/L), derived from samples (read-only)", "bf_product_yield", id ? b.product_yield : 0, { num: true, t: "batch_form_yield_input" }),
       field("Notes", "bf_notes", b.notes, { area: true, t: "batch_form_notes_input" }),
       h("div", { class: "row", style: "margin-top:14px" }, h("button", { class: "btn", type: "submit", ...T("batch_form_save_btn") }, "Save"),
         h("button", { class: "btn ghost", type: "button", ...T("batch_form_cancel_btn"), onclick: () => history.back() }, "Cancel")));
     document.getElementById("bf").replaceChildren(form);
+    document.getElementById("bf_product_yield").readOnly = true;
+    showRanges(cur);
   };
 
+  const KPI_ROWS = [["titre", "Titre", "g/L", 3], ["yp_s", "Yp/s", "g/g", 3], ["pct_of_theoretical", "% of theoretical yield", "%", 1], ["yx_s", "Yx/s", "g/g", 3],
+    ["productivity", "Productivity", "g/L/h", 3], ["substrate_conversion_pct", "Substrate conversion", "%", 1], ["max_mu_obs", "Max observed μ", "1/h", 3], ["doubling_time_h", "Doubling time", "h", 2]];
+  const SAMPLE_FIELDS = [["time_h", "Time (h)", 0, 5000, true], ["biomass_g_l", "Biomass (g DCW/L)", 0, 500], ["od600", "OD600 (AU, → estimated biomass)", 0, 1000], ["substrate_g_l", "Substrate (g/L)", 0, 1000], ["product_g_l", "Product (g/L)", 0, 500]];
+  const PHASE_LABEL = { lag: "Lag", exponential: "Exponential", deceleration: "Deceleration", stationary: "Stationary", death: "Death" };
+  const f3 = (v, n = 3) => (v == null ? "–" : Number(v).toFixed(n));
+
+  /* Samples, KPIs with units, phase and open alerts of one batch. */
+  async function scienceSection(id, b, rerun) {
+    const [sm, kp, al] = await Promise.all([api.samples(id), api.kpis(id), api.batchAlerts(id).catch(() => ({ results: [] }))]);
+    const k = kp.kpis || {}, rows = sm.results || [], alerts = al.results || al;
+    const msg = h("div");
+    const kpiGrid = h("div", { class: "grid", ...T("batch_detail_kpi_panel") }, KPI_ROWS.map(([key, label, unit, nd]) =>
+      kpi(`${label} (${unit})`, f3(k[key], nd) + (key === "yx_s" && k.biomass_estimated ? " est." : ""), `batch_detail_kpi_${key}_card`, "#2DD4BF")));
+    const table = rows.length
+      ? h("div", { style: "overflow-x:auto" }, h("table", { class: "tbl", ...T("batch_detail_samples_table") },
+        h("thead", {}, h("tr", {}, ["Time (h)", "Biomass (g/L)", "Substrate (g/L)", "Product (g/L)", "OD600 (AU)"].map((c) => h("th", {}, c)))),
+        h("tbody", {}, rows.map((r, i) => h("tr", T(`batch_detail_sample_${i}_row`),
+          h("td", {}, f3(r.time_h, 2)), h("td", {}, f3(r.biomass_value) + (r.biomass_estimated ? " (estimated)" : "")), h("td", {}, f3(r.substrate_g_l)), h("td", {}, f3(r.product_g_l)), h("td", {}, f3(r.od600)))))))
+      : h("div", { class: "muted", ...T("batch_detail_samples_empty_text") }, "No samples yet.");
+    let form = null;
+    if (canWrite()) {
+      form = h("form", { class: "card", novalidate: true, ...T("batch_detail_sample_form"), onsubmit: async (e) => {
+        e.preventDefault(); msg.replaceChildren();
+        const body = {};
+        for (const [fk, label, lo, hi, req] of SAMPLE_FIELDS) {
+          const t = val("sm_" + fk).trim();
+          if (t === "") { if (req) return msg.replaceChildren(errBox(`${label} is required.`, "batch_detail_sample_error_banner")); continue; }
+          const v = Number(t);
+          if (Number.isNaN(v) || v < lo || v > hi) return msg.replaceChildren(errBox(`${label} must be a number between ${lo} and ${hi}.`, "batch_detail_sample_error_banner"));
+          body[fk] = v;
+        }
+        if (["biomass_g_l", "od600", "substrate_g_l", "product_g_l"].every((x) => body[x] == null)) return msg.replaceChildren(errBox("Enter at least one of biomass, OD600, substrate or product.", "batch_detail_sample_error_banner"));
+        if (body.biomass_g_l == null && body.od600 != null) body.biomass_method = "OD600"; else if (body.biomass_g_l != null) body.biomass_method = "DCW";
+        try { await api.addSample(id, body); rerun(); } catch (x) { msg.replaceChildren(errBox(x.message, "batch_detail_sample_error_banner")); }
+      } }, h("h3", { style: "margin-top:0" }, "Add sample"),
+      SAMPLE_FIELDS.map(([fk, label]) => field(label, "sm_" + fk, "", { num: true, t: `batch_detail_sample_${fk}_input` })),
+      h("div", { class: "muted" }, "If only OD600 is given, biomass is stored as OD600 × gDCW/OD of the organism and shown as “estimated”."),
+      h("div", { style: "margin-top:10px" }, h("button", { class: "btn", type: "submit", ...T("batch_detail_sample_add_btn") }, "Add sample")));
+    }
+    const sev = (a) => sevChip(a.severity, `batch_detail_alert_${a.id}_severity_text`);
+    const alertBox = alerts.length
+      ? h("div", T("batch_detail_alerts_list"), alerts.map((a) => h("div", { class: "card", style: "margin-bottom:8px", ...T(`batch_detail_alert_${a.id}_card`) },
+        h("div", { class: "row sp" }, sev(a), h("span", { class: "muted", ...T(`batch_detail_alert_${a.id}_count_text`) }, `seen ${a.occurrences || 1}×`)),
+        h("div", { style: "font-weight:600" }, a.title), h("div", { class: "muted" }, a.message),
+        h("div", { class: "muted", ...T(`batch_detail_alert_${a.id}_lastseen_text`) }, "Last seen: " + (a.last_seen_at ? new Date(a.last_seen_at).toLocaleString() : "–") + (a.last_time_h != null ? ` (t = ${f3(a.last_time_h, 1)} h)` : "")))))
+      : h("div", { class: "muted", ...T("batch_detail_alerts_empty_text") }, "No open alerts.");
+    return h("div", {},
+      h("h2", T("batch_detail_phase_title_text"), "Current phase"),
+      h("div", { class: "chip", style: "--c:#38BDF8", ...T("batch_detail_phase_text") }, b.phase ? (PHASE_LABEL[b.phase] || b.phase) : "Not determined (needs ≥ 3 biomass samples)"),
+      h("h2", T("batch_detail_kpi_title_text"), "Yield KPIs" + (k.frozen ? " (frozen at completion)" : "")),
+      k.check_data ? h("div", { class: "err", ...T("batch_detail_check_data_text") }, "Check data: " + ((k.check_data_reasons || []).join("; ") || "Yp/s exceeds the theoretical maximum, so the data are suspect.")) : null,
+      kpiGrid,
+      h("div", { class: "muted", ...T("batch_detail_kpi_note_text") }, `${k.samples || 0} complete sample(s)` + (k.theoretical_yps ? `; theoretical Yp/s ${k.theoretical_yps} g/g` : "; no simple theoretical yield for this organism") + (k.biomass_estimated ? "; Yx/s uses biomass estimated from OD600" : "")),
+      h("h2", T("batch_detail_samples_title_text"), "Samples"), table, msg, form,
+      h("h2", T("batch_detail_alerts_title_text"), "Open alerts"), alertBox);
+  }
+
+  let twinPreBatch = null;
   views.batchDetail = (id) => {
     const host = h("div");
     shell("batches", host);
@@ -496,11 +601,14 @@
         h("p", { class: "muted", ...T("batch_detail_do_text") }, `Dissolved O₂: ${b.dissolved_oxygen} %`),
         h("p", { class: "muted", ...T("batch_detail_metrics_text") }, `Substrate: ${b.substrate_concentration} g/L  Biomass: ${b.biomass_concentration} g/L  Yield: ${b.product_yield} g/L`),
         h("p", { class: "muted", ...T("batch_detail_notes_text") }, "Notes: " + (b.notes || "-")),
+        h("p", { class: "muted", ...T("batch_detail_science_text") }, `Substrate: ${b.substrate_name || "–"} · S0 ${b.s0_g_l} g/L · X0 ${b.x0_g_l} g/L · mode: ${b.mode}`),
         b.photo ? h("img", { src: /^https?:/.test(b.photo) ? b.photo : API.replace(/\/$/, "") + b.photo, alt: "Batch photo", style: "max-width:100%;border-radius:12px", ...T("batch_detail_photo_image") }) : null,
         canWrite() ? h("div", { class: "row", style: "margin-top:12px" },
           h("button", { class: "btn", ...T("batch_detail_edit_btn"), onclick: () => { location.hash = `#/batches/${id}/edit`; } }, "Edit"),
           h("button", { class: "btn ghost", ...T("batch_detail_upload_photo_btn"), onclick: () => photoIn.click() }, "Upload photo"),
-          h("button", { class: "btn danger", ...T("batch_detail_delete_btn"), onclick: del }, "Delete")) : null);
+          h("button", { class: "btn danger", ...T("batch_detail_delete_btn"), onclick: del }, "Delete")) : null,
+        h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn ghost", ...T("batch_detail_simulate_btn"), onclick: () => { twinPreBatch = id; location.hash = "#/twin"; } }, "Open in Kinetic Simulator")),
+        await scienceSection(id, b, () => run(true)));
     }, () => run(), q === true);
     liveFn = () => run(true);
     run();
@@ -626,6 +734,27 @@
     const presetDesc = h("div", { class: "muted", ...T("twin_preset_description_text") });
     const batchSel = h("select", { id: "tw_batch", "data-testid": "twin_batch_dropdown" }, h("option", { value: "" }, "None (use parameters)"));
     const batchNote = h("div", { class: "muted", ...T("twin_batch_note_text") });
+    const useMsg = h("div", { class: "muted", ...T("twin_use_batch_text") });
+    async function useBatch() {
+      useMsg.replaceChildren();
+      if (!batchSel.value) return useMsg.replaceChildren(errBox("Choose a measured batch first.", "twin_use_batch_error_banner"));
+      try {
+        const b = await api.batch(batchSel.value); let o = null;
+        try { const od = await api.organisms(); o = (od.results || od).find((x) => x.id === b.organism_ref) || null; } catch (e) { /* organism defaults are optional */ }
+        applyPreset("");
+        setVal("tw_s0", b.s0_g_l); setVal("tw_x0", b.x0_g_l);
+        const note = [`S0 ${b.s0_g_l} g/L, X0 ${b.x0_g_l} g/L, T ${b.target_temperature} °C`];
+        if (o) {
+          setVal("tw_mu_max", o.mu_max); setVal("tw_ks", o.ks); setVal("tw_y_xs", o.yxs); setVal("tw_y_px", o.ypx);
+          [["t_min", o.t_min], ["t_opt", o.t_opt], ["t_max", o.t_max], ["lag_h", o.lag_lambda], ["kd", o.kd], ["ms", o.m], ["beta", o.b]].forEach(([k, v]) => setVal("twa_" + k, v));
+          note.push(`${o.name} typical kinetics (not fitted)`);
+        }
+        setVal("twa_temperature", b.target_temperature); modelSel.value = "extended"; syncModel();
+        const sm = await api.samples(b.id), last = (sm.results || []).reduce((m, r) => Math.max(m, r.time_h), 0);
+        if (last > 0) { setVal("tw_duration", Math.min(500, Math.max(0.5, Math.ceil(last)))); note.push(`duration ${Math.ceil(last)} h to cover ${sm.count} sample(s)`); }
+        useMsg.textContent = "Loaded from batch: " + note.join("; ") + ". Samples are overlaid as dots after you run the simulation (extended model).";
+      } catch (x) { useMsg.replaceChildren(errBox(x.message, "twin_use_batch_error_banner")); }
+    }
     const modelSel = h("select", { id: "tw_model", "data-testid": "twin_model_dropdown" }, MODELS.map(([v, t]) => h("option", { value: v }, t)));
     const setVal = (id, v) => { document.getElementById(id).value = v; };
     function applyPreset(key) {
@@ -652,6 +781,7 @@
       h("div", { class: "card", style: "margin-top:10px" },
         h("div", {}, h("label", { for: "tw_preset" }, "Preset"), presetSel), presetDesc,
         h("div", {}, h("label", { for: "tw_batch" }, "Measured batch"), batchSel), batchNote,
+        h("div", { style: "margin-top:6px" }, h("button", { class: "btn ghost", type: "button", ...T("twin_use_batch_btn"), onclick: useBatch }, "Use this batch")), useMsg,
         TWIN.map(([k, label, def]) => field(label, "tw_" + k, def, { num: true, t: `twin_${k}_input` })),
         h("div", { style: "margin-top:8px" }, advBtn), advBox, h("div", { style: "margin-top:8px" }, eqBtn), eqBox,
         h("div", { style: "margin-top:12px" }, h("button", { class: "btn", ...T("twin_run_btn"), onclick: async (e) => {
@@ -680,7 +810,8 @@
     // lists (non-blocking: the form works without them)
     api.twinPresets().then((d) => { presets = d.presets; presets.forEach((pr) => presetSel.append(h("option", { value: pr.key }, pr.label))); })
       .catch((e) => presetDesc.replaceChildren(errBox("Presets unavailable: " + e.message, "twin_presets_error_text")));
-    api.batches({ page: 1, page_size: 100 }).then((d) => d.results.filter((b) => b.status !== "planned").forEach((b) => batchSel.append(h("option", { value: String(b.id) }, `${b.batch_code} – ${b.name}`)))).catch(() => null);
+    api.batches({ page: 1, page_size: 100 }).then((d) => { d.results.forEach((b) => batchSel.append(h("option", { value: String(b.id) }, `${b.batch_code} – ${b.name}`)));
+      if (twinPreBatch) { batchSel.value = String(twinPreBatch); twinPreBatch = null; if (batchSel.value) useBatch(); } }).catch(() => null);
   };
 
   const AFIE = [["current_temp", "Current temperature (°C)", 30, -10, 120], ["target_temp", "Target temperature (°C)", 30, 0, 100], ["current_ph", "Current pH", 5.5, 0, 14],
@@ -696,7 +827,7 @@
           try {
             const o = p.out, r = await api.afie({ current_temperature: o.current_temp, target_temperature: o.target_temp, current_ph: o.current_ph, target_ph: o.target_ph, dissolved_oxygen: o.do, elapsed_hours: o.elapsed });
             res.replaceChildren(h("h2", T("afie_overall_text"), `Overall: ${r.overall_status} (${r.findings_count} findings)`),
-              r.findings.map((f, i) => h("div", { class: "card", style: "margin-bottom:8px", ...T(`afie_finding_${i}_card`) }, sevChip(f.severity, `afie_finding_${i}_severity_text`),
+              ...r.findings.map((f, i) => h("div", { class: "card", style: "margin-bottom:8px", ...T(`afie_finding_${i}_card`) }, sevChip(f.severity, `afie_finding_${i}_severity_text`),
                 h("div", T(`afie_finding_${i}_title_text`), f.title), h("div", { class: "muted" }, f.recommendation))));
           } catch (x) { res.replaceChildren(errBox(x.message, "afie_error_banner")); } finally { e.target.disabled = false; }
         } }, "Evaluate"))),
@@ -707,8 +838,8 @@
           e.target.disabled = true; ai.replaceChildren(spinner("afie_ai_loading_indicator"));
           try {
             const o = p.out, a = await api.ai({ organism: val("af_org").trim() || "Saccharomyces cerevisiae", current_temperature: o.current_temp, target_temperature: o.target_temp, current_ph: o.current_ph, target_ph: o.target_ph, dissolved_oxygen: o.do, substrate_concentration: 20, biomass_concentration: 2.5 });
-            ai.replaceChildren(h("div", { style: "color:#2DD4BF", ...T("afie_ai_source_text") }, "Source: " + a.source), h("div", T("afie_ai_summary_text"), `Risk: ${a.risk_level} • Predicted gain: ${a.predicted_yield_gain_pct}%`),
-              h("p", { class: "muted" }, a.summary), a.recommendations.map((r, i) => h("div", { class: "muted", ...T(`afie_ai_rec_${i}_text`) }, "• " + r)));
+            ai.replaceChildren(h("div", { style: "color:#2DD4BF", ...T("afie_ai_source_text") }, "Source: " + a.source), h("div", T("afie_ai_summary_text"), `Risk: ${a.risk_level} • ` + (a.predicted_yield_gain_pct == null ? "Predicted gain: not estimated (rule-based mode has no yield model)" : `Model-estimated gain: ${a.predicted_yield_gain_pct}%`)),
+              h("p", { class: "muted" }, a.summary), ...a.recommendations.map((r, i) => h("div", { class: "muted", ...T(`afie_ai_rec_${i}_text`) }, "• " + r)));
           } catch (x) { ai.replaceChildren(errBox(x.message, "afie_ai_error_banner")); } finally { e.target.disabled = false; }
         } }, "Get AI recommendation"))), ai);
   };
@@ -740,12 +871,23 @@
     shell("profile", h("h1", T("profile_title_text"), "Profile"), banner("ill_profile.svg", "profile_banner_image"), host);
     const run = (q) => loadInto(host, "profile_loading_indicator", "profile_error_banner", async (el) => {
       const u = await api.profile(), msg = h("div");
-      el.append(h("div", { class: "card" }, h("div", { class: "muted", ...T("profile_email_text") }, u.email), h("div", { style: "color:#2DD4BF", ...T("profile_role_text") }, "Role: " + u.role),
-        h("div", { class: "muted", ...T("profile_status_text") }, u.is_active ? "Active" : "Inactive")), msg,
-        h("h2", {}, "Edit profile"), h("div", { class: "card" }, field("Full name", "pf_name", u.full_name, { t: "profile_fullname_input" }), field("Organization", "pf_org", u.organization, { t: "profile_org_input" }),
+      store.set(store.access, null, Object.assign({}, store.user, { full_name: u.full_name, role: u.role }));
+      const row = (label, value, id) => h("div", { class: "row sp", style: "margin:4px 0" }, h("span", { class: "muted" }, label), h("span", { ...T(id) }, value || "–"));
+      el.append(h("div", { class: "card", ...T("profile_summary_card") },
+        h("div", { class: "row sp" }, h("div", { style: "font-weight:600", ...T("profile_name_text") }, u.full_name || u.email), roleBadge(u.role, "profile_role_badge")),
+        h("div", { class: "muted", ...T("profile_email_text") }, u.email), h("div", { style: "color:#2DD4BF", ...T("profile_role_text") }, "Role: " + u.role),
+        h("div", { class: "muted", ...T("profile_status_text") }, u.is_active ? "Active" : "Inactive"),
+        row("Employee ID (set by an Admin)", u.employee_id, "profile_employee_id_text"), row("Joined", fmtDate(u.date_joined), "profile_joined_text"), row("Last login", fmtDate(u.last_login), "profile_last_login_text"),
+        row("Batches created", String(u.batches_created), "profile_batches_created_text"),
+        h("div", { class: "muted", style: "font-size:12px" }, "Samples added and alerts acknowledged are not counted: they carry no author yet (needs the audit log).")),
+        h("h2", T("profile_capabilities_title_text"), "What you can do"),
+        h("ul", { class: "muted", ...T("profile_capabilities_list") }, (u.capabilities || []).map((c, i) => h("li", T(`profile_capability_${i}_text`), c))), msg,
+        h("h2", {}, "Edit profile"), h("div", { class: "card" }, field("Full name", "pf_name", u.full_name, { t: "profile_fullname_input" }),
+          field("Phone", "pf_phone", u.phone, { t: "profile_phone_input", auto: "tel" }), field("Designation", "pf_designation", u.designation, { t: "profile_designation_input" }),
+          field("Department", "pf_department", u.department, { t: "profile_department_input" }), field("Organization", "pf_org", u.organization, { t: "profile_org_input" }),
           field("Bio", "pf_bio", u.bio, { area: true, t: "profile_bio_input" }),
           h("div", { style: "margin-top:10px" }, h("button", { class: "btn", ...T("profile_save_btn"), onclick: async () => {
-            try { const r = await api.saveProfile({ full_name: val("pf_name").trim(), organization: val("pf_org").trim(), bio: val("pf_bio") }); store.set(store.access, null, Object.assign({}, store.user, { full_name: r.full_name })); msg.replaceChildren(h("div", { class: "ok" }, "Profile saved.")); }
+            try { const r = await api.saveProfile({ full_name: val("pf_name").trim(), organization: val("pf_org").trim(), bio: val("pf_bio"), phone: val("pf_phone").trim(), designation: val("pf_designation").trim(), department: val("pf_department").trim() }); store.set(store.access, null, Object.assign({}, store.user, { full_name: r.full_name })); msg.replaceChildren(h("div", { class: "ok", ...T("profile_saved_text") }, "Profile saved.")); }
             catch (x) { msg.replaceChildren(errBox(x.message, "profile_error_banner")); }
           } }, "Save"))),
         h("h2", {}, "Change password"), h("div", { class: "card" },
@@ -759,11 +901,18 @@
       if (isAdmin()) {
         const us = await api.users(), card = h("div", { class: "card", style: "margin-top:12px", ...T("profile_admin_users_card") }, h("h2", { style: "margin-top:0" }, "Users (admin)"));
         const next = { viewer: "operator", operator: "admin", admin: "viewer" };
-        us.results.forEach((x, idx) => card.append(h("div", { class: "row sp", style: "margin:6px 0" }, h("span", { class: "muted" }, x.email),
-          h("button", { class: "btn ghost", ...T(`profile_user_${idx}_role_btn`), onclick: async () => {
-            try { await api.setRole(x.id, next[x.role] || "viewer"); run(); } catch (e) { msg.replaceChildren(errBox(e.message, "profile_error_banner")); }
-          } }, x.role))));
-        el.append(card);
+        us.results.forEach((x, idx) => card.append(h("div", { class: "card", style: "margin:8px 0", ...T(`profile_user_${idx}_card`) },
+          h("div", { class: "row sp" }, h("span", { style: "font-weight:600", ...T(`profile_user_${idx}_name_text`) }, x.full_name || x.email), roleBadge(x.role, `profile_user_${idx}_role_badge`)),
+          h("div", { class: "muted" }, x.email), h("div", { class: "muted", ...T(`profile_user_${idx}_details_text`) }, `${x.designation || "–"} · ${x.department || "–"} · ${x.phone || "–"}`),
+          h("div", { class: "muted", ...T(`profile_user_${idx}_login_text`) }, `Joined ${fmtDate(x.date_joined)} · last login ${fmtDate(x.last_login)} · ${x.is_active ? "active" : "inactive"}`),
+          h("div", { class: "row", style: "margin-top:6px" }, h("input", { id: `eid_${idx}`, value: x.employee_id || "", placeholder: "Employee ID", "aria-label": "Employee ID", style: "max-width:140px", ...T(`profile_user_${idx}_employee_id_input`) }),
+            h("button", { class: "btn ghost", ...T(`profile_user_${idx}_employee_id_save_btn`), onclick: async () => {
+              try { await api.saveUser(x.id, { employee_id: val(`eid_${idx}`).trim() }); msg.replaceChildren(h("div", { class: "ok" }, "Employee ID saved.")); } catch (e) { msg.replaceChildren(errBox(e.message, "profile_error_banner")); }
+            } }, "Save ID"),
+            h("button", { class: "btn ghost", ...T(`profile_user_${idx}_role_btn`), onclick: async () => {
+              try { await api.setRole(x.id, next[x.role] || "viewer"); run(); } catch (e) { msg.replaceChildren(errBox(e.message, "profile_error_banner")); }
+            } }, x.role)))));
+        el.append(card, h("div", { style: "margin-top:12px" }, h("button", { class: "btn ghost", ...T("profile_organisms_btn"), onclick: () => { location.hash = "#/organisms"; } }, "Edit organism presets")));
       }
       el.append(h("div", { style: "margin-top:16px" }, h("button", { class: "btn danger", ...T("profile_logout_btn"), onclick: async () => { await api.logout(); store.clear(); unread = 0; location.hash = "#/login"; } }, "Log out")));
     }, () => run(), q === true);
@@ -771,6 +920,24 @@
     host.addEventListener("input", () => { dirty = true; });
     liveFn = () => { if (!dirty) run(true); };
     run();
+  };
+
+  const ORG_FIELDS = [["t_min", "Tmin (°C)"], ["t_opt", "Topt (°C)"], ["t_max", "Tmax (°C)"], ["ph_min", "pH min"], ["ph_opt", "pH opt"], ["ph_max", "pH max"], ["do_min", "DO min (%)"],
+    ["mu_max", "μmax (1/h)"], ["ks", "Ks (g/L)"], ["yxs", "Yxs (g/g)"], ["ypx", "Ypx (g/g)"], ["kd", "kd (1/h)"], ["m", "m (g/g/h)"], ["a", "a (g/g)"], ["b", "b (g/g/h)"], ["lag_lambda", "Lag λ (h)"], ["gdcw_per_od", "gDCW per OD600 (g/L)"]];
+  views.organisms = () => {
+    const host = h("div"), msg = h("div");
+    shell("profile", h("h1", T("organisms_title_text"), "Organism presets"), h("div", { class: "muted", ...T("organisms_note_text") }, "Typical textbook values used as defaults and alert limits. Edit them for your strain (Admin only)."),
+      h("div", { class: "row" }, h("button", { class: "btn ghost", ...T("organisms_back_btn"), onclick: () => { location.hash = "#/profile"; } }, "Back")), msg, host);
+    loadInto(host, "organisms_loading_indicator", "organisms_error_banner", async (el) => {
+      const d = await api.organisms();
+      (d.results || d).forEach((o, i) => el.append(h("div", { class: "card", style: "margin-bottom:10px", ...T(`organisms_item_${i}_card`) }, h("h3", { style: "margin-top:0" }, o.name),
+        ORG_FIELDS.map(([k, label]) => field(label, `og_${i}_${k}`, o[k], { num: true, t: `organisms_item_${i}_${k}_input` })),
+        h("button", { class: "btn", style: "margin-top:8px", ...T(`organisms_item_${i}_save_btn`), onclick: async () => {
+          const body = {};
+          for (const [k, label] of ORG_FIELDS) { const v = Number(val(`og_${i}_${k}`)); if (val(`og_${i}_${k}`).trim() === "" || Number.isNaN(v)) return msg.replaceChildren(errBox(`${label} must be a number.`, "organisms_error_banner")); body[k] = v; }
+          try { await api.saveOrganism(o.id, body); msg.replaceChildren(h("div", { class: "ok", ...T("organisms_saved_text") }, `${o.name} saved.`)); } catch (x) { msg.replaceChildren(errBox(x.message, "organisms_error_banner")); }
+        } }, "Save"))));
+    }, () => views.organisms());
   };
 
   // ---------- router ----------
@@ -782,6 +949,8 @@
     if (parts[0] === "login") return views.login();
     if (!store.access) { location.hash = "#/login"; return undefined; }
     if (unread === 0) refreshUnread().then(updateBadge);
+    if (parts[0] === "afie" && isViewer()) { location.hash = "#/dashboard"; return undefined; }
+    if (parts[0] === "organisms") return isAdmin() ? views.organisms() : (location.hash = "#/profile");
     if (parts[0] === "batches") {
       if (parts[1] === "new") return canWrite() ? views.batchForm(null) : (location.hash = "#/batches");
       if (parts[1] && parts[2] === "edit") return canWrite() ? views.batchForm(parts[1]) : (location.hash = "#/batches");
