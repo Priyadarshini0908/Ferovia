@@ -149,3 +149,22 @@ class RolePolicyTest {
         assertEquals("Never", com.ferovia.app.ui.screens.profile.shortDate(null, "Never"))
     }
 }
+
+class ReportDownloadTest {
+    @Test fun url_isBatchReportPdfRoute() {
+        assertEquals("https://x.onrender.com/api/batches/7/report.pdf", com.ferovia.app.ui.screens.batches.reportUrl("https://x.onrender.com/", 7))
+        assertEquals("http://10.0.2.2:8000/api/batches/1/report.pdf", com.ferovia.app.ui.screens.batches.reportUrl("http://10.0.2.2:8000", 1))
+    }
+
+    @Test fun fileName_isSanitised() {
+        assertEquals("ferovia-report-FERM-2026-001.pdf", com.ferovia.app.ui.screens.batches.reportFileName("FERM-2026-001"))
+        assertEquals("ferovia-report-A_b_x_.._y.pdf", com.ferovia.app.ui.screens.batches.reportFileName("A<b>&\"x\"/../y"))
+        assertEquals("ferovia-report-batch.pdf", com.ferovia.app.ui.screens.batches.reportFileName("   "))
+    }
+
+    @Test fun everyRoleSeesTheDownloadButton_butOnlyWritersSeeEditControls() {
+        val p = com.ferovia.app.ui.RolePolicy
+        listOf("viewer", "operator", "admin").forEach { assertTrue(p.canDownloadReport(it)) }
+        assertTrue(!p.canWrite("viewer"))
+    }
+}

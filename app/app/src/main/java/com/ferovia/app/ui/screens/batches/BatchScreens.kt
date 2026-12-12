@@ -166,6 +166,19 @@ fun BatchDetailScreen(
         mediaUrl(b.photo)?.let {
             AsyncImage(it, "Batch photo", Modifier.fillMaxWidth().height(180.dp).testTag("batch_detail_photo_image"))
         }
+        s.reportMessage?.let { Text(it, color = StatusSuccess, modifier = Modifier.testTag("batch_detail_report_message_text")) }
+        s.reportError?.let { FeroviaErrorBanner(it, "batch_detail_report_error_banner") }
+        if (com.ferovia.app.ui.RolePolicy.canDownloadReport(session.role)) {
+            OutlinedButton({
+                vm.prepareReport { token ->
+                    runCatching {
+                        downloadReport(ctx, reportUrl(BuildConfig.API_BASE_URL, b.id), token, reportFileName(b.batchCode)) { opened -> vm.reportOpened(opened) }
+                    }.onSuccess { vm.reportStarted() }.onFailure { vm.reportOpened(false) }
+                }
+            }, Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("batch_detail_report_btn")) {
+                Text("Download report (PDF)", color = TealPrimary)
+            }
+        }
         BatchScienceSection(b, s, session.canWrite, vm)
         if (session.canWrite) {
             FeroviaPrimaryButton("Edit", "batch_detail_edit_btn", { onEdit(b.id) })

@@ -503,3 +503,24 @@ class DashboardAnalyticsView(APIView):
         return Response(
             {"variable": variable, "unit": science.PLOT_VARIABLES[variable], "spec": science.DEFAULT_SPEC, "organisms": organisms}
         )
+
+
+class BatchReportView(APIView):
+    """PDF report of one batch. Every signed-in role (Viewer included) can download it; it is generated on demand."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk: int):
+        import re
+
+        from django.http import HttpResponse
+
+        from .report import build_report
+
+        batch = get_object_or_404(Batch.objects.select_related("organism_ref", "created_by"), pk=pk)
+        pdf = build_report(batch, request.user)
+        safe = re.sub(r"[^A-Za-z0-9._-]+", "_", batch.batch_code) or f"batch-{batch.id}"
+        resp = HttpResponse(pdf, content_type="application/pdf")
+        resp["Content-Disposition"] = f'attachment; filename="ferovia-report-{safe}.pdf"'
+        resp["Cache-Control"] = "no-store"
+        return resp

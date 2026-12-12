@@ -6,6 +6,7 @@ from rest_framework.routers import SimpleRouter
 from .views import (
     BatchCsvImportView,
     BatchKpiView,
+    BatchReportView,
     BatchPhotoUploadView,
     BatchFitsView,
     BatchGoldenCompareView,
@@ -34,6 +35,7 @@ urlpatterns = [
     path("batches/<int:pk>/samples/import-csv/", BatchSamplesCsvImportView.as_view(), name="batch-samples-import"),
     path("batches/<int:pk>/golden-compare/", BatchGoldenCompareView.as_view(), name="batch-golden-compare"),
     path("batches/<int:pk>/fits/", BatchFitsView.as_view(), name="batch-fits"),
+    path("batches/<int:pk>/report.pdf", BatchReportView.as_view(), name="batch-report"),
     path("batches/<int:pk>/kpis/", BatchKpiView.as_view(), name="batch-kpis"),
     path("batches/import-csv/", BatchCsvImportView.as_view(), name="batch-import-csv"),
     path("batches/<int:pk>/upload-photo/", BatchPhotoUploadView.as_view(), name="batch-upload-photo"),

@@ -92,15 +92,18 @@ data class BatchDetailState(
     val sampleError: String? = null,
     val sampleSaving: Boolean = false,
     val sampleAdded: Int = 0,
+    val reportMessage: String? = null,
+    val reportError: String? = null,
 )
 
 @HiltViewModel
 class BatchDetailViewModel @Inject constructor(
     private val repo: FeroviaRepository,
     handle: SavedStateHandle,
-    tokens: TokenDataStore,
+    private val tokenStore: TokenDataStore,
 ) : ViewModel() {
     private val id: Int = handle.get<Int>("id") ?: 0
+    private val tokens = tokenStore
     val session: StateFlow<UserSession> = tokens.sessionFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, UserSession())
     private val _s = MutableStateFlow(BatchDetailState())
@@ -121,6 +124,21 @@ class BatchDetailViewModel @Inject constructor(
         (repo.samples(id) as? ApiResult.Success)?.let { r -> _s.update { it.copy(samples = r.data.results) } }
         (repo.batchKpis(id) as? ApiResult.Success)?.let { r -> _s.update { it.copy(kpis = r.data.kpis) } }
         (repo.batchAlerts(id) as? ApiResult.Success)?.let { r -> _s.update { it.copy(openAlerts = r.data.results) } }
+    }
+
+    /** Pings the API first (a 401 refreshes the token), then hands the fresh token to the caller for DownloadManager. */
+    fun prepareReport(onReady: (token: String) -> Unit) { viewModelScope.launch {
+        _s.update { it.copy(reportMessage = null, reportError = null) }
+        when (val r = repo.batch(id)) {
+            is ApiResult.Success -> onReady(tokenStore.currentSession().accessToken)
+            is ApiResult.Error -> _s.update { it.copy(reportError = r.message) }
+        }
+    } }
+
+    fun reportStarted() = _s.update { it.copy(reportMessage = "Report is downloading to your Downloads folder.", reportError = null) }
+    fun reportOpened(opened: Boolean) = _s.update {
+        if (opened) it.copy(reportMessage = "Report saved to Downloads and opened.")
+        else it.copy(reportMessage = "Report saved to Downloads. No PDF viewer was found to open it.")
     }
 
     fun addSample(req: SampleRequest) { viewModelScope.launch {

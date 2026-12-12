@@ -44,6 +44,11 @@ async function session(role) {
   first.dispatchEvent(new s.w.MouseEvent("click", { bubbles: true }));
   await s.until(() => s.$("batch_detail_code_text") && s.$("batch_detail_kpi_panel"));
   for (const t of ["batch_detail_edit_btn", "batch_detail_delete_btn", "batch_detail_upload_photo_btn", "batch_detail_sample_form", "batch_detail_sample_add_btn"]) check("viewer: no " + t, !s.$(t));
+  check("viewer: Download report button present", !!s.$("batch_detail_report_btn"));
+  let got = null; s.w.URL.createObjectURL = (b) => { got = b; return "blob:test"; }; s.w.URL.revokeObjectURL = () => {};
+  s.click("batch_detail_report_btn");
+  check("viewer: report downloads", await s.until(() => got && s.$("batch_detail_report_status_text") && /downloaded/.test(s.$("batch_detail_report_status_text").textContent), 20000), s.$("batch_detail_report_status_text") && s.$("batch_detail_report_status_text").textContent);
+  check("viewer: downloaded blob is a PDF", !!got && got.size > 5000 && /pdf/.test(got.type), got && `${got.size} ${got.type}`);
   check("viewer: still sees KPIs and samples", !!s.$("batch_detail_kpi_panel") && !!s.$("batch_detail_samples_title_text"));
   s.w.location.hash = "#/alerts"; await s.until(() => s.$("alerts_list") || s.$("alerts_empty_text"));
   check("viewer: no mark-read buttons", !s.w.document.querySelector('[data-testid$="_mark_read_btn"]'));

@@ -21,6 +21,9 @@ object RolePolicy {
             (if (canUseAfieAndAi(role)) listOf("nav_afie_tab") else emptyList()) +
             listOf("nav_alerts_tab", "nav_profile_tab")
 
+    /** The batch PDF report can be downloaded by every signed-in role (generated on demand by the server). */
+    fun canDownloadReport(role: String) = role == VIEWER || role == OPERATOR || role == ADMIN
+
     /** "My batches" is the operator's dashboard landing section. */
     fun showsMyBatches(role: String) = role == OPERATOR
 

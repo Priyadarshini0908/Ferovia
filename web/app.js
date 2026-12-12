@@ -95,6 +95,14 @@
     unread: () => raw("api/alerts/unread-count/"),
     analytics: (variable) => raw("api/dashboard/analytics/?variable=" + encodeURIComponent(variable)),
     glossary: () => raw("api/glossary/"),
+    reportPdf: async (id) => {
+      const get = () => fetch(`${API}api/batches/${id}/report.pdf`, { headers: { Authorization: "Bearer " + store.access } });
+      let res;
+      try { res = await get(); } catch (e) { throw new Error("Cannot reach the server. The free Render instance may be waking up (30-60 s) - retry shortly."); }
+      if (res.status === 401) { await raw("api/auth/profile/"); res = await get(); }   // raw() refreshes an expired token
+      if (!res.ok) { let d = null; try { d = await res.json(); } catch (e) { /* not JSON */ } throw new Error(errMsg(d, res.status)); }
+      return res.blob();
+    },
     organisms: () => raw("api/organisms/"),
     saveOrganism: (id, b) => raw(`api/organisms/${id}/`, { method: "PATCH", json: b }),
     saveUser: (id, b) => raw(`api/auth/users/${id}/`, { method: "PATCH", json: b }),
@@ -607,6 +615,14 @@
           h("button", { class: "btn", ...T("batch_detail_edit_btn"), onclick: () => { location.hash = `#/batches/${id}/edit`; } }, "Edit"),
           h("button", { class: "btn ghost", ...T("batch_detail_upload_photo_btn"), onclick: () => photoIn.click() }, "Upload photo"),
           h("button", { class: "btn danger", ...T("batch_detail_delete_btn"), onclick: del }, "Delete")) : null,
+        h("div", { class: "row", style: "margin-top:12px" }, h("button", { class: "btn", ...T("batch_detail_report_btn"), onclick: async (e) => {
+          const btn = e.currentTarget; btn.disabled = true; msg.replaceChildren(h("div", { class: "muted", ...T("batch_detail_report_status_text") }, "Generating report..."));
+          try {
+            const blob = await api.reportPdf(id), a = h("a", { href: URL.createObjectURL(blob), download: `ferovia-report-${String(b.batch_code).replace(/[^A-Za-z0-9._-]+/g, "_")}.pdf` });
+            document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+            msg.replaceChildren(h("div", { class: "ok", ...T("batch_detail_report_status_text") }, "Report downloaded."));
+          } catch (x) { msg.replaceChildren(errBox(x.message, "batch_detail_report_error_banner")); } finally { btn.disabled = false; }
+        } }, "Download report (PDF)")),
         h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn ghost", ...T("batch_detail_simulate_btn"), onclick: () => { twinPreBatch = id; location.hash = "#/twin"; } }, "Open in Kinetic Simulator")),
         await scienceSection(id, b, () => run(true)));
     }, () => run(), q === true);
