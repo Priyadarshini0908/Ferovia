@@ -128,3 +128,17 @@ def test_odd_batch_code_and_text_are_escaped(api_client, users, yeast):  # noqa:
     assert _pdf_text(resp)
     fname = resp["Content-Disposition"].split("filename=")[1].strip('"')
     assert fname.startswith("ferovia-report-") and fname.endswith(".pdf") and "/" not in fname and '"' not in fname and "<" not in fname
+
+
+@pytest.mark.parametrize("accept", ["application/json", "application/pdf", "*/*", "text/html", "image/png", "application/xml;q=0.9"])
+def test_any_accept_header_gets_the_pdf_not_406(api_client, users, completed, accept):  # noqa: F811
+    api_client.force_authenticate(users["viewer"])
+    resp = api_client.get(reverse("batch-report", args=[completed.id]), HTTP_ACCEPT=accept)
+    assert resp.status_code == 200
+    assert resp["Content-Type"].startswith("application/pdf") and resp.content[:5] == b"%PDF-"
+
+
+def test_errors_ignore_accept_too(api_client, users):  # noqa: F811
+    assert api_client.get(reverse("batch-report", args=[999999]), HTTP_ACCEPT="application/pdf").status_code in (401, 404)
+    api_client.force_authenticate(users["viewer"])
+    assert api_client.get(reverse("batch-report", args=[999999]), HTTP_ACCEPT="application/pdf").status_code == 404

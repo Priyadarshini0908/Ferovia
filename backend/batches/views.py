@@ -10,7 +10,9 @@ from django.utils.dateparse import parse_date, parse_datetime
 from django.utils.timezone import is_naive, make_aware
 from rest_framework import status, viewsets
 from rest_framework.exceptions import ValidationError
+from rest_framework.negotiation import BaseContentNegotiation
 from rest_framework.parsers import FormParser, MultiPartParser
+from rest_framework.renderers import JSONRenderer
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -505,10 +507,25 @@ class DashboardAnalyticsView(APIView):
         )
 
 
+class IgnoreClientContentNegotiation(BaseContentNegotiation):
+    """The report is always a PDF whatever the client's Accept header says (no 406 for any client)."""
+
+    def select_parser(self, request, parsers):
+        return parsers[0] if parsers else None
+
+    def select_renderer(self, request, renderers, format_suffix=None):
+        return renderers[0], renderers[0].media_type
+
+
 class BatchReportView(APIView):
-    """PDF report of one batch. Every signed-in role (Viewer included) can download it; it is generated on demand."""
+    """PDF report of one batch. Every signed-in role (Viewer included) can download it; it is generated on demand.
+
+    Content negotiation is skipped: the success response is a plain HttpResponse (application/pdf), only errors
+    (401/403/404) are rendered as JSON, and neither depends on the Accept header."""
 
     permission_classes = [IsAuthenticated]
+    content_negotiation_class = IgnoreClientContentNegotiation
+    renderer_classes = [JSONRenderer]
 
     def get(self, request, pk: int):
         import re
