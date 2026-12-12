@@ -887,9 +887,11 @@
 
   views.profile = () => {
     const host = h("div");
+    let flash = null;   // message that survives the re-render after a save
     shell("profile", h("h1", T("profile_title_text"), "Profile"), banner("ill_profile.svg", "profile_banner_image"), host);
     const run = (q) => loadInto(host, "profile_loading_indicator", "profile_error_banner", async (el) => {
       const u = await api.profile(), msg = h("div");
+      if (flash) { msg.append(flash); flash = null; }
       store.set(store.access, null, Object.assign({}, store.user, { full_name: u.full_name, role: u.role }));
       const row = (label, value, id) => h("div", { class: "row sp", style: "margin:4px 0" }, h("span", { class: "muted" }, label), h("span", { ...T(id) }, value || "–"));
       el.append(h("div", { class: "card", ...T("profile_summary_card") },
@@ -897,19 +899,22 @@
         h("div", { class: "muted", ...T("profile_email_text") }, u.email), h("div", { style: "color:#2DD4BF", ...T("profile_role_text") }, "Role: " + u.role),
         h("div", { class: "muted", ...T("profile_status_text") }, u.is_active ? "Active" : "Inactive"),
         row("Employee ID (set by an Admin)", u.employee_id, "profile_employee_id_text"), row("Joined", fmtDate(u.date_joined), "profile_joined_text"), row("Last login", fmtDate(u.last_login), "profile_last_login_text"),
+        row("Phone", u.phone, "profile_phone_text"), row("Designation", u.designation, "profile_designation_text"), row("Department", u.department, "profile_department_text"),
         row("Batches created", String(u.batches_created), "profile_batches_created_text"),
         h("div", { class: "muted", style: "font-size:12px" }, "Samples added and alerts acknowledged are not counted: they carry no author yet (needs the audit log).")),
         h("h2", T("profile_capabilities_title_text"), "What you can do"),
         h("ul", { class: "muted", ...T("profile_capabilities_list") }, (u.capabilities || []).map((c, i) => h("li", T(`profile_capability_${i}_text`), c))), msg,
-        h("h2", {}, "Edit profile"), h("div", { class: "card" }, field("Full name", "pf_name", u.full_name, { t: "profile_fullname_input" }),
+        h("div", { class: "row", style: "margin-top:12px" }, h("button", { class: "btn ghost", ...T("profile_edit_toggle_btn"), onclick: () => { const f = document.getElementById("pf_form"); f.style.display = f.style.display === "none" ? "" : "none"; } }, "Edit profile"),
+          h("button", { class: "btn ghost", ...T("profile_password_toggle_btn"), onclick: () => { const f = document.getElementById("pw_form"); f.style.display = f.style.display === "none" ? "" : "none"; } }, "Change password")),
+        h("div", { class: "card", id: "pf_form", style: "display:none", ...T("profile_edit_form") }, h("h2", { style: "margin-top:0" }, "Edit profile"), field("Full name", "pf_name", u.full_name, { t: "profile_fullname_input" }),
           field("Phone", "pf_phone", u.phone, { t: "profile_phone_input", auto: "tel" }), field("Designation", "pf_designation", u.designation, { t: "profile_designation_input" }),
           field("Department", "pf_department", u.department, { t: "profile_department_input" }), field("Organization", "pf_org", u.organization, { t: "profile_org_input" }),
           field("Bio", "pf_bio", u.bio, { area: true, t: "profile_bio_input" }),
           h("div", { style: "margin-top:10px" }, h("button", { class: "btn", ...T("profile_save_btn"), onclick: async () => {
-            try { const r = await api.saveProfile({ full_name: val("pf_name").trim(), organization: val("pf_org").trim(), bio: val("pf_bio"), phone: val("pf_phone").trim(), designation: val("pf_designation").trim(), department: val("pf_department").trim() }); store.set(store.access, null, Object.assign({}, store.user, { full_name: r.full_name })); msg.replaceChildren(h("div", { class: "ok", ...T("profile_saved_text") }, "Profile saved.")); }
+            try { const r = await api.saveProfile({ full_name: val("pf_name").trim(), organization: val("pf_org").trim(), bio: val("pf_bio"), phone: val("pf_phone").trim(), designation: val("pf_designation").trim(), department: val("pf_department").trim() }); store.set(store.access, null, Object.assign({}, store.user, { full_name: r.full_name })); flash = h("div", { class: "ok", ...T("profile_saved_text") }, "Profile saved."); dirty = false; run(true); }
             catch (x) { msg.replaceChildren(errBox(x.message, "profile_error_banner")); }
           } }, "Save"))),
-        h("h2", {}, "Change password"), h("div", { class: "card" },
+        h("div", { class: "card", id: "pw_form", style: "display:none", ...T("profile_password_form") }, h("h2", { style: "margin-top:0" }, "Change password"),
           field("Current password", "pw_old", "", { type: "password", auto: "current-password", t: "profile_old_password_input" }),
           field("New password", "pw_new", "", { type: "password", auto: "new-password", t: "profile_new_password_input" }),
           field("Confirm new password", "pw_conf", "", { type: "password", auto: "new-password", t: "profile_confirm_password_input" }),

@@ -83,8 +83,15 @@ async function session(role) {
   check("operator profile: capabilities mention samples", [...s.w.document.querySelectorAll('[data-testid^="profile_capability_"]')].some((e) => /samples/.test(e.textContent)));
   check("operator profile: designation Process Operator", s.$("profile_designation_input").value === "Process Operator");
   check("operator profile: batches created shown", /^\d+$/.test(s.$("profile_batches_created_text").textContent));
-  const phone = s.$("profile_phone_input").value; s.set("profile_phone_input", phone); s.click("profile_save_btn");
+  check("profile forms are collapsed by default", s.$("profile_edit_form").style.display === "none" && s.$("profile_password_form").style.display === "none");
+  s.click("profile_edit_toggle_btn"); check("Edit profile button opens the form", s.$("profile_edit_form").style.display !== "none");
+  s.click("profile_password_toggle_btn"); check("Change password button opens its form", s.$("profile_password_form").style.display !== "none");
+  const stamp = "+1-555-01" + String(Math.floor(Math.random() * 90 + 10));
+  s.set("profile_phone_input", stamp); s.set("profile_designation_input", "Process Operator"); s.set("profile_department_input", "Fermentation"); s.click("profile_save_btn");
   check("operator can save own phone", await s.until(() => s.$("profile_saved_text")));
+  check("profile card shows the new phone without reload", await s.until(() => s.$("profile_phone_text") && s.$("profile_phone_text").textContent === stamp));
+  check("profile card shows designation and department", s.$("profile_designation_text").textContent === "Process Operator" && s.$("profile_department_text").textContent === "Fermentation");
+  check("forms collapse again after saving", s.$("profile_edit_form").style.display === "none");
   s.w.close();
 
   // ---------- Admin
