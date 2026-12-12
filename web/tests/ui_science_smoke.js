@@ -45,18 +45,33 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const id = (w.location.hash.match(/(\d+)$/) || [])[1];
   check("detail shows S0/X0/substrate", await until(() => $("batch_detail_science_text") && /S0 30 g\/L · X0 0.4 g\/L/.test($("batch_detail_science_text").textContent) && /glucose/.test($("batch_detail_science_text").textContent)), $("batch_detail_science_text") && $("batch_detail_science_text").textContent);
 
+  // ---- legacy batch with no S0/X0 stored: the page must never print "null"
+  const pr = await fetch(API + `api/batches/${id}/`, { method: "PATCH", headers: { "Content-Type": "application/json", Authorization: "Bearer " + w.localStorage.getItem("fa") }, body: JSON.stringify({ s0_g_l: null, x0_g_l: null }) });
+  w.location.hash = "#/batches"; await until(() => $("batches_add_btn")); w.location.hash = "#/batches/" + id;
+  await until(() => $("batch_detail_science_text") && /S0/.test($("batch_detail_science_text").textContent));
+  check("legacy batch accepted null S0/X0 (setup)", pr.ok, pr.status);
+  { const txt = w.document.querySelector("main").textContent, m = txt.match(/.{0,30}null.{0,30}/); check("detail never shows 'null'", !m, m && m[0]); }
+  check("missing S0/X0 shown as a dash", /S0 – · X0 –/.test($("batch_detail_science_text").textContent), $("batch_detail_science_text").textContent);
+
+  await fetch(API + `api/batches/${id}/`, { method: "PATCH", headers: { "Content-Type": "application/json", Authorization: "Bearer " + w.localStorage.getItem("fa") }, body: JSON.stringify({ s0_g_l: 30, x0_g_l: 0.4 }) });   // restore for the simulator checks
+
   // ---- samples
   check("sample form visible", await until(() => $("batch_detail_sample_form")));
   check("no samples yet", !!$("batch_detail_samples_empty_text"));
   click("batch_detail_sample_add_btn");
   check("empty sample rejected (time required)", await until(() => $("batch_detail_sample_error_banner")));
+  set("batch_detail_sample_time_h_input", "1"); set("batch_detail_sample_substrate_g_l_input", "20"); click("batch_detail_sample_add_btn");
+  check("substrate-only sample rejected: biomass or OD600 needed", await until(() => /either one is enough/.test(($("batch_detail_sample_error_banner") || { textContent: "" }).textContent)));
+  set("batch_detail_sample_od600_input", "0.4"); click("batch_detail_sample_add_btn");
+  check("OD600 alone (plus substrate) is enough", await until(() => $("batch_detail_sample_0_row")));
+  set("batch_detail_sample_time_h_input", ""); set("batch_detail_sample_substrate_g_l_input", "");
   const add = async (vals) => { for (const [k, v] of Object.entries(vals)) set(`batch_detail_sample_${k}_input`, v); click("batch_detail_sample_add_btn"); };
   await add({ time_h: "0", od600: "2.5", substrate_g_l: "30", product_g_l: "0" });
   check("OD600-only sample listed as estimated", await until(() => $("batch_detail_sample_0_row") && /estimated/.test($("batch_detail_sample_0_row").textContent)));
   await sleep(300); await add({ time_h: "6", biomass_g_l: "3.2", substrate_g_l: "22", product_g_l: "1.5" });
   await until(() => $("batch_detail_sample_1_row"));
   await sleep(300); await add({ time_h: "12", biomass_g_l: "9", substrate_g_l: "8", product_g_l: "4.8" });
-  check("three samples in the table", await until(() => $("batch_detail_sample_2_row")));
+  check("four samples in the table", await until(() => $("batch_detail_sample_3_row")));
   check("KPI panel with 8 cards", await until(() => $("batch_detail_kpi_panel") && $("batch_detail_kpi_panel").children.length === 8));
   const titre = $("batch_detail_kpi_titre_card");
   check("titre card shows 4.800 with units", titre && /g\/L/.test(titre.textContent) && /4\.800/.test(titre.textContent), titre && titre.textContent);

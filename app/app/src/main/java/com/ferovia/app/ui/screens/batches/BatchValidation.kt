@@ -51,8 +51,8 @@ fun validateSample(values: Map<String, String>): SampleResult {
         if (v < f.min || v > f.max) return SampleResult.Invalid("${f.label} must be between ${f.min} and ${f.max}.")
         d[f.key] = v
     }
-    if (listOf("biomass_g_l", "od600", "substrate_g_l", "product_g_l").all { d[it] == null })
-        return SampleResult.Invalid("Enter at least one of biomass, OD600, substrate or product.")
+    if (d["biomass_g_l"] == null && d["od600"] == null)
+        return SampleResult.Invalid("Enter biomass (g DCW/L) or OD600: either one is enough. Substrate and product are optional.")
     val method = when { d["biomass_g_l"] != null -> "DCW"; d["od600"] != null -> "OD600"; else -> null }
     return SampleResult.Ok(com.ferovia.app.data.remote.dto.SampleRequest(d["time_h"]!!, d["biomass_g_l"], d["od600"], method, d["substrate_g_l"], d["product_g_l"]))
 }

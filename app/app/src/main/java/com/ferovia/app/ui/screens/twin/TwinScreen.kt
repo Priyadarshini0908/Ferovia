@@ -154,7 +154,8 @@ fun buildTwinBody(
  * organism preset, that preset's typical kinetics (not fitted). Duration covers the last recorded sample.
  */
 fun batchFillValues(b: BatchDto, o: com.ferovia.app.data.remote.dto.OrganismDto?, lastSampleH: Double): Map<String, String> {
-    val out = mutableMapOf("s0" to fmtParam(b.s0), "x0" to fmtParam(b.x0), "temperature" to fmtParam(b.targetTemperature))
+    val out = mutableMapOf("temperature" to fmtParam(b.targetTemperature))
+    b.s0?.let { out["s0"] = fmtParam(it) }; b.x0?.let { out["x0"] = fmtParam(it) }
     if (o != null) {
         out["mu_max"] = fmtParam(o.muMax); out["ks"] = fmtParam(o.ks); out["y_xs"] = fmtParam(o.yxs); out["y_px"] = fmtParam(o.ypx)
         out["t_min"] = fmtParam(o.tMin); out["t_opt"] = fmtParam(o.tOpt); out["t_max"] = fmtParam(o.tMax)
@@ -203,7 +204,7 @@ class TwinViewModel @Inject constructor(private val repo: FeroviaRepository) : V
             val o = _s.value.organisms.firstOrNull { it.id == b.organismRef }
             val samples = (repo.samples(batchId) as? ApiResult.Success)?.data
             val last = samples?.results?.maxOfOrNull { it.timeH } ?: 0.0
-            val note = "Loaded from batch ${b.batchCode}: S0 ${fmtParam(b.s0)} g/L, X0 ${fmtParam(b.x0)} g/L, T ${fmtParam(b.targetTemperature)} °C" +
+            val note = "Loaded from batch ${b.batchCode}: S0 ${b.s0?.let { fmtParam(it) } ?: "–"} g/L, X0 ${b.x0?.let { fmtParam(it) } ?: "–"} g/L, T ${fmtParam(b.targetTemperature)} °C" +
                 (o?.let { "; ${it.name} typical kinetics (not fitted)" } ?: "") + (if (last > 0) "; duration ${Math.ceil(last).toInt()} h to cover ${samples?.count} sample(s)" else "") +
                 ". Samples are overlaid as dots after you run the simulation (extended model)."
             _s.update { it.copy(useBatchNote = note, useBatchError = null) }

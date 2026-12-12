@@ -160,7 +160,7 @@ fun BatchDetailScreen(
         Text("Dissolved O₂: ${b.dissolvedOxygen} %", color = TextSecondary, modifier = Modifier.testTag("batch_detail_do_text"))
         Text("Substrate: ${b.substrateConcentration} g/L  Biomass: ${b.biomassConcentration} g/L  Yield: ${b.productYield} g/L",
             color = TextSecondary, modifier = Modifier.testTag("batch_detail_metrics_text"))
-        Text("Substrate: ${b.substrateName.ifBlank { "–" }} · S0 ${b.s0} g/L · X0 ${b.x0} g/L · mode: ${b.mode}", color = TextSecondary,
+        Text("Substrate: ${b.substrateName.ifBlank { "–" }} · S0 ${b.s0?.let { "$it g/L" } ?: "–"} · X0 ${b.x0?.let { "$it g/L" } ?: "–"} · mode: ${b.mode ?: "–"}", color = TextSecondary,
             modifier = Modifier.testTag("batch_detail_science_text"))
         if (b.notes.isNotBlank()) Text("Notes: ${b.notes}", color = TextMuted, modifier = Modifier.testTag("batch_detail_notes_text"))
         mediaUrl(b.photo)?.let {
@@ -223,8 +223,8 @@ fun BatchFormScreen(onBack: () -> Unit, onSaved: () -> Unit, vm: BatchFormViewMo
             nums["current_ph"] = b.currentPh.toString(); nums["do"] = b.dissolvedOxygen.toString()
             nums["substrate"] = b.substrateConcentration.toString(); nums["biomass"] = b.biomassConcentration.toString()
             nums["yield"] = b.productYield.toString()
-            nums["s0"] = b.s0.toString(); nums["x0"] = b.x0.toString()
-            substrateName = b.substrateName; mode = b.mode; organismRef = b.organismRef
+            b.s0?.let { nums["s0"] = it.toString() }; b.x0?.let { nums["x0"] = it.toString() }
+            substrateName = b.substrateName; mode = b.mode ?: "batch"; organismRef = b.organismRef
         }
     }
     LaunchedEffect(s.saved) { if (s.saved) onSaved() }

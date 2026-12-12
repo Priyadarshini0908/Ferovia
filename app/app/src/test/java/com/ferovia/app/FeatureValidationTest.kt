@@ -88,6 +88,13 @@ class SampleAndScienceFormTest {
         assertEquals("DCW", r.request.biomassMethod)
     }
 
+    @Test fun sample_biomassOrOd600IsEnough() {
+        val v = { m: Map<String, String> -> com.ferovia.app.ui.screens.batches.validateSample(m) }
+        assertTrue(v(mapOf("time_h" to "2", "biomass_g_l" to "1.2")) is com.ferovia.app.ui.screens.batches.SampleResult.Ok)
+        assertTrue(v(mapOf("time_h" to "2", "od600" to "0.8")) is com.ferovia.app.ui.screens.batches.SampleResult.Ok)
+        assertTrue(v(mapOf("time_h" to "2", "substrate_g_l" to "20")) is com.ferovia.app.ui.screens.batches.SampleResult.Invalid)   // neither biomass nor OD600
+    }
+
     @Test fun sample_needsTimeAndOneValue() {
         assertTrue(com.ferovia.app.ui.screens.batches.validateSample(mapOf("biomass_g_l" to "1")) is com.ferovia.app.ui.screens.batches.SampleResult.Invalid)
         assertTrue(com.ferovia.app.ui.screens.batches.validateSample(mapOf("time_h" to "1")) is com.ferovia.app.ui.screens.batches.SampleResult.Invalid)
@@ -101,6 +108,8 @@ class SampleAndScienceFormTest {
         assertEquals("40", v["s0"]); assertEquals("0.5", v["x0"]); assertEquals("30", v["temperature"])
         assertEquals("0.4", v["mu_max"]); assertEquals("18", v["duration"])
         assertNull(com.ferovia.app.ui.screens.twin.batchFillValues(b, null, 0.0)["mu_max"])
+        val legacy = com.ferovia.app.data.remote.dto.BatchDto(s0 = null, x0 = null, targetTemperature = 30.0)
+        assertNull(com.ferovia.app.ui.screens.twin.batchFillValues(legacy, null, 0.0)["s0"])   // never fills a field with "null"
     }
 }
 
