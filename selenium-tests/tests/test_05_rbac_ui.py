@@ -32,11 +32,13 @@ def test_role_shown_on_profile(fresh, role):
 
 @pytest.mark.parametrize("role", ROLES)
 def test_signed_in_banner_names_role(fresh, role):
-    go(fresh, "dashboard", role); assert has(fresh, "dashboard_signed_in_text", 40) and role in find(fresh, "dashboard_signed_in_text").text.lower()
+    go(fresh, "dashboard", role); assert has(fresh, "dashboard_signed_in_text", 40)
+    wait(fresh, 40).until(lambda d: role in find(d, "dashboard_signed_in_text").text.lower())   # text is filled in after the profile loads
 
 
 def test_viewer_sees_read_only_banner(fresh):
-    go(fresh, "dashboard", "viewer"); assert "read-only" in text(fresh).lower() or "read only" in text(fresh).lower()
+    go(fresh, "dashboard", "viewer"); assert has(fresh, "dashboard_title_text", 40)
+    wait(fresh, 40).until(lambda d: "read-only" in text(d).lower() or "read only" in text(d).lower())
 
 
 @pytest.mark.parametrize("role", ["admin", "operator"])
