@@ -109,6 +109,8 @@
     mine: () => raw("api/batches/?mine=true&page_size=5"),
     samples: (id) => raw(`api/batches/${id}/samples/`),
     addSample: (id, b) => raw(`api/batches/${id}/samples/`, { method: "POST", json: b }),
+    updateSample: (id, sid, b) => raw(`api/batches/${id}/samples/${sid}/`, { method: "PATCH", json: b }),
+    deleteSample: (id, sid) => raw(`api/batches/${id}/samples/${sid}/`, { method: "DELETE" }),
     kpis: (id) => raw(`api/batches/${id}/kpis/`),
     batchAlerts: (id) => raw(`api/alerts/?batch=${id}&state=open`),
     markRead: (id) => raw(`api/alerts/${id}/mark-read/`, { method: "POST" }),
@@ -530,6 +532,8 @@
     ["productivity", "Productivity", "g/L/h", 3], ["substrate_conversion_pct", "Substrate conversion", "%", 1], ["max_mu_obs", "Max observed μ", "1/h", 3], ["doubling_time_h", "Doubling time", "h", 2]];
   const SAMPLE_FIELDS = [["time_h", "Time (h)", 0, 5000, true], ["biomass_g_l", "Biomass (g DCW/L)", 0, 500], ["od600", "OD600 (AU, → estimated biomass)", 0, 1000], ["substrate_g_l", "Substrate (g/L)", 0, 1000], ["product_g_l", "Product (g/L)", 0, 500]];
   const PHASE_LABEL = { lag: "Lag", exponential: "Exponential", deceleration: "Deceleration", stationary: "Stationary", death: "Death" };
+  const has_ = (v) => v != null && v !== "" && String(v).toLowerCase() !== "null" && String(v) !== "undefined";
+  const line = (label, v, id, unit = "") => (has_(v) ? h("p", { class: "muted", ...T(id) }, `${label}: ${v}${unit ? " " + unit : ""}`) : null);   // empty fields are hidden, never "null"
   const dash = (v, unit = "") => (v == null || v === "" ? "–" : `${v}${unit ? " " + unit : ""}`);   // never print "null"
   const f3 = (v, n = 3) => (v == null ? "–" : Number(v).toFixed(n));
 
@@ -537,34 +541,56 @@
   async function scienceSection(id, b, rerun) {
     const [sm, kp, al] = await Promise.all([api.samples(id), api.kpis(id), api.batchAlerts(id).catch(() => ({ results: [] }))]);
     const k = kp.kpis || {}, rows = sm.results || [], alerts = al.results || al;
+    const canEdit = canWrite() && String(b.status).toLowerCase() !== "completed";   // completed batches are locked: reopen to change samples
     const msg = h("div");
     const kpiGrid = h("div", { class: "grid", ...T("batch_detail_kpi_panel") }, KPI_ROWS.map(([key, label, unit, nd]) =>
       kpi(`${label} (${unit})`, f3(k[key], nd) + (key === "yx_s" && k.biomass_estimated ? " est." : ""), `batch_detail_kpi_${key}_card`, "#2DD4BF")));
     const table = rows.length
       ? h("div", { style: "overflow-x:auto" }, h("table", { class: "tbl", ...T("batch_detail_samples_table") },
-        h("thead", {}, h("tr", {}, ["Time (h)", "Biomass (g/L)", "Substrate (g/L)", "Product (g/L)", "OD600 (AU)"].map((c) => h("th", {}, c)))),
+        h("thead", {}, h("tr", {}, ["Time (h)", "Biomass (g/L)", "Substrate (g/L)", "Product (g/L)", "OD600 (AU)"].concat(canEdit ? ["Actions"] : []).map((c) => h("th", {}, c)))),
         h("tbody", {}, rows.map((r, i) => h("tr", T(`batch_detail_sample_${i}_row`),
-          h("td", {}, f3(r.time_h, 2)), h("td", {}, f3(r.biomass_value) + (r.biomass_estimated ? " (estimated)" : "")), h("td", {}, f3(r.substrate_g_l)), h("td", {}, f3(r.product_g_l)), h("td", {}, f3(r.od600)))))))
+          h("td", {}, f3(r.time_h, 2)), h("td", {}, f3(r.biomass_value) + (r.biomass_estimated ? " (estimated)" : "")), h("td", {}, f3(r.substrate_g_l)), h("td", {}, f3(r.product_g_l)), h("td", {}, f3(r.od600)),
+          canEdit ? h("td", {}, h("button", { class: "btn ghost", type: "button", ...T(`batch_detail_sample_${i}_edit_btn`), onclick: () => startEdit(r) }, "Edit"), " ",
+            h("button", { class: "btn danger", type: "button", ...T(`batch_detail_sample_${i}_delete_btn`), onclick: (e) => confirmDelete(e.currentTarget, r, i) }, "Delete")) : null)))))
       : h("div", { class: "muted", ...T("batch_detail_samples_empty_text") }, "No samples yet.");
-    let form = null;
-    if (canWrite()) {
+    let form = null, editing = null;
+    const fillForm = (r) => { SAMPLE_FIELDS.forEach(([fk]) => { const el = document.getElementById("sm_" + fk); if (el) el.value = r && r[fk] != null ? r[fk] : ""; }); };
+    const startEdit = (r) => {
+      editing = r.id; fillForm(r); msg.replaceChildren();
+      document.querySelector('[data-testid="batch_detail_sample_form_title_text"]').textContent = `Edit sample at ${f3(r.time_h, 2)} h`;
+      document.querySelector('[data-testid="batch_detail_sample_add_btn"]').textContent = "Save sample";
+      document.querySelector('[data-testid="batch_detail_sample_cancel_btn"]').style.display = "";
+      document.querySelector('[data-testid="batch_detail_sample_form"]').scrollIntoView?.({ block: "center" });
+    };
+    const stopEdit = () => {
+      editing = null; fillForm(null);
+      document.querySelector('[data-testid="batch_detail_sample_form_title_text"]').textContent = "Add sample";
+      document.querySelector('[data-testid="batch_detail_sample_add_btn"]').textContent = "Add sample";
+      document.querySelector('[data-testid="batch_detail_sample_cancel_btn"]').style.display = "none";
+    };
+    const confirmDelete = (btn, r, i) => {
+      if (btn.dataset.sure !== "1") { btn.dataset.sure = "1"; btn.textContent = "Really delete?"; setTimeout(() => { if (btn.isConnected) { btn.dataset.sure = ""; btn.textContent = "Delete"; } }, 4000); return; }
+      api.deleteSample(id, r.id).then(() => rerun()).catch((x) => msg.replaceChildren(errBox(x.message, "batch_detail_sample_error_banner")));
+    };
+    if (canEdit) {
       form = h("form", { class: "card", novalidate: true, ...T("batch_detail_sample_form"), onsubmit: async (e) => {
         e.preventDefault(); msg.replaceChildren();
         const body = {};
         for (const [fk, label, lo, hi, req] of SAMPLE_FIELDS) {
           const t = val("sm_" + fk).trim();
-          if (t === "") { if (req) return msg.replaceChildren(errBox(`${label} is required.`, "batch_detail_sample_error_banner")); continue; }
+          if (t === "") { if (req) return msg.replaceChildren(errBox(`${label} is required.`, "batch_detail_sample_error_banner")); if (editing) body[fk] = null; continue; }
           const v = Number(t);
           if (Number.isNaN(v) || v < lo || v > hi) return msg.replaceChildren(errBox(`${label} must be a number between ${lo} and ${hi}.`, "batch_detail_sample_error_banner"));
           body[fk] = v;
         }
         if (body.biomass_g_l == null && body.od600 == null) return msg.replaceChildren(errBox("Enter biomass (g DCW/L) or OD600: either one is enough. Substrate and product are optional.", "batch_detail_sample_error_banner"));
         if (body.biomass_g_l == null && body.od600 != null) body.biomass_method = "OD600"; else if (body.biomass_g_l != null) body.biomass_method = "DCW";
-        try { await api.addSample(id, body); rerun(); } catch (x) { msg.replaceChildren(errBox(x.message, "batch_detail_sample_error_banner")); }
-      } }, h("h3", { style: "margin-top:0" }, "Add sample"),
+        try { if (editing) await api.updateSample(id, editing, body); else await api.addSample(id, body); rerun(); } catch (x) { msg.replaceChildren(errBox(x.message, "batch_detail_sample_error_banner")); }
+      } }, h("h3", { style: "margin-top:0", ...T("batch_detail_sample_form_title_text") }, "Add sample"),
       SAMPLE_FIELDS.map(([fk, label]) => field(label, "sm_" + fk, "", { num: true, t: `batch_detail_sample_${fk}_input` })),
       h("div", { class: "muted" }, "If only OD600 is given, biomass is stored as OD600 × gDCW/OD of the organism and shown as “estimated”."),
-      h("div", { style: "margin-top:10px" }, h("button", { class: "btn", type: "submit", ...T("batch_detail_sample_add_btn") }, "Add sample")));
+      h("div", { style: "margin-top:10px" }, h("button", { class: "btn", type: "submit", ...T("batch_detail_sample_add_btn") }, "Add sample"), " ",
+        h("button", { class: "btn ghost", type: "button", style: "display:none", ...T("batch_detail_sample_cancel_btn"), onclick: stopEdit }, "Cancel edit")));
     }
     const sev = (a) => sevChip(a.severity, `batch_detail_alert_${a.id}_severity_text`);
     const alertBox = alerts.length
@@ -580,7 +606,8 @@
       k.check_data ? h("div", { class: "err", ...T("batch_detail_check_data_text") }, "Check data: " + ((k.check_data_reasons || []).join("; ") || "Yp/s exceeds the theoretical maximum, so the data are suspect.")) : null,
       kpiGrid,
       h("div", { class: "muted", ...T("batch_detail_kpi_note_text") }, `${k.samples || 0} complete sample(s)` + (k.theoretical_yps ? `; theoretical Yp/s ${k.theoretical_yps} g/g` : "; no simple theoretical yield for this organism") + (k.biomass_estimated ? "; Yx/s uses biomass estimated from OD600" : "")),
-      h("h2", T("batch_detail_samples_title_text"), "Samples"), table, msg, form,
+      h("h2", T("batch_detail_samples_title_text"), "Samples"), table,
+      canWrite() && !canEdit ? h("div", { class: "muted", ...T("batch_detail_samples_locked_text") }, "Reopen the batch to change samples.") : null, msg, form,
       h("h2", T("batch_detail_alerts_title_text"), "Open alerts"), alertBox);
   }
 
@@ -604,15 +631,15 @@
       };
       addAll(el, h("div", { class: "row" }, h("button", { class: "btn ghost", ...T("batch_detail_back_btn"), onclick: () => { location.hash = "#/batches"; } }, "Back")), msg, photoIn,
         h("h1", T("batch_detail_code_text"), b.batch_code), h("div", { style: "font-weight:600", ...T("batch_detail_name_text") }, b.name),
-        h("p", { class: "muted", ...T("batch_detail_organism_text") }, "Organism: " + b.organism),
-        h("p", { class: "muted", ...T("batch_detail_status_text") }, "Status: " + b.status), chip(b.status, "batch_detail_status_chip"),
-        h("p", { class: "muted", ...T("batch_detail_volume_text") }, `Volume: ${dash(b.volume_liters, "L")}`),
-        h("p", { class: "muted", ...T("batch_detail_temp_text") }, `Temperature: ${dash(b.current_temperature)} / ${dash(b.target_temperature)} °C`),
-        h("p", { class: "muted", ...T("batch_detail_ph_text") }, `pH: ${dash(b.current_ph)} / ${dash(b.target_ph)}`),
-        h("p", { class: "muted", ...T("batch_detail_do_text") }, `Dissolved O₂: ${dash(b.dissolved_oxygen, "%")}`),
+        line("Organism", b.organism, "batch_detail_organism_text"),
+        line("Status", b.status, "batch_detail_status_text"), has_(b.status) ? chip(b.status, "batch_detail_status_chip") : null,
+        line("Volume", b.volume_liters, "batch_detail_volume_text", "L"),
+        (has_(b.current_temperature) || has_(b.target_temperature)) ? h("p", { class: "muted", ...T("batch_detail_temp_text") }, `Temperature: ${dash(b.current_temperature)} / ${dash(b.target_temperature)} °C`) : null,
+        (has_(b.current_ph) || has_(b.target_ph)) ? h("p", { class: "muted", ...T("batch_detail_ph_text") }, `pH: ${dash(b.current_ph)} / ${dash(b.target_ph)}`) : null,
+        line("Dissolved O₂", b.dissolved_oxygen, "batch_detail_do_text", "%"),
         h("p", { class: "muted", ...T("batch_detail_metrics_text") }, `Substrate: ${dash(b.substrate_concentration, "g/L")}  Biomass: ${dash(b.biomass_concentration, "g/L")}  Titre: ${dash(b.product_yield, "g/L")}`),
-        h("p", { class: "muted", ...T("batch_detail_notes_text") }, "Notes: " + (b.notes || "-")),
-        h("p", { class: "muted", ...T("batch_detail_science_text") }, `Substrate: ${b.substrate_name || "–"} · S0 ${dash(b.s0_g_l, "g/L")} · X0 ${dash(b.x0_g_l, "g/L")} · mode: ${b.mode || "–"}`),
+        line("Notes", b.notes, "batch_detail_notes_text"),
+        h("p", { class: "muted", ...T("batch_detail_science_text") }, [has_(b.substrate_name) ? `Substrate: ${b.substrate_name}` : null, has_(b.s0_g_l) ? `S0 ${b.s0_g_l} g/L` : null, has_(b.x0_g_l) ? `X0 ${b.x0_g_l} g/L` : null, has_(b.mode) ? `mode: ${b.mode}` : null].filter(Boolean).join(" · ") || "No science inputs recorded"),
         b.photo ? h("img", { src: /^https?:/.test(b.photo) ? b.photo : API.replace(/\/$/, "") + b.photo, alt: "Batch photo", style: "max-width:100%;border-radius:12px", ...T("batch_detail_photo_image") }) : null,
         canWrite() ? h("div", { class: "row", style: "margin-top:12px" },
           h("button", { class: "btn", ...T("batch_detail_edit_btn"), onclick: () => { location.hash = `#/batches/${id}/edit`; } }, "Edit"),
