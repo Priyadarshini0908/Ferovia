@@ -134,6 +134,12 @@ interface FeroviaApiService {
     @POST("api/batches/{id}/samples/")
     suspend fun addSample(@Path("id") id: Int, @Body body: SampleRequest): Response<SampleDto>
 
+    @PATCH("api/batches/{id}/samples/{sid}/")
+    suspend fun updateSample(@Path("id") id: Int, @Path("sid") sid: Int, @Body body: okhttp3.RequestBody): Response<SampleDto>
+
+    @DELETE("api/batches/{id}/samples/{sid}/")
+    suspend fun deleteSample(@Path("id") id: Int, @Path("sid") sid: Int): Response<Unit>
+
     @GET("api/batches/{id}/kpis/")
     suspend fun batchKpis(@Path("id") id: Int): Response<BatchKpiResponse>
 

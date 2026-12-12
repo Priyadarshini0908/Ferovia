@@ -159,6 +159,21 @@ class RolePolicyTest {
     }
 }
 
+class SampleEditTest {
+    @Test fun editJson_sendsExplicitNullsSoFieldsCanBeCleared() {
+        val req = com.ferovia.app.ui.screens.batches.validateSample(mapOf("time_h" to "6", "od600" to "0.8", "substrate_g_l" to "12")) as com.ferovia.app.ui.screens.batches.SampleResult.Ok
+        val j = com.ferovia.app.ui.screens.batches.sampleEditJson(req.request)
+        assertTrue(j.contains("\"biomass_g_l\":null") && j.contains("\"od600\":0.8") && j.contains("\"product_g_l\":null") && j.contains("\"biomass_method\":\"OD600\""))
+        assertTrue(j.contains("\"time_h\":6.0"))
+    }
+
+    @Test fun biomassTakesPriorityOverOd600() {
+        val ok = com.ferovia.app.ui.screens.batches.validateSample(mapOf("time_h" to "2", "biomass_g_l" to "1.5", "od600" to "9")) as com.ferovia.app.ui.screens.batches.SampleResult.Ok
+        assertEquals("DCW", ok.request.biomassMethod)
+        assertEquals(1.5, ok.request.biomassGL!!, 1e-9)
+    }
+}
+
 class ReportDownloadTest {
     @Test fun url_isBatchReportPdfRoute() {
         assertEquals("https://x.onrender.com/api/batches/7/report.pdf", com.ferovia.app.ui.screens.batches.reportUrl("https://x.onrender.com/", 7))

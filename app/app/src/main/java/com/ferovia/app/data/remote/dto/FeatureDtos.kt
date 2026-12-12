@@ -353,6 +353,7 @@ data class OrganismDto(
 data class SampleDto(
     val id: Int = 0,
     @SerializedName("time_h") val timeH: Double = 0.0,
+    @SerializedName("biomass_g_l") val biomassGL: Double? = null,
     @SerializedName("biomass_value") val biomassValue: Double? = null,
     @SerializedName("biomass_estimated") val biomassEstimated: Boolean = false,
     @SerializedName("od600") val od600: Double? = null,

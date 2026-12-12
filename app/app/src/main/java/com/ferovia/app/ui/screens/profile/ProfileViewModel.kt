@@ -66,8 +66,10 @@ class ProfileViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null, statusMessage = null) }
             when (val res = authRepository.updateProfile(fullName, organization, bio, phone, designation, department)) {
-                is ApiResult.Success -> _uiState.update {
-                    it.copy(isLoading = false, statusMessage = "Profile saved.")
+                is ApiResult.Success -> {
+                    // show the new values at once: the server's answer is the fresh profile, then reload it (and the admin Users list)
+                    _uiState.update { it.copy(isLoading = false, statusMessage = "Profile saved.", me = res.data) }
+                    refreshProfile()
                 }
                 is ApiResult.Error -> _uiState.update {
                     it.copy(isLoading = false, error = res.message)

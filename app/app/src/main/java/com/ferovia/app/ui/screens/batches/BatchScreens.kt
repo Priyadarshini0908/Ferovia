@@ -26,6 +26,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.ferovia.app.BuildConfig
 import com.ferovia.app.data.remote.dto.BatchDto
+import com.ferovia.app.data.remote.dto.SampleDto
 import com.ferovia.app.ui.components.*
 import com.ferovia.app.ui.theme.*
 
@@ -283,7 +284,9 @@ private fun f3(v: Double?, nd: Int = 3) = if (v == null) "–" else "%.${nd}f".f
 
 /** Phase, KPI panel (with units and the "check data" flag), samples table + add form, and open alerts of one batch. */
 @Composable
-private fun BatchScienceSection(b: BatchDto, s: BatchDetailState, canWrite: Boolean, vm: BatchDetailViewModel) {
+private fun BatchScienceSection(b: BatchDto, s: BatchDetailState, canWriteRole: Boolean, vm: BatchDetailViewModel) {
+    val locked = b.status.equals("completed", ignoreCase = true)   // completed batches: samples locked until reopened
+    val canWrite = canWriteRole && !locked
     val k = s.kpis
     SectionTitle("Current phase", "batch_detail_phase_title_text")
     Text(PHASE_LABEL[b.phase] ?: (b.phase ?: "Not determined (needs ≥ 3 biomass samples)"), color = SkySecondary,
@@ -312,10 +315,14 @@ private fun BatchScienceSection(b: BatchDto, s: BatchDetailState, canWrite: Bool
     }
 
     SectionTitle("Samples", "batch_detail_samples_title_text")
+    var editing by remember { mutableStateOf<SampleDto?>(null) }
+    var confirmDelete by remember { mutableStateOf<Int?>(null) }
+    val vals = remember { mutableStateMapOf<String, String>() }
     if (s.samples.isEmpty()) LegendText("No samples yet.", tag = "batch_detail_samples_empty_text")
     else Column(Modifier.fillMaxWidth().testTag("batch_detail_samples_table")) {
         Row(Modifier.fillMaxWidth()) {
             listOf("t (h)", "X (g/L)", "S (g/L)", "P (g/L)").forEach { Text(it, Modifier.weight(1f), color = TextMuted, style = MaterialTheme.typography.labelMedium) }
+            if (canWrite) Spacer(Modifier.weight(1.6f))
         }
         s.samples.forEachIndexed { i, r ->
             Row(Modifier.fillMaxWidth().testTag("batch_detail_sample_${i}_row")) {
@@ -323,26 +330,34 @@ private fun BatchScienceSection(b: BatchDto, s: BatchDetailState, canWrite: Bool
                 Text(f3(r.biomassValue) + if (r.biomassEstimated) " est." else "", Modifier.weight(1f), color = TextPrimary)
                 Text(f3(r.substrateGL), Modifier.weight(1f), color = TextPrimary)
                 Text(f3(r.productGL), Modifier.weight(1f), color = TextPrimary)
+                if (canWrite) Row(Modifier.weight(1.6f)) {
+                    TextButton({ editing = r; vals.clear(); SAMPLE_FIELDS.forEach { f -> sampleValue(r, f.key)?.let { vals[f.key] = it.toString() } } },
+                        Modifier.testTag("batch_detail_sample_${i}_edit_btn")) { Text("Edit", color = TealPrimary) }
+                    TextButton({ if (confirmDelete == r.id) { confirmDelete = null; vm.deleteSample(r.id) } else confirmDelete = r.id },
+                        Modifier.testTag("batch_detail_sample_${i}_delete_btn")) { Text(if (confirmDelete == r.id) "Really delete?" else "Delete", color = StatusCritical) }
+                }
             }
         }
         if (s.samples.any { it.biomassEstimated }) LegendText("est. = estimated from OD600 × gDCW/OD of the organism", tag = "batch_detail_samples_note_text")
     }
+    if (canWriteRole && locked) LegendText("Reopen the batch to change samples.", tag = "batch_detail_samples_locked_text")
     if (canWrite) {
-        val vals = remember { mutableStateMapOf<String, String>() }
-        LaunchedEffect(s.sampleAdded) { vals.clear() }
+        LaunchedEffect(s.sampleAdded) { vals.clear(); editing = null }
         Column(Modifier.fillMaxWidth().testTag("batch_detail_sample_form"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Add sample", color = TextPrimary, style = MaterialTheme.typography.titleSmall)
+            Text(editing?.let { "Edit sample at ${f3(it.timeH, 2)} h" } ?: "Add sample", color = TextPrimary, style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.testTag("batch_detail_sample_form_title_text"))
             SAMPLE_FIELDS.forEach { f ->
                 FeroviaTextField(vals[f.key] ?: "", { vals[f.key] = it }, f.label, "batch_detail_sample_${f.key}_input", keyboardType = KeyboardType.Decimal)
             }
             LegendText("If only OD600 is given, biomass is stored as OD600 × gDCW/OD of the organism and shown as “estimated”.", tag = "batch_detail_sample_note_text")
             s.sampleError?.let { FeroviaErrorBanner(it, "batch_detail_sample_error_banner") }
-            FeroviaPrimaryButton("Add sample", "batch_detail_sample_add_btn", {
+            FeroviaPrimaryButton(if (editing != null) "Save sample" else "Add sample", "batch_detail_sample_add_btn", {
                 when (val r = validateSample(vals)) {
-                    is SampleResult.Ok -> vm.addSample(r.request)
+                    is SampleResult.Ok -> editing?.let { vm.updateSample(it.id, r.request) } ?: vm.addSample(r.request)
                     is SampleResult.Invalid -> vm.sampleFail(r.message)
                 }
             }, loading = s.sampleSaving)
+            if (editing != null) OutlinedButton({ editing = null; vals.clear() }, Modifier.fillMaxWidth().testTag("batch_detail_sample_cancel_btn")) { Text("Cancel edit", color = TealPrimary) }
         }
     }
 
@@ -362,4 +377,10 @@ private fun BatchScienceSection(b: BatchDto, s: BatchDetailState, canWrite: Bool
             }
         }
     }
+}
+
+
+/** Current value of one sample form field, used to fill the form when editing. */
+fun sampleValue(r: SampleDto, key: String): Double? = when (key) {
+    "time_h" -> r.timeH; "biomass_g_l" -> r.biomassGL; "od600" -> r.od600; "substrate_g_l" -> r.substrateGL; "product_g_l" -> r.productGL; else -> null
 }

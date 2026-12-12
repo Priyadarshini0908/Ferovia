@@ -167,6 +167,22 @@ class BatchDetailViewModel @Inject constructor(
         }
     } }
 
+    fun updateSample(sid: Int, req: SampleRequest) { viewModelScope.launch {
+        _s.update { it.copy(sampleSaving = true, sampleError = null) }
+        when (val r = repo.updateSample(id, sid, sampleEditJson(req))) {
+            is ApiResult.Success -> { _s.update { it.copy(sampleSaving = false, sampleAdded = it.sampleAdded + 1) }; load() }
+            is ApiResult.Error -> _s.update { it.copy(sampleSaving = false, sampleError = r.message) }
+        }
+    } }
+
+    fun deleteSample(sid: Int) { viewModelScope.launch {
+        _s.update { it.copy(sampleError = null) }
+        when (val r = repo.deleteSample(id, sid)) {
+            is ApiResult.Success -> load()
+            is ApiResult.Error -> _s.update { it.copy(sampleError = r.message) }
+        }
+    } }
+
     fun sampleFail(message: String) = _s.update { it.copy(sampleError = message) }
 
     fun delete() { viewModelScope.launch {

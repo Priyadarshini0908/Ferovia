@@ -57,6 +57,14 @@ fun validateSample(values: Map<String, String>): SampleResult {
     return SampleResult.Ok(com.ferovia.app.data.remote.dto.SampleRequest(d["time_h"]!!, d["biomass_g_l"], d["od600"], method, d["substrate_g_l"], d["product_g_l"]))
 }
 
+/** PATCH body for an edited sample: blank measurements are sent as explicit nulls so they can be cleared (Gson would drop them). */
+fun sampleEditJson(r: com.ferovia.app.data.remote.dto.SampleRequest): String {
+    fun n(v: Double?) = v?.toString() ?: "null"
+    fun q(v: String?) = if (v == null) "null" else "\"$v\""
+    return "{\"time_h\":${r.timeH},\"biomass_g_l\":${n(r.biomassGL)},\"od600\":${n(r.od600)},\"biomass_method\":${q(r.biomassMethod)}," +
+        "\"substrate_g_l\":${n(r.substrateGL)},\"product_g_l\":${n(r.productGL)}}"
+}
+
 sealed class FormResult {
     data class Ok(val request: BatchRequest) : FormResult()
     data class Invalid(val message: String) : FormResult()

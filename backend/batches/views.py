@@ -246,6 +246,39 @@ def _run_afie(batch: Batch) -> None:
     evaluate_new_readings(batch)
 
 
+def _sample_dup_message(time_h) -> str:
+    t = f"{float(time_h):g}"
+    return f"A sample at {t} h already exists for this batch. Edit that sample or use a different time."
+
+
+def _check_sample_times(batch: Batch, rows, exclude_id=None) -> None:
+    """Reject a time_h that already has a sample on this batch (or repeats inside one request)."""
+    taken = set(batch.samples.exclude(pk=exclude_id).values_list("time_h", flat=True)) if exclude_id else set(batch.samples.values_list("time_h", flat=True))
+    for r in rows:
+        t = r.get("time_h") if isinstance(r, dict) else None
+        if t is None:
+            continue
+        if float(t) in taken:
+            raise ValidationError({"time_h": [_sample_dup_message(t)]})
+        taken.add(float(t))
+
+
+SAMPLES_LOCKED_MESSAGE = "Reopen the batch to change samples."
+
+
+def _require_open_batch(batch: Batch) -> None:
+    """A Completed batch keeps its samples and frozen KPIs untouched: no add, edit or delete until it is reopened."""
+    from .models import BatchStatus as _BS
+
+    if batch.status == _BS.COMPLETED:
+        raise ValidationError({"detail": SAMPLES_LOCKED_MESSAGE})
+
+
+def _after_sample_change(batch: Batch) -> None:
+    """Phase and the card values follow the samples (open batches only; completed ones are locked)."""
+    batch.refresh_current()
+
+
 class _SeriesView(APIView):
     """List (all roles) or add (Operator/Admin) rows of a per-batch series; POST takes one object or a list of up to 500."""
 
@@ -269,15 +302,19 @@ class _SeriesView(APIView):
 
     def post(self, request, pk: int):
         batch = get_object_or_404(Batch, pk=pk)
+        if self.related == "samples":
+            _require_open_batch(batch)
         many = isinstance(request.data, list)
         if many and len(request.data) > MAX_BULK_READINGS:
             raise ValidationError({"detail": f"At most {MAX_BULK_READINGS} rows per request."})
         serializer = self.serializer_class(data=request.data, many=many)
         serializer.is_valid(raise_exception=True)
+        if self.related == "samples":
+            _check_sample_times(batch, serializer.validated_data if many else [serializer.validated_data])
         with transaction.atomic():
             serializer.save(batch=batch, **self.extra)
         batch.refresh_current()
-        _run_afie(batch)
+        _run_afie(batch)   # a late sample on a completed batch leaves the frozen KPIs as they were
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
@@ -291,6 +328,45 @@ class BatchSamplesView(_SeriesView):
     related = "samples"
 
 
+class BatchSampleDetailView(APIView):
+    """Read (all roles), edit or delete (Operator/Admin only, enforced here on the server) one sample of a batch."""
+
+    permission_classes = [IsAuthenticated, IsOperatorOrAdminForWrite]
+    serializer_class = SampleSerializer
+
+    def _get(self, pk, sid):
+        batch = get_object_or_404(Batch, pk=pk)
+        return batch, get_object_or_404(Sample, pk=sid, batch=batch)
+
+    def get(self, request, pk: int, sid: int):
+        _, sample = self._get(pk, sid)
+        return Response(SampleSerializer(sample).data)
+
+    def patch(self, request, pk: int, sid: int):
+        batch, sample = self._get(pk, sid)
+        _require_open_batch(batch)
+        ser = SampleSerializer(sample, data=request.data, partial=True)
+        ser.is_valid(raise_exception=True)
+        if "time_h" in ser.validated_data:
+            _check_sample_times(batch, [ser.validated_data], exclude_id=sample.pk)
+        merged = {k: ser.validated_data.get(k, getattr(sample, k)) for k in ("biomass_g_l", "od600", "substrate_g_l", "product_g_l")}
+        if all(v is None for v in merged.values()):
+            raise ValidationError({"detail": "A sample needs at least one value (biomass, OD600, substrate or product)."})
+        with transaction.atomic():
+            ser.save()
+        _after_sample_change(batch)
+        return Response(SampleSerializer(sample).data)
+
+    put = patch
+
+    def delete(self, request, pk: int, sid: int):
+        batch, sample = self._get(pk, sid)
+        _require_open_batch(batch)
+        sample.delete()
+        _after_sample_change(batch)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 class _SeriesCsvView(APIView):
     permission_classes = [IsAuthenticated, IsOperatorOrAdmin]
     parser_classes = [MultiPartParser, FormParser]
@@ -301,6 +377,8 @@ class _SeriesCsvView(APIView):
 
     def post(self, request, pk: int):
         batch = get_object_or_404(Batch, pk=pk)
+        if self.model is Sample:
+            _require_open_batch(batch)
         rows = parse_and_validate_csv(request.FILES.get("file"), required_cols=self.required, max_rows=MAX_BULK_READINGS)
         errors, objs = [], []
         for idx, row in enumerate(rows, start=2):
@@ -312,8 +390,11 @@ class _SeriesCsvView(APIView):
                 errors.append({"row": idx, "errors": ser.errors})
         if errors:
             raise ValidationError({"rows": errors})
+        if self.model is Sample:
+            _check_sample_times(batch, [{"time_h": o.time_h} for o in objs])
         self.model.objects.bulk_create(objs)
         batch.refresh_current()
+
         _run_afie(batch)
         return Response({"created_count": len(objs)}, status=status.HTTP_201_CREATED)
 

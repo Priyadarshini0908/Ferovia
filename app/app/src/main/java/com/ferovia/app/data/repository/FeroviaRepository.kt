@@ -8,6 +8,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.lang.reflect.Type
 import com.ferovia.app.data.remote.dto.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -123,6 +125,17 @@ class FeroviaRepository @Inject constructor(
     suspend fun batch(id: Int) = call("Failed to load batch.") { api.getBatch(id) }
     suspend fun createBatch(b: BatchRequest) = call("Failed to create batch.") { api.createBatch(b) }
     suspend fun updateBatch(id: Int, b: BatchRequest) = call("Failed to update batch.") { api.updateBatch(id, b) }
+
+    suspend fun updateSample(id: Int, sid: Int, json: String) =
+        call("Failed to save sample.") { api.updateSample(id, sid, json.toRequestBody("application/json".toMediaType())) }
+
+    suspend fun deleteSample(id: Int, sid: Int): ApiResult<Unit> = try {
+        val resp = api.deleteSample(id, sid)
+        if (resp.isSuccessful) ApiResult.Success(Unit)
+        else ApiResult.Error(AuthRepository.parseError(resp, "Failed to delete sample."), resp.code())
+    } catch (e: IOException) {
+        ApiResult.Error("Network unavailable. Check your connection and retry.")
+    }
 
     suspend fun deleteBatch(id: Int): ApiResult<Unit> = try {
         val resp = api.deleteBatch(id)

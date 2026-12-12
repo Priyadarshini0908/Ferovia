@@ -60,6 +60,9 @@ fun ProfileScreen(
     var designation by remember(me?.designation) { mutableStateOf(me?.designation ?: "") }
     var department by remember(me?.department) { mutableStateOf(me?.department ?: "") }
 
+    var editOpen by remember { mutableStateOf(false) }       // both forms are collapsed by default
+    var passwordOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(uiState.statusMessage) { if (uiState.statusMessage == "Profile saved.") editOpen = false }
     var oldPassword by remember { mutableStateOf("") }
     var newPassword by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
@@ -142,6 +145,9 @@ fun ProfileScreen(
                 Text("Employee ID (set by an Admin): ${me?.employeeId?.ifBlank { "–" } ?: "–"}", color = TextSecondary, modifier = Modifier.testTag("profile_employee_id_text"))
                 Text("Joined: ${shortDate(me?.dateJoined, "–")}", color = TextSecondary, modifier = Modifier.testTag("profile_joined_text"))
                 Text("Last login: ${shortDate(me?.lastLogin, "Never")}", color = TextSecondary, modifier = Modifier.testTag("profile_last_login_text"))
+                Text("Phone: ${me?.phone?.ifBlank { "–" } ?: "–"}", color = TextSecondary, modifier = Modifier.testTag("profile_phone_text"))
+                Text("Designation: ${me?.designation?.ifBlank { "–" } ?: "–"}", color = TextSecondary, modifier = Modifier.testTag("profile_designation_text"))
+                Text("Department: ${me?.department?.ifBlank { "–" } ?: "–"}", color = TextSecondary, modifier = Modifier.testTag("profile_department_text"))
                 Text("Batches created: ${me?.batchesCreated ?: 0}", color = TextSecondary, modifier = Modifier.testTag("profile_batches_created_text"))
                 Text("Samples added and alerts acknowledged are not counted: they carry no author yet (needs the audit log).",
                     color = TextSecondary, style = MaterialTheme.typography.bodySmall)
@@ -161,10 +167,15 @@ fun ProfileScreen(
             }
         }
 
-        Card(
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton({ editOpen = !editOpen }, Modifier.weight(1f).defaultMinSize(minHeight = 48.dp).testTag("profile_edit_toggle_btn")) { Text("Edit profile", color = TealPrimary) }
+            OutlinedButton({ passwordOpen = !passwordOpen }, Modifier.weight(1f).defaultMinSize(minHeight = 48.dp).testTag("profile_password_toggle_btn")) { Text("Change password", color = TealPrimary) }
+        }
+
+        if (editOpen) Card(
             colors = CardDefaults.cardColors(containerColor = NavySurface),
             shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().testTag("profile_edit_form"),
         ) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -202,10 +213,10 @@ fun ProfileScreen(
             }
         }
 
-        Card(
+        if (passwordOpen) Card(
             colors = CardDefaults.cardColors(containerColor = NavySurface),
             shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().testTag("profile_password_form"),
         ) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),

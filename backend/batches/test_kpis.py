@@ -98,13 +98,14 @@ def test_kpis_freeze_when_completed_and_unfreeze_when_reopened(admin):
     assert admin.patch(f"/api/batches/{b.id}/", {"status": "completed"}, format="json").status_code == 200
     b.refresh_from_db()
     assert b.kpi_snapshot["titre"] == 38.0 and b.kpi_frozen_at is not None
-    # a later sample must not change the frozen results
+    # a later sample is refused while completed, so the frozen results cannot change
     r = admin.post(f"/api/batches/{b.id}/samples/", {"time_h": 12, "substrate_g_l": 10, "product_g_l": 50, "od600": 20}, format="json")
-    assert r.status_code == 201
+    assert r.status_code == 400 and "Reopen the batch to change samples" in str(r.json())
     d = admin.get(f"/api/batches/{b.id}/kpis/").json()
     assert d["kpis"]["titre"] == 38.0 and d["kpis"]["frozen"] is True and d["kpis"]["frozen_at"]
-    # re-open -> live again, includes the new sample
+    # re-open -> live again; the sample can now be added and is included
     admin.patch(f"/api/batches/{b.id}/", {"status": "active"}, format="json")
+    assert admin.post(f"/api/batches/{b.id}/samples/", {"time_h": 12, "substrate_g_l": 10, "product_g_l": 50, "od600": 20}, format="json").status_code == 201
     d = admin.get(f"/api/batches/{b.id}/kpis/").json()
     assert d["kpis"]["frozen"] is False and d["kpis"]["titre"] == 50.0
     # units are returned with the KPIs

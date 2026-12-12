@@ -51,7 +51,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await until(() => $("batch_detail_science_text") && /S0/.test($("batch_detail_science_text").textContent));
   check("legacy batch accepted null S0/X0 (setup)", pr.ok, pr.status);
   { const txt = w.document.querySelector("main").textContent, m = txt.match(/.{0,30}null.{0,30}/); check("detail never shows 'null'", !m, m && m[0]); }
-  check("missing S0/X0 shown as a dash", /S0 – · X0 –/.test($("batch_detail_science_text").textContent), $("batch_detail_science_text").textContent);
+  check("missing S0/X0 are hidden, not printed", !/S0|X0/.test($("batch_detail_science_text").textContent), $("batch_detail_science_text").textContent);
 
   await fetch(API + `api/batches/${id}/`, { method: "PATCH", headers: { "Content-Type": "application/json", Authorization: "Bearer " + w.localStorage.getItem("fa") }, body: JSON.stringify({ s0_g_l: 30, x0_g_l: 0.4 }) });   // restore for the simulator checks
 
@@ -72,9 +72,24 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await until(() => $("batch_detail_sample_1_row"));
   await sleep(300); await add({ time_h: "12", biomass_g_l: "9", substrate_g_l: "8", product_g_l: "4.8" });
   check("four samples in the table", await until(() => $("batch_detail_sample_3_row")));
+  // ---- duplicate time, edit, delete
+  await add({ time_h: "12", biomass_g_l: "1" });
+  check("duplicate time_h rejected with a clear message", await until(() => /already exists/.test(($("batch_detail_sample_error_banner") || { textContent: "" }).textContent)), ($("batch_detail_sample_error_banner") || {}).textContent);
+  set("batch_detail_sample_time_h_input", ""); set("batch_detail_sample_biomass_g_l_input", ""); set("batch_detail_sample_substrate_g_l_input", ""); set("batch_detail_sample_product_g_l_input", ""); set("batch_detail_sample_od600_input", "");
+  const rowsNow = () => w.document.querySelectorAll('[data-testid^="batch_detail_sample_"][data-testid$="_row"]').length;
+  const before = rowsNow();
+  click("batch_detail_sample_3_edit_btn");
+  check("edit loads the row into the form", $("batch_detail_sample_product_g_l_input").value !== "" && /Edit sample/.test($("batch_detail_sample_form_title_text").textContent));
+  set("batch_detail_sample_product_g_l_input", "5.5"); click("batch_detail_sample_add_btn");
+  check("edited sample saved (row shows 5.500)", await until(() => $("batch_detail_sample_3_row") && /5\.500/.test($("batch_detail_sample_3_row").textContent)), $("batch_detail_sample_3_row") && $("batch_detail_sample_3_row").textContent);
+  check("titre card recomputed to 5.500 after the edit", await until(() => /5\.500/.test(($("batch_detail_kpi_titre_card") || { textContent: "" }).textContent)), $("batch_detail_kpi_titre_card") && $("batch_detail_kpi_titre_card").textContent);
+  check("form back to add mode after the edit", /Add sample/.test($("batch_detail_sample_form_title_text").textContent));
+  click("batch_detail_sample_0_delete_btn"); check("delete asks for confirmation first", /Really/.test($("batch_detail_sample_0_delete_btn").textContent) && rowsNow() === before);
+  click("batch_detail_sample_0_delete_btn");
+  check("sample deleted after the second click", await until(() => rowsNow() === before - 1));
   check("KPI panel with 8 cards", await until(() => $("batch_detail_kpi_panel") && $("batch_detail_kpi_panel").children.length === 8));
   const titre = $("batch_detail_kpi_titre_card");
-  check("titre card shows 4.800 with units", titre && /g\/L/.test(titre.textContent) && /4\.800/.test(titre.textContent), titre && titre.textContent);
+  check("titre card shows units", titre && /g\/L/.test(titre.textContent), titre && titre.textContent);
   check("Yp/s card has g/g unit", /g\/g/.test($("batch_detail_kpi_yp_s_card").textContent));
   check("phase element present", !!$("batch_detail_phase_text"));
   check("alerts section present", !!($("batch_detail_alerts_list") || $("batch_detail_alerts_empty_text")));
@@ -82,6 +97,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // impossible Yp/s -> check data
   await sleep(300); await add({ time_h: "24", biomass_g_l: "10", substrate_g_l: "5", product_g_l: "60" });
   check("check-data flag raised for impossible yield", await until(() => $("batch_detail_check_data_text")));
+
+  // ---- completed batch: samples locked
+  const hdr = { "Content-Type": "application/json", Authorization: "Bearer " + w.localStorage.getItem("fa") };
+  await fetch(API + `api/batches/${id}/`, { method: "PATCH", headers: hdr, body: JSON.stringify({ status: "completed" }) });
+  w.location.hash = "#/batches"; await sleep(300); w.location.hash = `#/batches/${id}`;
+  check("completed batch hides the add form and edit/delete buttons", await until(() => $("batch_detail_samples_locked_text") && !$("batch_detail_sample_form") && !$("batch_detail_sample_0_edit_btn") && !$("batch_detail_sample_0_delete_btn")));
+  const lk = await fetch(API + `api/batches/${id}/samples/`, { method: "POST", headers: hdr, body: JSON.stringify({ time_h: 99, biomass_g_l: 1 }) });
+  check("server refuses a sample on a completed batch (400, Reopen message)", lk.status === 400 && /Reopen the batch to change samples/.test(await lk.text()));
+  await fetch(API + `api/batches/${id}/`, { method: "PATCH", headers: hdr, body: JSON.stringify({ status: "active" }) });
+  w.location.hash = "#/batches"; await sleep(300); w.location.hash = `#/batches/${id}`;
+  check("reopened batch shows the add form again", await until(() => $("batch_detail_sample_form") && !$("batch_detail_samples_locked_text")));
 
   // ---- simulator
   w.location.hash = "#/twin";
