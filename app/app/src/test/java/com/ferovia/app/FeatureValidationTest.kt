@@ -168,7 +168,7 @@ class ReportDownloadTest {
     @Test fun request_carriesBearerTokenAndAcceptsPdf() {
         val r = com.ferovia.app.ui.screens.batches.buildReportRequest("https://x.onrender.com/api/batches/7/report.pdf", "tok123")
         assertEquals("Bearer tok123", r.header("Authorization"))   // the DownloadManager request had no header: HTTP 401
-        assertEquals("application/pdf", r.header("Accept"))
+        assertEquals("*/*", r.header("Accept"))   // "application/pdf" makes DRF answer HTTP 406
         assertEquals("GET", r.method)
         assertEquals("https://x.onrender.com/api/batches/7/report.pdf", r.url.toString())
     }

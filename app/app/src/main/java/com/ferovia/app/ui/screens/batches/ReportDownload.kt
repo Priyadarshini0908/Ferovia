@@ -25,7 +25,7 @@ fun reportFileName(batchCode: String): String {
 fun buildReportRequest(url: String, token: String): Request =
     Request.Builder().url(url).get()
         .header("Authorization", "Bearer $token")
-        .header("Accept", "application/pdf")
+        .header("Accept", "*/*")   // DRF content negotiation answers 406 to "application/pdf"
         .build()
 
 /** Writes the PDF into the public Downloads folder and returns a content Uri (MediaStore on Android 10+). */

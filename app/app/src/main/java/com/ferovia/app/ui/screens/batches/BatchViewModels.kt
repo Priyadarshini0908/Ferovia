@@ -146,6 +146,7 @@ class BatchDetailViewModel @Inject constructor(
                         when {
                             !resp.isSuccessful -> null to "Report failed (HTTP ${resp.code}). Please try again."
                             body == null -> null to "The server sent an empty report."
+                            !(resp.header("Content-Type") ?: "").lowercase().startsWith("application/pdf") -> null to "The server did not return a PDF (${resp.header("Content-Type") ?: "no content type"})."
                             else -> savePdfToDownloads(ctx, name, body.byteStream()).let { u -> if (u == null) null to "Could not save the report to Downloads." else u to null }
                         }
                     }
