@@ -62,3 +62,44 @@ class FeatureValidationTest {
         assertNull(d); assertTrue(err!!.contains("pH"))
     }
 }
+
+class SampleAndScienceFormTest {
+    private val goodNums = com.ferovia.app.ui.screens.batches.BATCH_NUM_FIELDS.associate { it.key to it.default } +
+        com.ferovia.app.ui.screens.batches.BATCH_SCI_FIELDS.associate { it.key to it.default }
+
+    @Test fun batchForm_sciFieldsAreSent() {
+        val r = validateBatchForm("B", "N", "Yeast", "active", "", goodNums + ("s0" to "35"), "glucose", "batch", 3) as FormResult.Ok
+        assertEquals(35.0, r.request.s0!!, 1e-9); assertEquals(1.0, r.request.x0!!, 1e-9)
+        assertEquals("glucose", r.request.substrateName); assertEquals(3, r.request.organismRef)
+    }
+
+    @Test fun batchForm_s0OutOfRange_rejected() {
+        val r = validateBatchForm("B", "N", "O", "active", "", goodNums + ("s0" to "-1"))
+        assertTrue((r as FormResult.Invalid).message.contains("S0"))
+    }
+
+    @Test fun sample_odOnly_isMarkedOd600() {
+        val r = com.ferovia.app.ui.screens.batches.validateSample(mapOf("time_h" to "4", "od600" to "2.5")) as com.ferovia.app.ui.screens.batches.SampleResult.Ok
+        assertEquals("OD600", r.request.biomassMethod); assertNull(r.request.biomassGL); assertEquals(2.5, r.request.od600!!, 1e-9)
+    }
+
+    @Test fun sample_dcw_winsOverOd() {
+        val r = com.ferovia.app.ui.screens.batches.validateSample(mapOf("time_h" to "4", "biomass_g_l" to "3", "od600" to "2")) as com.ferovia.app.ui.screens.batches.SampleResult.Ok
+        assertEquals("DCW", r.request.biomassMethod)
+    }
+
+    @Test fun sample_needsTimeAndOneValue() {
+        assertTrue(com.ferovia.app.ui.screens.batches.validateSample(mapOf("biomass_g_l" to "1")) is com.ferovia.app.ui.screens.batches.SampleResult.Invalid)
+        assertTrue(com.ferovia.app.ui.screens.batches.validateSample(mapOf("time_h" to "1")) is com.ferovia.app.ui.screens.batches.SampleResult.Invalid)
+        assertTrue(com.ferovia.app.ui.screens.batches.validateSample(mapOf("time_h" to "1", "product_g_l" to "-2")) is com.ferovia.app.ui.screens.batches.SampleResult.Invalid)
+    }
+
+    @Test fun useBatch_fillsS0X0AndTemperature() {
+        val b = com.ferovia.app.data.remote.dto.BatchDto(s0 = 40.0, x0 = 0.5, targetTemperature = 30.0)
+        val o = com.ferovia.app.data.remote.dto.OrganismDto(muMax = 0.4, ks = 1.0, tMin = 5.0, tOpt = 30.0, tMax = 42.0)
+        val v = com.ferovia.app.ui.screens.twin.batchFillValues(b, o, 17.2)
+        assertEquals("40", v["s0"]); assertEquals("0.5", v["x0"]); assertEquals("30", v["temperature"])
+        assertEquals("0.4", v["mu_max"]); assertEquals("18", v["duration"])
+        assertNull(com.ferovia.app.ui.screens.twin.batchFillValues(b, null, 0.0)["mu_max"])
+    }
+}

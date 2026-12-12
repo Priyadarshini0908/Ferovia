@@ -160,10 +160,13 @@ fun BatchDetailScreen(
         Text("Dissolved O₂: ${b.dissolvedOxygen} %", color = TextSecondary, modifier = Modifier.testTag("batch_detail_do_text"))
         Text("Substrate: ${b.substrateConcentration} g/L  Biomass: ${b.biomassConcentration} g/L  Yield: ${b.productYield} g/L",
             color = TextSecondary, modifier = Modifier.testTag("batch_detail_metrics_text"))
+        Text("Substrate: ${b.substrateName.ifBlank { "–" }} · S0 ${b.s0} g/L · X0 ${b.x0} g/L · mode: ${b.mode}", color = TextSecondary,
+            modifier = Modifier.testTag("batch_detail_science_text"))
         if (b.notes.isNotBlank()) Text("Notes: ${b.notes}", color = TextMuted, modifier = Modifier.testTag("batch_detail_notes_text"))
         mediaUrl(b.photo)?.let {
             AsyncImage(it, "Batch photo", Modifier.fillMaxWidth().height(180.dp).testTag("batch_detail_photo_image"))
         }
+        BatchScienceSection(b, s, session.canWrite, vm)
         if (session.canWrite) {
             FeroviaPrimaryButton("Edit", "batch_detail_edit_btn", { onEdit(b.id) })
             OutlinedButton({ photoPicker.launch("image/*") }, Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("batch_detail_upload_photo_btn")) {
@@ -194,7 +197,10 @@ fun BatchFormScreen(onBack: () -> Unit, onSaved: () -> Unit, vm: BatchFormViewMo
     var organism by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("planned") }
     var notes by remember { mutableStateOf("") }
-    val nums = remember { mutableStateMapOf<String, String>().apply { BATCH_NUM_FIELDS.forEach { put(it.key, it.default) } } }
+    val nums = remember { mutableStateMapOf<String, String>().apply { (BATCH_NUM_FIELDS + BATCH_SCI_FIELDS).forEach { put(it.key, it.default) } } }
+    var substrateName by remember { mutableStateOf("") }
+    var mode by remember { mutableStateOf("batch") }
+    var organismRef by remember { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(s.initial) {
         s.initial?.let { b ->
@@ -204,6 +210,8 @@ fun BatchFormScreen(onBack: () -> Unit, onSaved: () -> Unit, vm: BatchFormViewMo
             nums["current_ph"] = b.currentPh.toString(); nums["do"] = b.dissolvedOxygen.toString()
             nums["substrate"] = b.substrateConcentration.toString(); nums["biomass"] = b.biomassConcentration.toString()
             nums["yield"] = b.productYield.toString()
+            nums["s0"] = b.s0.toString(); nums["x0"] = b.x0.toString()
+            substrateName = b.substrateName; mode = b.mode; organismRef = b.organismRef
         }
     }
     LaunchedEffect(s.saved) { if (s.saved) onSaved() }
@@ -215,18 +223,130 @@ fun BatchFormScreen(onBack: () -> Unit, onSaved: () -> Unit, vm: BatchFormViewMo
         s.error?.let { FeroviaErrorBanner(it, "batch_form_error_banner") }
         FeroviaTextField(code, { code = it }, "Batch code", "batch_form_code_input")
         FeroviaTextField(name, { name = it }, "Name", "batch_form_name_input")
-        FeroviaTextField(organism, { organism = it }, "Organism", "batch_form_organism_input")
+        val picked = s.organisms.firstOrNull { it.id == organismRef }
+        FeroviaDropdown("Organism preset", organismRef?.toString() ?: "", listOf("" to "Custom (type below)") + s.organisms.map { it.id.toString() to it.name },
+            "batch_form_organism_dropdown", onSelect = { v ->
+                organismRef = v.toIntOrNull()
+                s.organisms.firstOrNull { it.id == organismRef }?.let { o ->
+                    organism = o.name; nums["target_temp"] = o.tOpt.toString(); nums["target_ph"] = o.phOpt.toString()
+                    if (vm.editId == null) {
+                        nums["current_temp"] = o.tOpt.toString(); nums["current_ph"] = o.phOpt.toString()
+                        if (o.doAlerts) nums["do"] = maxOf(o.doMin + 15, 45.0).toString()
+                    }
+                }
+            })
+        LegendText(
+            picked?.let { o ->
+                "${o.name} ranges: temperature ${o.tMin}–${o.tMax} °C (optimum ${o.tOpt} °C); pH ${o.phMin}–${o.phMax} (optimum ${o.phOpt}); " +
+                    (if (o.doAlerts) "dissolved oxygen ≥ ${o.doMin} %" else "dissolved-oxygen alerts off for this organism") +
+                    (if (o.productName.isNotBlank()) "; product: ${o.productName}" else "") + ". Typical values, edit for your strain."
+            } ?: "Choose an organism to fill the default setpoints and see its ranges.",
+            tag = "batch_form_ranges_text",
+        )
+        FeroviaTextField(organism, { organism = it; organismRef = null }, "Organism (name)", "batch_form_organism_input")
         FeroviaDropdown("Status", status, FORM_STATUS_OPTIONS, "batch_form_status_dropdown", { status = it })
+        FeroviaTextField(substrateName, { substrateName = it }, "Substrate (name, e.g. glucose)", "batch_form_substrate_name_input")
+        FeroviaDropdown("Mode (only batch is modelled)", mode, BATCH_MODES, "batch_form_mode_dropdown", { mode = it })
         BATCH_NUM_FIELDS.forEach { f ->
+            FeroviaTextField(nums[f.key] ?: "", { nums[f.key] = it }, f.label, "batch_form_${f.key}_input", keyboardType = KeyboardType.Decimal)
+        }
+        BATCH_SCI_FIELDS.forEach { f ->
             FeroviaTextField(nums[f.key] ?: "", { nums[f.key] = it }, f.label, "batch_form_${f.key}_input", keyboardType = KeyboardType.Decimal)
         }
         FeroviaTextField(notes, { notes = it }, "Notes", "batch_form_notes_input", singleLine = false)
         FeroviaPrimaryButton("Save", "batch_form_save_btn", {
-            when (val r = validateBatchForm(code, name, organism, status, notes, nums)) {
+            when (val r = validateBatchForm(code, name, organism, status, notes, nums, substrateName, mode, organismRef)) {
                 is FormResult.Ok -> vm.save(r.request)
                 is FormResult.Invalid -> vm.fail(r.message)
             }
         }, loading = s.loading)
         OutlinedButton(onBack, Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("batch_form_cancel_btn")) { Text("Cancel", color = TealPrimary) }
+    }
+}
+
+private val PHASE_LABEL = mapOf("lag" to "Lag", "exponential" to "Exponential", "deceleration" to "Deceleration", "stationary" to "Stationary", "death" to "Death")
+
+private fun f3(v: Double?, nd: Int = 3) = if (v == null) "–" else "%.${nd}f".format(v)
+
+/** Phase, KPI panel (with units and the "check data" flag), samples table + add form, and open alerts of one batch. */
+@Composable
+private fun BatchScienceSection(b: BatchDto, s: BatchDetailState, canWrite: Boolean, vm: BatchDetailViewModel) {
+    val k = s.kpis
+    SectionTitle("Current phase", "batch_detail_phase_title_text")
+    Text(PHASE_LABEL[b.phase] ?: (b.phase ?: "Not determined (needs ≥ 3 biomass samples)"), color = SkySecondary,
+        modifier = Modifier.testTag("batch_detail_phase_text"))
+
+    SectionTitle("Yield KPIs" + if (k?.frozen == true) " (frozen at completion)" else "", "batch_detail_kpi_title_text")
+    if (k != null) {
+        if (k.checkData) FeroviaErrorBanner("Check data: " + k.checkDataReasons.joinToString("; ").ifBlank { "Yp/s exceeds the theoretical maximum, so the data are suspect." }, "batch_detail_check_data_text")
+        val cards = listOf(
+            Triple("Titre (g/L)", f3(k.titre), "titre"), Triple("Yp/s (g/g)", f3(k.ypS), "yp_s"),
+            Triple("% of theoretical yield (%)", f3(k.pctOfTheoretical, 1), "pct_of_theoretical"),
+            Triple("Yx/s (g/g)", f3(k.yxS) + if (k.biomassEstimated && k.yxS != null) " est." else "", "yx_s"),
+            Triple("Productivity (g/L/h)", f3(k.productivity), "productivity"),
+            Triple("Substrate conversion (%)", f3(k.conversionPct, 1), "substrate_conversion_pct"),
+            Triple("Max observed μ (1/h)", f3(k.maxMuObs), "max_mu_obs"), Triple("Doubling time (h)", f3(k.doublingTimeH, 2), "doubling_time_h"),
+        )
+        Column(Modifier.testTag("batch_detail_kpi_panel"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            cards.chunked(2).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { (label, value, key) -> KpiCard(label, value, "batch_detail_kpi_${key}_card", Modifier.weight(1f), TealPrimary) }
+                }
+            }
+        }
+        LegendText("${k.samples} complete sample(s)" + (k.theoreticalYps?.let { "; theoretical Yp/s $it g/g" } ?: "; no simple theoretical yield for this organism") +
+            (if (k.biomassEstimated) "; Yx/s uses biomass estimated from OD600" else ""), tag = "batch_detail_kpi_note_text")
+    }
+
+    SectionTitle("Samples", "batch_detail_samples_title_text")
+    if (s.samples.isEmpty()) LegendText("No samples yet.", tag = "batch_detail_samples_empty_text")
+    else Column(Modifier.fillMaxWidth().testTag("batch_detail_samples_table")) {
+        Row(Modifier.fillMaxWidth()) {
+            listOf("t (h)", "X (g/L)", "S (g/L)", "P (g/L)").forEach { Text(it, Modifier.weight(1f), color = TextMuted, style = MaterialTheme.typography.labelMedium) }
+        }
+        s.samples.forEachIndexed { i, r ->
+            Row(Modifier.fillMaxWidth().testTag("batch_detail_sample_${i}_row")) {
+                Text(f3(r.timeH, 2), Modifier.weight(1f), color = TextPrimary)
+                Text(f3(r.biomassValue) + if (r.biomassEstimated) " est." else "", Modifier.weight(1f), color = TextPrimary)
+                Text(f3(r.substrateGL), Modifier.weight(1f), color = TextPrimary)
+                Text(f3(r.productGL), Modifier.weight(1f), color = TextPrimary)
+            }
+        }
+        if (s.samples.any { it.biomassEstimated }) LegendText("est. = estimated from OD600 × gDCW/OD of the organism", tag = "batch_detail_samples_note_text")
+    }
+    if (canWrite) {
+        val vals = remember { mutableStateMapOf<String, String>() }
+        LaunchedEffect(s.sampleAdded) { vals.clear() }
+        Column(Modifier.fillMaxWidth().testTag("batch_detail_sample_form"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Add sample", color = TextPrimary, style = MaterialTheme.typography.titleSmall)
+            SAMPLE_FIELDS.forEach { f ->
+                FeroviaTextField(vals[f.key] ?: "", { vals[f.key] = it }, f.label, "batch_detail_sample_${f.key}_input", keyboardType = KeyboardType.Decimal)
+            }
+            LegendText("If only OD600 is given, biomass is stored as OD600 × gDCW/OD of the organism and shown as “estimated”.", tag = "batch_detail_sample_note_text")
+            s.sampleError?.let { FeroviaErrorBanner(it, "batch_detail_sample_error_banner") }
+            FeroviaPrimaryButton("Add sample", "batch_detail_sample_add_btn", {
+                when (val r = validateSample(vals)) {
+                    is SampleResult.Ok -> vm.addSample(r.request)
+                    is SampleResult.Invalid -> vm.sampleFail(r.message)
+                }
+            }, loading = s.sampleSaving)
+        }
+    }
+
+    SectionTitle("Open alerts", "batch_detail_alerts_title_text")
+    if (s.openAlerts.isEmpty()) LegendText("No open alerts.", tag = "batch_detail_alerts_empty_text")
+    else Column(Modifier.testTag("batch_detail_alerts_list"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        s.openAlerts.forEach { a ->
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(NavySurface).padding(12.dp).testTag("batch_detail_alert_${a.id}_card")) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    SeverityChip(a.severity, "batch_detail_alert_${a.id}_severity_text")
+                    Text("seen ${a.occurrences}×", color = TextMuted, modifier = Modifier.testTag("batch_detail_alert_${a.id}_count_text"))
+                }
+                Text(a.title, color = TextPrimary)
+                Text(a.message, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Text("Last seen: ${a.lastSeenAt?.replace('T', ' ')?.take(16) ?: "–"}" + (a.lastTimeH?.let { " (t = ${f3(it, 1)} h)" } ?: ""),
+                    color = TextMuted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("batch_detail_alert_${a.id}_lastseen_text"))
+            }
+        }
     }
 }

@@ -116,6 +116,21 @@ interface FeroviaApiService {
     @GET("api/alerts/")
     suspend fun alerts(@Query("severity") severity: String?): Response<PaginatedResponse<AlertDto>>
 
+    @GET("api/alerts/")
+    suspend fun batchAlerts(@Query("batch") batch: Int, @Query("state") state: String = "open"): Response<PaginatedResponse<AlertDto>>
+
+    @GET("api/organisms/")
+    suspend fun organisms(): Response<PaginatedResponse<OrganismDto>>
+
+    @GET("api/batches/{id}/samples/")
+    suspend fun samples(@Path("id") id: Int): Response<SamplesResponse>
+
+    @POST("api/batches/{id}/samples/")
+    suspend fun addSample(@Path("id") id: Int, @Body body: SampleRequest): Response<SampleDto>
+
+    @GET("api/batches/{id}/kpis/")
+    suspend fun batchKpis(@Path("id") id: Int): Response<BatchKpiResponse>
+
     @GET("api/alerts/unread-count/")
     suspend fun unreadCount(): Response<UnreadCountResponse>
 

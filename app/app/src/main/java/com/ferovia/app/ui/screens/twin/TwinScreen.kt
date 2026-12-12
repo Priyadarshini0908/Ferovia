@@ -40,6 +40,9 @@ data class TwinState(
     val whatIf: com.ferovia.app.data.remote.dto.TwinWhatIfDto? = null,
     val whatIfLoading: Boolean = false,
     val whatIfError: String? = null,
+    val organisms: List<com.ferovia.app.data.remote.dto.OrganismDto> = emptyList(),
+    val useBatchNote: String? = null,
+    val useBatchError: String? = null,
 )
 
 data class TwinField(val key: String, val label: String, val default: String, val min: Double, val max: Double)
@@ -146,6 +149,21 @@ fun buildTwinBody(
     return body to null
 }
 
+/**
+ * "Use this batch": field texts taken from the batch (S0, X0, constant temperature = its setpoint) and, when the batch has an
+ * organism preset, that preset's typical kinetics (not fitted). Duration covers the last recorded sample.
+ */
+fun batchFillValues(b: BatchDto, o: com.ferovia.app.data.remote.dto.OrganismDto?, lastSampleH: Double): Map<String, String> {
+    val out = mutableMapOf("s0" to fmtParam(b.s0), "x0" to fmtParam(b.x0), "temperature" to fmtParam(b.targetTemperature))
+    if (o != null) {
+        out["mu_max"] = fmtParam(o.muMax); out["ks"] = fmtParam(o.ks); out["y_xs"] = fmtParam(o.yxs); out["y_px"] = fmtParam(o.ypx)
+        out["t_min"] = fmtParam(o.tMin); out["t_opt"] = fmtParam(o.tOpt); out["t_max"] = fmtParam(o.tMax)
+        out["lag_h"] = fmtParam(o.lagLambda); out["kd"] = fmtParam(o.kd); out["ms"] = fmtParam(o.m); out["beta"] = fmtParam(o.b)
+    }
+    if (lastSampleH > 0) out["duration"] = fmtParam(Math.min(500.0, Math.max(0.5, Math.ceil(lastSampleH))))
+    return out
+}
+
 /** Returns a parsed request or an error message. */
 fun parseTwinInputs(values: Map<String, String>): Pair<SimulateRequest?, String?> {
     val d = mutableMapOf<String, Double>()
@@ -171,10 +189,27 @@ class TwinViewModel @Inject constructor(private val repo: FeroviaRepository) : V
             is ApiResult.Error -> _s.update { it.copy(presetsError = r.message) }
         }
         when (val r = repo.batches(1, "", "", "", "", "", pageSize = 100)) {
-            is ApiResult.Success -> _s.update { it.copy(batches = r.data.results.filter { b -> b.status != "planned" }) }
+            is ApiResult.Success -> _s.update { it.copy(batches = r.data.results) }
             is ApiResult.Error -> Unit
         }
+        (repo.organisms() as? ApiResult.Success)?.let { r -> _s.update { it.copy(organisms = r.data.results) } }
     }.let { }
+
+    /** Loads S0, X0, T (+ organism kinetics, duration) of the batch; the caller applies the field values. */
+    fun useBatch(batchId: Int, apply: (Map<String, String>, String) -> Unit) {
+        viewModelScope.launch {
+            val b = _s.value.batches.firstOrNull { it.id == batchId }
+            if (b == null) { _s.update { it.copy(useBatchError = "Choose a measured batch first.", useBatchNote = null) }; return@launch }
+            val o = _s.value.organisms.firstOrNull { it.id == b.organismRef }
+            val samples = (repo.samples(batchId) as? ApiResult.Success)?.data
+            val last = samples?.results?.maxOfOrNull { it.timeH } ?: 0.0
+            val note = "Loaded from batch ${b.batchCode}: S0 ${fmtParam(b.s0)} g/L, X0 ${fmtParam(b.x0)} g/L, T ${fmtParam(b.targetTemperature)} °C" +
+                (o?.let { "; ${it.name} typical kinetics (not fitted)" } ?: "") + (if (last > 0) "; duration ${Math.ceil(last).toInt()} h to cover ${samples?.count} sample(s)" else "") +
+                ". Samples are overlaid as dots after you run the simulation (extended model)."
+            _s.update { it.copy(useBatchNote = note, useBatchError = null) }
+            apply(batchFillValues(b, o, last), "extended")
+        }
+    }
 
     fun simulate(body: Map<String, Any>) {
         viewModelScope.launch {
@@ -246,6 +281,15 @@ fun TwinScreen(vm: TwinViewModel = hiltViewModel()) {
             "Measured batch", batchId, listOf("" to "None (use parameters)") + s.batches.map { it.id.toString() to "${it.batchCode} – ${it.name}" },
             "twin_batch_dropdown", onSelect = { batchId = it },
         )
+        OutlinedButton(onClick = {
+            vm.useBatch(batchId.toIntOrNull() ?: -1) { vals, m ->
+                preset = ""; presetBase = null; presetModel = null
+                TWIN_FIELDS.forEach { values[it.key] = it.default }; ADV_FIELDS.forEach { values[it.key] = it.default }
+                vals.forEach { (k, v) -> values[k] = v }; model = m; advanced = true
+            }
+        }, modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("twin_use_batch_btn")) { Text("Use this batch", color = TealPrimary) }
+        s.useBatchNote?.let { LegendText(it, tag = "twin_use_batch_text") }
+        s.useBatchError?.let { FeroviaErrorBanner(it, "twin_use_batch_error_banner") }
         if (batchId.isNotEmpty()) LegendText("Initial conditions and temperature follow the batch's recorded readings (extended model); recorded samples are overlaid on the curves. pH and DO are not used.", tag = "twin_batch_note_text")
 
         TWIN_FIELDS.forEach { f ->

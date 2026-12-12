@@ -7,6 +7,12 @@ data class BatchDto(
     @SerializedName("batch_code") val batchCode: String = "",
     val name: String = "",
     val organism: String = "",
+    @SerializedName("organism_ref") val organismRef: Int? = null,
+    @SerializedName("substrate_name") val substrateName: String = "",
+    @SerializedName("s0_g_l") val s0: Double = 0.0,
+    @SerializedName("x0_g_l") val x0: Double = 0.0,
+    val mode: String = "batch",
+    val phase: String? = null,
     val status: String = "planned",
     @SerializedName("volume_liters") val volumeLiters: Double = 0.0,
     @SerializedName("target_temperature") val targetTemperature: Double = 0.0,
@@ -37,6 +43,12 @@ data class BatchRequest(
     @SerializedName("biomass_concentration") val biomassConcentration: Double,
     @SerializedName("product_yield") val productYield: Double,
     val notes: String,
+    // null = not sent (the backend keeps / derives its default)
+    @SerializedName("organism_ref") val organismRef: Int? = null,
+    @SerializedName("substrate_name") val substrateName: String? = null,
+    @SerializedName("s0_g_l") val s0: Double? = null,
+    @SerializedName("x0_g_l") val x0: Double? = null,
+    val mode: String? = null,
 )
 
 data class TempTrendPoint(
@@ -148,6 +160,10 @@ data class AlertDto(
     val message: String = "",
     val recommendation: String = "",
     @SerializedName("is_read") val isRead: Boolean = false,
+    val state: String = "",
+    val occurrences: Int = 1,
+    @SerializedName("last_seen_at") val lastSeenAt: String? = null,
+    @SerializedName("last_time_h") val lastTimeH: Double? = null,
 )
 
 data class UnreadCountResponse(
@@ -183,6 +199,8 @@ data class BatchKpisDto(
     @SerializedName("check_data_reasons") val checkDataReasons: List<String> = emptyList(),
     @SerializedName("biomass_estimated") val biomassEstimated: Boolean = false,
     val frozen: Boolean = false,
+    val samples: Int = 0,
+    @SerializedName("theoretical_yps") val theoreticalYps: Double? = null,
 )
 
 data class BatchSpecDto(
@@ -305,4 +323,57 @@ data class TwinV2Dto(
     val measured: TwinMeasured? = null,
     val fit: TwinFit? = null,
     val parameters: Map<String, Any?> = emptyMap(),
+)
+
+
+// ---- organisms, samples, per-batch KPIs (GET /api/organisms/, /api/batches/<id>/samples/, /api/batches/<id>/kpis/) ----
+data class OrganismDto(
+    val id: Int = 0,
+    val name: String = "",
+    @SerializedName("oxygen_requirement") val oxygenRequirement: String = "",
+    @SerializedName("t_min") val tMin: Double = 0.0,
+    @SerializedName("t_opt") val tOpt: Double = 0.0,
+    @SerializedName("t_max") val tMax: Double = 0.0,
+    @SerializedName("ph_min") val phMin: Double = 0.0,
+    @SerializedName("ph_opt") val phOpt: Double = 0.0,
+    @SerializedName("ph_max") val phMax: Double = 0.0,
+    @SerializedName("do_min") val doMin: Double = 0.0,
+    @SerializedName("do_alerts") val doAlerts: Boolean = true,
+    @SerializedName("mu_max") val muMax: Double = 0.0,
+    val ks: Double = 0.0,
+    val yxs: Double = 0.0,
+    val ypx: Double = 0.0,
+    val kd: Double = 0.0,
+    val m: Double = 0.0,
+    val b: Double = 0.0,
+    @SerializedName("lag_lambda") val lagLambda: Double = 0.0,
+    @SerializedName("product_name") val productName: String = "",
+)
+
+data class SampleDto(
+    val id: Int = 0,
+    @SerializedName("time_h") val timeH: Double = 0.0,
+    @SerializedName("biomass_value") val biomassValue: Double? = null,
+    @SerializedName("biomass_estimated") val biomassEstimated: Boolean = false,
+    @SerializedName("od600") val od600: Double? = null,
+    @SerializedName("substrate_g_l") val substrateGL: Double? = null,
+    @SerializedName("product_g_l") val productGL: Double? = null,
+)
+
+data class SamplesResponse(
+    val count: Int = 0,
+    val results: List<SampleDto> = emptyList(),
+)
+
+data class SampleRequest(
+    @SerializedName("time_h") val timeH: Double,
+    @SerializedName("biomass_g_l") val biomassGL: Double? = null,
+    val od600: Double? = null,
+    @SerializedName("biomass_method") val biomassMethod: String? = null,
+    @SerializedName("substrate_g_l") val substrateGL: Double? = null,
+    @SerializedName("product_g_l") val productGL: Double? = null,
+)
+
+data class BatchKpiResponse(
+    val kpis: BatchKpisDto = BatchKpisDto(),
 )

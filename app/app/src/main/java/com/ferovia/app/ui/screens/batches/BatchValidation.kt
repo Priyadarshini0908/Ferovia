@@ -17,6 +17,46 @@ val BATCH_NUM_FIELDS = listOf(
     NumField("yield", "Product titre (g/L), derived from samples (read-only)", 0.0, 500.0, "0"),
 )
 
+/** Science fields added with the organism-aware model: initial substrate and biomass (units in the label). */
+val BATCH_SCI_FIELDS = listOf(
+    NumField("s0", "Initial substrate S0 (g/L)", 0.0, 1000.0, "20"),
+    NumField("x0", "Initial biomass X0 (g/L)", 0.0, 500.0, "1"),
+)
+
+val BATCH_MODES = listOf("batch" to "Batch", "fed-batch" to "Fed-batch (not modelled)")
+
+/** Sample entry: key, label with unit, min, max, required. */
+data class SampleField(val key: String, val label: String, val min: Double, val max: Double, val required: Boolean = false)
+
+val SAMPLE_FIELDS = listOf(
+    SampleField("time_h", "Time (h)", 0.0, 5000.0, true),
+    SampleField("biomass_g_l", "Biomass (g DCW/L)", 0.0, 500.0),
+    SampleField("od600", "OD600 (AU, → estimated biomass)", 0.0, 1000.0),
+    SampleField("substrate_g_l", "Substrate (g/L)", 0.0, 1000.0),
+    SampleField("product_g_l", "Product (g/L)", 0.0, 500.0),
+)
+
+sealed class SampleResult {
+    data class Ok(val request: com.ferovia.app.data.remote.dto.SampleRequest) : SampleResult()
+    data class Invalid(val message: String) : SampleResult()
+}
+
+/** Validates the add-sample form; an OD600-only entry is sent with method OD600 (the backend marks the biomass "estimated"). */
+fun validateSample(values: Map<String, String>): SampleResult {
+    val d = mutableMapOf<String, Double>()
+    for (f in SAMPLE_FIELDS) {
+        val raw = values[f.key]?.trim().orEmpty()
+        if (raw.isEmpty()) { if (f.required) return SampleResult.Invalid("${f.label} is required."); continue }
+        val v = raw.toDoubleOrNull() ?: return SampleResult.Invalid("${f.label} must be a number.")
+        if (v < f.min || v > f.max) return SampleResult.Invalid("${f.label} must be between ${f.min} and ${f.max}.")
+        d[f.key] = v
+    }
+    if (listOf("biomass_g_l", "od600", "substrate_g_l", "product_g_l").all { d[it] == null })
+        return SampleResult.Invalid("Enter at least one of biomass, OD600, substrate or product.")
+    val method = when { d["biomass_g_l"] != null -> "DCW"; d["od600"] != null -> "OD600"; else -> null }
+    return SampleResult.Ok(com.ferovia.app.data.remote.dto.SampleRequest(d["time_h"]!!, d["biomass_g_l"], d["od600"], method, d["substrate_g_l"], d["product_g_l"]))
+}
+
 sealed class FormResult {
     data class Ok(val request: BatchRequest) : FormResult()
     data class Invalid(val message: String) : FormResult()
@@ -24,6 +64,7 @@ sealed class FormResult {
 
 fun validateBatchForm(
     code: String, name: String, organism: String, status: String, notes: String, nums: Map<String, String>,
+    substrateName: String = "", mode: String = "batch", organismRef: Int? = null,
 ): FormResult {
     if (code.isBlank()) return FormResult.Invalid("Batch code is required.")
     if (code.trim().length > 40) return FormResult.Invalid("Batch code must be at most 40 characters.")
@@ -36,11 +77,21 @@ fun validateBatchForm(
         if (d < f.min || d > f.max) return FormResult.Invalid("${f.label} must be between ${f.min} and ${f.max}.")
         v[f.key] = d
     }
+    // S0 / X0 are optional for callers that do not collect them (the backend then derives them from the current values)
+    val sci = mutableMapOf<String, Double>()
+    for (f in BATCH_SCI_FIELDS) {
+        val raw = nums[f.key]?.trim().orEmpty()
+        if (raw.isEmpty()) continue
+        val d = raw.toDoubleOrNull() ?: return FormResult.Invalid("${f.label} must be a number.")
+        if (d < f.min || d > f.max) return FormResult.Invalid("${f.label} must be between ${f.min} and ${f.max}.")
+        sci[f.key] = d
+    }
     return FormResult.Ok(
         BatchRequest(
             code.trim(), name.trim(), organism.trim(), status,
             v["volume"]!!, v["target_temp"]!!, v["current_temp"]!!, v["target_ph"]!!, v["current_ph"]!!,
             v["do"]!!, v["substrate"]!!, v["biomass"]!!, v["yield"]!!, notes.trim(),
+            organismRef, substrateName.trim(), sci["s0"], sci["x0"], mode,
         )
     )
 }

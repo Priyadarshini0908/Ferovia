@@ -6,7 +6,12 @@ import androidx.lifecycle.viewModelScope
 import com.ferovia.app.data.local.TokenDataStore
 import com.ferovia.app.data.local.UserSession
 import com.ferovia.app.data.remote.dto.BatchDto
+import com.ferovia.app.data.remote.dto.AlertDto
+import com.ferovia.app.data.remote.dto.BatchKpisDto
 import com.ferovia.app.data.remote.dto.BatchRequest
+import com.ferovia.app.data.remote.dto.OrganismDto
+import com.ferovia.app.data.remote.dto.SampleDto
+import com.ferovia.app.data.remote.dto.SampleRequest
 import com.ferovia.app.data.repository.ApiResult
 import com.ferovia.app.data.repository.FeroviaRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -81,6 +86,12 @@ data class BatchDetailState(
     val batch: BatchDto? = null,
     val message: String? = null,
     val deleted: Boolean = false,
+    val samples: List<SampleDto> = emptyList(),
+    val kpis: BatchKpisDto? = null,
+    val openAlerts: List<AlertDto> = emptyList(),
+    val sampleError: String? = null,
+    val sampleSaving: Boolean = false,
+    val sampleAdded: Int = 0,
 )
 
 @HiltViewModel
@@ -102,7 +113,25 @@ class BatchDetailViewModel @Inject constructor(
             is ApiResult.Success -> _s.update { it.copy(loading = false, batch = r.data) }
             is ApiResult.Error -> _s.update { it.copy(loading = false, error = r.message) }
         }
+        loadScience()
     } }
+
+    /** Samples, KPIs and open alerts; failures here never hide the batch itself. */
+    private suspend fun loadScience() {
+        (repo.samples(id) as? ApiResult.Success)?.let { r -> _s.update { it.copy(samples = r.data.results) } }
+        (repo.batchKpis(id) as? ApiResult.Success)?.let { r -> _s.update { it.copy(kpis = r.data.kpis) } }
+        (repo.batchAlerts(id) as? ApiResult.Success)?.let { r -> _s.update { it.copy(openAlerts = r.data.results) } }
+    }
+
+    fun addSample(req: SampleRequest) { viewModelScope.launch {
+        _s.update { it.copy(sampleSaving = true, sampleError = null) }
+        when (val r = repo.addSample(id, req)) {
+            is ApiResult.Success -> { _s.update { it.copy(sampleSaving = false, sampleAdded = it.sampleAdded + 1) }; load() }
+            is ApiResult.Error -> _s.update { it.copy(sampleSaving = false, sampleError = r.message) }
+        }
+    } }
+
+    fun sampleFail(message: String) = _s.update { it.copy(sampleError = message) }
 
     fun delete() { viewModelScope.launch {
         when (val r = repo.deleteBatch(id)) {
@@ -125,6 +154,7 @@ data class BatchFormState(
     val error: String? = null,
     val saved: Boolean = false,
     val initial: BatchDto? = null,
+    val organisms: List<OrganismDto> = emptyList(),
 )
 
 @HiltViewModel
@@ -137,6 +167,9 @@ class BatchFormViewModel @Inject constructor(
     val state: StateFlow<BatchFormState> = _s.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            (repo.organisms() as? ApiResult.Success)?.let { r -> _s.update { it.copy(organisms = r.data.results) } }
+        }
         editId?.let { id -> viewModelScope.launch {
             when (val r = repo.batch(id)) {
                 is ApiResult.Success -> _s.update { it.copy(loading = false, initial = r.data) }

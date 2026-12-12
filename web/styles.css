@@ -56,3 +56,5 @@ img.banner{display:block;width:100%;max-width:640px;height:auto;object-fit:conta
 .card,.kpi,.btn{transition:transform .15s,box-shadow .2s}.kpi:hover,.card:hover{transform:translateY(-1px)}
 .shell>*{animation:fadein .28s ease both}@keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.shell>*{animation:none}*{transition:none!important}}
+
+.tbl{width:100%;border-collapse:collapse;font-size:13px}.tbl th,.tbl td{text-align:right;padding:6px 8px;border-bottom:1px solid rgba(148,163,184,.25)}.tbl th:first-child,.tbl td:first-child{text-align:left}

@@ -112,6 +112,12 @@ class FeroviaRepository @Inject constructor(
         )
     }
 
+    suspend fun organisms() = cachedCall("organisms", object : TypeToken<PaginatedResponse<OrganismDto>>() {}.type, "Failed to load organisms.") { api.organisms() }
+    suspend fun samples(id: Int) = call("Failed to load samples.") { api.samples(id) }
+    suspend fun addSample(id: Int, b: SampleRequest) = call("Failed to add sample.") { api.addSample(id, b) }
+    suspend fun batchKpis(id: Int) = call("Failed to load KPIs.") { api.batchKpis(id) }
+    suspend fun batchAlerts(id: Int) = call("Failed to load alerts.") { api.batchAlerts(id) }
+
     suspend fun batch(id: Int) = call("Failed to load batch.") { api.getBatch(id) }
     suspend fun createBatch(b: BatchRequest) = call("Failed to create batch.") { api.createBatch(b) }
     suspend fun updateBatch(id: Int, b: BatchRequest) = call("Failed to update batch.") { api.updateBatch(id, b) }
