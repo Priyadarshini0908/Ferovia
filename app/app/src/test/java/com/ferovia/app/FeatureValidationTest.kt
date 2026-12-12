@@ -165,10 +165,18 @@ class ReportDownloadTest {
         assertEquals("http://10.0.2.2:8000/api/batches/1/report.pdf", com.ferovia.app.ui.screens.batches.reportUrl("http://10.0.2.2:8000", 1))
     }
 
+    @Test fun request_carriesBearerTokenAndAcceptsPdf() {
+        val r = com.ferovia.app.ui.screens.batches.buildReportRequest("https://x.onrender.com/api/batches/7/report.pdf", "tok123")
+        assertEquals("Bearer tok123", r.header("Authorization"))   // the DownloadManager request had no header: HTTP 401
+        assertEquals("application/pdf", r.header("Accept"))
+        assertEquals("GET", r.method)
+        assertEquals("https://x.onrender.com/api/batches/7/report.pdf", r.url.toString())
+    }
+
     @Test fun fileName_isSanitised() {
-        assertEquals("ferovia-report-FERM-2026-001.pdf", com.ferovia.app.ui.screens.batches.reportFileName("FERM-2026-001"))
-        assertEquals("ferovia-report-A_b_x_.._y.pdf", com.ferovia.app.ui.screens.batches.reportFileName("A<b>&\"x\"/../y"))
-        assertEquals("ferovia-report-batch.pdf", com.ferovia.app.ui.screens.batches.reportFileName("   "))
+        assertEquals("Ferovia_FERM-2026-001_report.pdf", com.ferovia.app.ui.screens.batches.reportFileName("FERM-2026-001"))
+        assertEquals("Ferovia_A_b_x_.._y_report.pdf", com.ferovia.app.ui.screens.batches.reportFileName("A<b>&\"x\"/../y"))
+        assertEquals("Ferovia_batch_report.pdf", com.ferovia.app.ui.screens.batches.reportFileName("   "))
     }
 
     @Test fun everyRoleSeesTheDownloadButton_butOnlyWritersSeeEditControls() {

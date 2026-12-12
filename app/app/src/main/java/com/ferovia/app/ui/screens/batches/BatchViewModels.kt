@@ -94,6 +94,7 @@ data class BatchDetailState(
     val sampleAdded: Int = 0,
     val reportMessage: String? = null,
     val reportError: String? = null,
+    val reportBusy: Boolean = false,
 )
 
 @HiltViewModel
@@ -101,6 +102,7 @@ class BatchDetailViewModel @Inject constructor(
     private val repo: FeroviaRepository,
     handle: SavedStateHandle,
     private val tokenStore: TokenDataStore,
+    private val http: okhttp3.OkHttpClient,
 ) : ViewModel() {
     private val id: Int = handle.get<Int>("id") ?: 0
     private val tokens = tokenStore
@@ -126,19 +128,34 @@ class BatchDetailViewModel @Inject constructor(
         (repo.batchAlerts(id) as? ApiResult.Success)?.let { r -> _s.update { it.copy(openAlerts = r.data.results) } }
     }
 
-    /** Pings the API first (a 401 refreshes the token), then hands the fresh token to the caller for DownloadManager. */
-    fun prepareReport(onReady: (token: String) -> Unit) { viewModelScope.launch {
-        _s.update { it.copy(reportMessage = null, reportError = null) }
-        when (val r = repo.batch(id)) {
-            is ApiResult.Success -> onReady(tokenStore.currentSession().accessToken)
-            is ApiResult.Error -> _s.update { it.copy(reportError = r.message) }
+    /**
+     * Generates the report through the app's authenticated OkHttp client (JWT interceptor + refresh authenticator, 75 s read timeout
+     * for the ~23 s generation), saves it to Downloads as Ferovia_<code>_report.pdf and opens it. [open] runs on the main thread.
+     */
+    fun downloadReport(ctx: android.content.Context, apiBase: String, batchCode: String, open: (android.net.Uri) -> Boolean) {
+        if (_s.value.reportBusy) return
+        viewModelScope.launch {
+            _s.update { it.copy(reportMessage = null, reportError = null, reportBusy = true) }
+            // A cheap authenticated call first: a 401 here refreshes the token before the long download.
+            (repo.batch(id) as? ApiResult.Error)?.let { e -> _s.update { it.copy(reportBusy = false, reportError = e.message) }; return@launch }
+            val name = reportFileName(batchCode)
+            val outcome: Pair<android.net.Uri?, String?> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                try {
+                    http.newCall(buildReportRequest(reportUrl(apiBase, id), tokenStore.currentSession().accessToken)).execute().use { resp ->
+                        val body = resp.body
+                        when {
+                            !resp.isSuccessful -> null to "Report failed (HTTP ${resp.code}). Please try again."
+                            body == null -> null to "The server sent an empty report."
+                            else -> savePdfToDownloads(ctx, name, body.byteStream()).let { u -> if (u == null) null to "Could not save the report to Downloads." else u to null }
+                        }
+                    }
+                } catch (e: Exception) { null to "Report download failed: ${e.message ?: "network error"}" }
+            }
+            val (uri, err) = outcome
+            if (uri == null) { _s.update { it.copy(reportBusy = false, reportError = err) }; return@launch }
+            val opened = open(uri)
+            _s.update { it.copy(reportBusy = false, reportMessage = if (opened) "Saved to Downloads as $name and opened." else "Saved to Downloads. Install a PDF viewer to open it.") }
         }
-    } }
-
-    fun reportStarted() = _s.update { it.copy(reportMessage = "Report is downloading to your Downloads folder.", reportError = null) }
-    fun reportOpened(opened: Boolean) = _s.update {
-        if (opened) it.copy(reportMessage = "Report saved to Downloads and opened.")
-        else it.copy(reportMessage = "Report saved to Downloads. No PDF viewer was found to open it.")
     }
 
     fun addSample(req: SampleRequest) { viewModelScope.launch {

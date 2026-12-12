@@ -169,13 +169,13 @@ fun BatchDetailScreen(
         s.reportMessage?.let { Text(it, color = StatusSuccess, modifier = Modifier.testTag("batch_detail_report_message_text")) }
         s.reportError?.let { FeroviaErrorBanner(it, "batch_detail_report_error_banner") }
         if (com.ferovia.app.ui.RolePolicy.canDownloadReport(session.role)) {
+            if (s.reportBusy) Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                androidx.compose.material3.CircularProgressIndicator(Modifier.size(22.dp).testTag("batch_detail_report_progress"), color = TealPrimary, strokeWidth = 2.dp)
+                Text("  Generating report (this can take up to a minute)…", color = TextSecondary, modifier = Modifier.testTag("batch_detail_report_progress_text"))
+            }
             OutlinedButton({
-                vm.prepareReport { token ->
-                    runCatching {
-                        downloadReport(ctx, reportUrl(BuildConfig.API_BASE_URL, b.id), token, reportFileName(b.batchCode)) { opened -> vm.reportOpened(opened) }
-                    }.onSuccess { vm.reportStarted() }.onFailure { vm.reportOpened(false) }
-                }
-            }, Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("batch_detail_report_btn")) {
+                vm.downloadReport(ctx, BuildConfig.API_BASE_URL, b.batchCode) { uri -> openPdf(ctx, uri) }
+            }, Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("batch_detail_report_btn"), enabled = !s.reportBusy) {
                 Text("Download report (PDF)", color = TealPrimary)
             }
         }
