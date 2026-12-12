@@ -145,7 +145,7 @@ data class AiRecommendRequest(
 data class AiRecommendResponse(
     val source: String = "fallback",
     val model: String = "",
-    @SerializedName("predicted_yield_gain_pct") val predictedYieldGainPct: Double = 0.0,
+    @SerializedName("predicted_yield_gain_pct") val predictedYieldGainPct: Double? = null,
     @SerializedName("risk_level") val riskLevel: String = "low",
     val summary: String = "",
     val recommendations: List<String> = emptyList(),

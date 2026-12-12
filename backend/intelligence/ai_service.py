@@ -20,7 +20,6 @@ def _deterministic_recommendation(metrics: dict, reason: str | None = None) -> d
     biomass = float(metrics.get("biomass_concentration", 2.0))
 
     recommendations = []
-    gain_pct = 4.0
     risk_level = "low"
 
     temp_delta = temp - target_temp
@@ -28,7 +27,6 @@ def _deterministic_recommendation(metrics: dict, reason: str | None = None) -> d
         recommendations.append(
             f"Stabilize temperature by {abs(temp_delta):.1f}°C toward {target_temp}°C to prevent enzyme denaturation."
         )
-        gain_pct += 3.5
         risk_level = "high" if abs(temp_delta) >= 3.0 else "medium"
     else:
         recommendations.append(f"Maintain current thermal setpoint near {target_temp}°C.")
@@ -38,7 +36,6 @@ def _deterministic_recommendation(metrics: dict, reason: str | None = None) -> d
         recommendations.append(
             f"Correct pH drift ({ph:.2f} -> {target_ph:.2f}) via automated acid/base PID dosing."
         )
-        gain_pct += 2.5
         if risk_level == "low":
             risk_level = "medium"
 
@@ -46,19 +43,18 @@ def _deterministic_recommendation(metrics: dict, reason: str | None = None) -> d
         recommendations.append(
             f"Increase agitation RPM and sparge airflow to raise dissolved oxygen from {do:.1f}% above 35%."
         )
-        gain_pct += 4.5
         risk_level = "high" if do < 20.0 else "medium"
 
     if substrate < 10.0 and biomass > 3.0:
         recommendations.append(
             f"Initiate fed-batch carbon feed pulse (residual substrate is low at {substrate:.1f} g/L)."
         )
-        gain_pct += 5.0
 
     result = {
         "source": "fallback",
         "model": "deterministic-rule-engine-v1",
-        "predicted_yield_gain_pct": round(min(gain_pct, 25.0), 1),
+        # Rule-based mode has no yield model, so it makes NO numeric gain claim (the old "gain_pct" was a made-up score).
+        "predicted_yield_gain_pct": None,
         "risk_level": risk_level,
         "summary": f"Deterministic bioprocess optimization analysis for {organism}.",
         "recommendations": recommendations,

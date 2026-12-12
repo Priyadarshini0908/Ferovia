@@ -27,6 +27,12 @@ def intel_users(db):
             full_name="Intel Operator",
             role=UserRole.OPERATOR,
         ),
+        "admin": User.objects.create_user(
+            email="i_admin@test.local",
+            password="StrongPassword!123",
+            full_name="Intel Admin",
+            role=UserRole.ADMIN,
+        ),
         "viewer": User.objects.create_user(
             email="i_viewer@test.local",
             password="StrongPassword!123",
@@ -98,23 +104,18 @@ def test_afie_rules_and_evaluate_with_rbac(api_client, intel_users, test_batch):
     assert rules_resp.status_code == status.HTTP_200_OK
     assert len(rules_resp.data["rules"]) == 4
 
-    # Viewer can evaluate read-only
-    eval_resp = api_client.post(
-        reverse("afie-evaluate"),
-        {"batch_id": test_batch.id, "create_alerts": False},
-        format="json",
-    )
-    assert eval_resp.status_code == status.HTTP_200_OK
-    assert eval_resp.data["overall_status"] == "critical"
-    assert eval_resp.data["findings_count"] >= 3
+    # Viewer cannot evaluate at all (server-side), with or without persisting alerts
+    for create in (False, True):
+        denied = api_client.post(reverse("afie-evaluate"), {"batch_id": test_batch.id, "create_alerts": create}, format="json")
+        assert denied.status_code == status.HTTP_403_FORBIDDEN
 
-    # Viewer cannot persist alerts
-    forbidden_resp = api_client.post(
-        reverse("afie-evaluate"),
-        {"batch_id": test_batch.id, "create_alerts": True},
-        format="json",
-    )
-    assert forbidden_resp.status_code == status.HTTP_403_FORBIDDEN
+    # Operator and Admin can evaluate read-only
+    for who in ("operator", "admin"):
+        api_client.force_authenticate(user=intel_users[who])
+        eval_resp = api_client.post(reverse("afie-evaluate"), {"batch_id": test_batch.id, "create_alerts": False}, format="json")
+        assert eval_resp.status_code == status.HTTP_200_OK
+        assert eval_resp.data["overall_status"] == "critical"
+        assert eval_resp.data["findings_count"] >= 3
 
     # Operator can persist alerts
     api_client.force_authenticate(user=intel_users["operator"])
@@ -175,7 +176,7 @@ def test_alerts_list_filter_unread_and_mark_read(api_client, intel_users, test_b
 @pytest.mark.django_db
 def test_ai_recommend_fallback_when_api_key_missing(api_client, intel_users, test_batch, settings):
     settings.ANTHROPIC_API_KEY = ""
-    api_client.force_authenticate(user=intel_users["viewer"])
+    api_client.force_authenticate(user=intel_users["operator"])
     resp = api_client.post(
         reverse("ai-recommend"),
         {"batch_id": test_batch.id},
@@ -183,6 +184,7 @@ def test_ai_recommend_fallback_when_api_key_missing(api_client, intel_users, tes
     )
     assert resp.status_code == status.HTTP_200_OK
     assert resp.data["source"] == "fallback"
+    assert resp.data["predicted_yield_gain_pct"] is None   # rule-based mode makes no numeric yield claim
     assert resp.data["risk_level"] == "high"
     assert len(resp.data["recommendations"]) >= 1
 
@@ -191,7 +193,7 @@ def test_ai_recommend_fallback_when_api_key_missing(api_client, intel_users, tes
 def test_ai_recommend_claude_success_and_error_fallback(api_client, intel_users, test_batch, settings):
     settings.ANTHROPIC_API_KEY = "test-placeholder-key"
     settings.ANTHROPIC_MODEL = "claude-3-5-sonnet-latest"
-    api_client.force_authenticate(user=intel_users["viewer"])
+    api_client.force_authenticate(user=intel_users["operator"])
 
     fake_json = (
         '{"predicted_yield_gain_pct": 11.5, "risk_level": "medium", '
@@ -225,3 +227,20 @@ def test_openapi_schema_and_docs_endpoints(api_client):
 
     docs_resp = api_client.get(reverse("swagger-ui"))
     assert docs_resp.status_code == status.HTTP_200_OK
+
+
+@pytest.mark.django_db
+def test_ai_recommend_rbac_viewer_403_operator_admin_200(api_client, intel_users, test_batch, settings):
+    settings.ANTHROPIC_API_KEY = ""
+    api_client.force_authenticate(user=intel_users["viewer"])
+    assert api_client.post(reverse("ai-recommend"), {"batch_id": test_batch.id}, format="json").status_code == status.HTTP_403_FORBIDDEN
+    for who in ("operator", "admin"):
+        api_client.force_authenticate(user=intel_users[who])
+        assert api_client.post(reverse("ai-recommend"), {"batch_id": test_batch.id}, format="json").status_code == status.HTTP_200_OK
+    api_client.force_authenticate(user=None)
+    assert api_client.post(reverse("ai-recommend"), {}, format="json").status_code == status.HTTP_401_UNAUTHORIZED
+
+
+@pytest.mark.django_db
+def test_afie_evaluate_unauthenticated_401(api_client):
+    assert api_client.post(reverse("afie-evaluate"), {}, format="json").status_code == status.HTTP_401_UNAUTHORIZED

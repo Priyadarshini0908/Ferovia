@@ -121,7 +121,7 @@ fun AfieScreen(vm: AfieViewModel = hiltViewModel()) {
         s.aiError?.let { FeroviaErrorBanner(it, "afie_ai_error_banner") }
         s.ai?.let { a ->
             Text("Source: ${a.source}", color = TealPrimary, modifier = Modifier.testTag("afie_ai_source_text"))
-            Text("Risk: ${a.riskLevel} • Predicted gain: ${a.predictedYieldGainPct}%", color = TextPrimary, modifier = Modifier.testTag("afie_ai_summary_text"))
+            Text("Risk: ${a.riskLevel} • " + (a.predictedYieldGainPct?.let { "Model-estimated gain: $it%" } ?: "Predicted gain: not estimated (rule-based mode has no yield model)"), color = TextPrimary, modifier = Modifier.testTag("afie_ai_summary_text"))
             a.recommendations.forEachIndexed { i, r ->
                 Text("• $r", color = TextSecondary, modifier = Modifier.testTag("afie_ai_rec_${i}_text"))
             }

@@ -91,6 +91,6 @@ def test_viewer_cannot_write_anything_the_ui_hides(api_client, users):
     assert api_client.post(reverse("batch-list"), {"batch_code": "V", "name": "n", "organism": "x"}, format="json").status_code == 403
     assert api_client.post(reverse("afie-evaluate-batch", args=[1]), {}, format="json").status_code == 403
     assert api_client.post(reverse("alert-mark-read", args=[1])).status_code == 403
-    # NOTE: stateless AFIE evaluate and AI recommend are deliberately open to Viewers on the server (existing, tested
-    # behaviour); the apps hide those buttons for Viewers, so there it is a UI-level restriction only.
+    assert api_client.post(reverse("afie-evaluate"), {}, format="json").status_code == 403
+    assert api_client.post(reverse("ai-recommend"), {}, format="json").status_code == 403
     assert api_client.post(reverse("organism-list"), {}, format="json").status_code == 403

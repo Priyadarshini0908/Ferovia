@@ -272,15 +272,20 @@ def main():
 
     # ---- AFIE + AI ----
     afie = {"current_temperature": 45, "target_temperature": 30, "current_ph": 5.5, "target_ph": 5.5, "dissolved_oxygen": 45, "elapsed_hours": 0}
-    r = check("afie evaluate", "POST", "api/afie/evaluate/", V, json=afie)
+    check("afie evaluate (viewer -> 403)", "POST", "api/afie/evaluate/", V, expect=(403,), json=afie)
+    r = check("afie evaluate (operator)", "POST", "api/afie/evaluate/", O, json=afie)
     if r:
         rec("afie finds temperature deviation", r.json()["findings_count"] >= 1 and r.json()["overall_status"] != "nominal", r.json())
-    check("afie invalid -> 400", "POST", "api/afie/evaluate/", V, expect=(400,), json={**afie, "current_ph": 99})
-    r = check("ai recommend", "POST", "api/ai/recommend/", V, timeout=120, json={
+    check("afie invalid -> 400", "POST", "api/afie/evaluate/", O, expect=(400,), json={**afie, "current_ph": 99})
+    ai_body = {
         "organism": "Saccharomyces cerevisiae", "current_temperature": 33, "target_temperature": 30, "current_ph": 5.2, "target_ph": 5.5,
-        "dissolved_oxygen": 40, "substrate_concentration": 20, "biomass_concentration": 2.5})
+        "dissolved_oxygen": 40, "substrate_concentration": 20, "biomass_concentration": 2.5}
+    check("ai recommend (viewer -> 403)", "POST", "api/ai/recommend/", V, expect=(403,), json=ai_body)
+    r = check("ai recommend (operator)", "POST", "api/ai/recommend/", O, timeout=120, json=ai_body)
     if r:
         rec("ai response has source/risk/recommendations", all(k in r.json() for k in ("source", "risk_level", "recommendations")), list(r.json()))
+        if r.json().get("source") == "fallback":
+            rec("ai fallback makes no numeric gain claim", r.json().get("predicted_yield_gain_pct") is None, r.json().get("predicted_yield_gain_pct"))
 
     # ---- alerts ----
     r = check("alerts list", "GET", "api/alerts/", V)

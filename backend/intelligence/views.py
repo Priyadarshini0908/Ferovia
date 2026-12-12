@@ -78,7 +78,7 @@ class AfieRulesView(APIView):
 class AfieEvaluateView(APIView):
     """Evaluate batch or ad-hoc telemetry against AFIE rules."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsOperatorOrAdmin]
     serializer_class = AfieEvaluateSerializer
 
     def post(self, request):
@@ -140,7 +140,7 @@ class AfieEvaluateView(APIView):
 class AiRecommendView(APIView):
     """Generate AI yield recommendations via Claude API or deterministic fallback."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsOperatorOrAdmin]
     serializer_class = AiRecommendSerializer
 
     def post(self, request):

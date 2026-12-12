@@ -827,7 +827,7 @@
           try {
             const o = p.out, r = await api.afie({ current_temperature: o.current_temp, target_temperature: o.target_temp, current_ph: o.current_ph, target_ph: o.target_ph, dissolved_oxygen: o.do, elapsed_hours: o.elapsed });
             res.replaceChildren(h("h2", T("afie_overall_text"), `Overall: ${r.overall_status} (${r.findings_count} findings)`),
-              r.findings.map((f, i) => h("div", { class: "card", style: "margin-bottom:8px", ...T(`afie_finding_${i}_card`) }, sevChip(f.severity, `afie_finding_${i}_severity_text`),
+              ...r.findings.map((f, i) => h("div", { class: "card", style: "margin-bottom:8px", ...T(`afie_finding_${i}_card`) }, sevChip(f.severity, `afie_finding_${i}_severity_text`),
                 h("div", T(`afie_finding_${i}_title_text`), f.title), h("div", { class: "muted" }, f.recommendation))));
           } catch (x) { res.replaceChildren(errBox(x.message, "afie_error_banner")); } finally { e.target.disabled = false; }
         } }, "Evaluate"))),
@@ -838,8 +838,8 @@
           e.target.disabled = true; ai.replaceChildren(spinner("afie_ai_loading_indicator"));
           try {
             const o = p.out, a = await api.ai({ organism: val("af_org").trim() || "Saccharomyces cerevisiae", current_temperature: o.current_temp, target_temperature: o.target_temp, current_ph: o.current_ph, target_ph: o.target_ph, dissolved_oxygen: o.do, substrate_concentration: 20, biomass_concentration: 2.5 });
-            ai.replaceChildren(h("div", { style: "color:#2DD4BF", ...T("afie_ai_source_text") }, "Source: " + a.source), h("div", T("afie_ai_summary_text"), `Risk: ${a.risk_level} • Predicted gain: ${a.predicted_yield_gain_pct}%`),
-              h("p", { class: "muted" }, a.summary), a.recommendations.map((r, i) => h("div", { class: "muted", ...T(`afie_ai_rec_${i}_text`) }, "• " + r)));
+            ai.replaceChildren(h("div", { style: "color:#2DD4BF", ...T("afie_ai_source_text") }, "Source: " + a.source), h("div", T("afie_ai_summary_text"), `Risk: ${a.risk_level} • ` + (a.predicted_yield_gain_pct == null ? "Predicted gain: not estimated (rule-based mode has no yield model)" : `Model-estimated gain: ${a.predicted_yield_gain_pct}%`)),
+              h("p", { class: "muted" }, a.summary), ...a.recommendations.map((r, i) => h("div", { class: "muted", ...T(`afie_ai_rec_${i}_text`) }, "• " + r)));
           } catch (x) { ai.replaceChildren(errBox(x.message, "afie_ai_error_banner")); } finally { e.target.disabled = false; }
         } }, "Get AI recommendation"))), ai);
   };

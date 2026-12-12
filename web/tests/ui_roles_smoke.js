@@ -66,6 +66,13 @@ async function session(role) {
   check("operator: My batches section", await s.until(() => s.$("dashboard_my_batches_title_text")));
   s.w.location.hash = "#/batches"; await s.until(() => s.$("batches_add_btn"));
   check("operator: Add + Import CSV", !!s.$("batches_add_btn") && !!s.$("batches_import_csv_btn"));
+  s.w.location.hash = "#/afie"; await s.until(() => s.$("afie_evaluate_btn"));
+  s.set("afie_current_temp_input", "36"); s.set("afie_do_input", "10"); s.click("afie_evaluate_btn");
+  check("AFIE: findings rendered as cards", await s.until(() => s.$("afie_finding_0_card")));
+  s.click("afie_ai_btn"); await s.until(() => s.$("afie_ai_summary_text"));
+  check("AFIE page never shows [object ...]", !/\[object/.test(s.w.document.body.textContent));
+  check("AFIE: recommendations listed as text", !!s.$("afie_ai_rec_0_text"));
+  check("AFIE fallback shows no invented gain", s.$("afie_ai_source_text").textContent !== "Source: fallback" || /not estimated/.test(s.$("afie_ai_summary_text").textContent), s.$("afie_ai_summary_text").textContent);
   s.w.location.hash = "#/profile"; await s.until(() => s.$("profile_summary_card"));
   check("operator profile: no user management", !s.$("profile_admin_users_card") && !s.$("profile_organisms_btn"));
   check("operator profile: capabilities mention samples", [...s.w.document.querySelectorAll('[data-testid^="profile_capability_"]')].some((e) => /samples/.test(e.textContent)));
