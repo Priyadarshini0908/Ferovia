@@ -58,3 +58,4 @@ img.banner{display:block;width:100%;max-width:640px;height:auto;object-fit:conta
 @media(prefers-reduced-motion:reduce){.shell>*{animation:none}*{transition:none!important}}
 
 .tbl{width:100%;border-collapse:collapse;font-size:13px}.tbl th,.tbl td{text-align:right;padding:6px 8px;border-bottom:1px solid rgba(148,163,184,.25)}.tbl th:first-child,.tbl td:first-child{text-align:left}
+.readonly{background:rgba(56,189,248,.12);border:1px solid #38BDF8;color:#BAE6FD;border-radius:12px;padding:8px 12px;margin:8px 0}

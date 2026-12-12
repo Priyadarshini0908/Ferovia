@@ -87,13 +87,19 @@ class AuthRepository @Inject constructor(
         }
     }
 
-    suspend fun updateProfile(fullName: String, organization: String, bio: String): ApiResult<UserDto> {
+    suspend fun updateProfile(
+        fullName: String, organization: String, bio: String,
+        phone: String? = null, designation: String? = null, department: String? = null,
+    ): ApiResult<UserDto> {
         return try {
             val resp = api.updateProfile(
                 ProfileUpdateRequest(
                     fullName = fullName.trim(),
                     organization = organization.trim(),
                     bio = bio.trim(),
+                    phone = phone?.trim(),
+                    designation = designation?.trim(),
+                    department = department?.trim(),
                 )
             )
             if (resp.isSuccessful) {
@@ -135,6 +141,16 @@ class AuthRepository @Inject constructor(
             }
         } catch (e: Exception) {
             ApiResult.Error(e.localizedMessage ?: "Network error listing users.")
+        }
+    }
+
+    suspend fun updateEmployeeId(userId: Int, employeeId: String): ApiResult<UserDto> {
+        return try {
+            val resp = api.updateUser(userId, AdminUserUpdateRequest(employeeId = employeeId.trim()))
+            if (resp.isSuccessful && resp.body() != null) ApiResult.Success(resp.body()!!)
+            else ApiResult.Error(parseError(resp, "Unable to save employee ID."), resp.code())
+        } catch (e: Exception) {
+            ApiResult.Error(e.localizedMessage ?: "Network error saving employee ID.")
         }
     }
 

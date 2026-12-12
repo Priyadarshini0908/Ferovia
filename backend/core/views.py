@@ -111,6 +111,11 @@ class ProfileView(generics.RetrieveUpdateAPIView):
             return ProfileUpdateSerializer
         return UserSerializer
 
+    def update(self, request, *args, **kwargs):
+        # Only name/organization/bio/phone/designation/department are writable here; the reply is the full profile.
+        super().update(request, *args, **kwargs)
+        return Response(UserSerializer(request.user).data)
+
 
 class ChangePasswordView(APIView):
     """Allow authenticated users to change their password."""

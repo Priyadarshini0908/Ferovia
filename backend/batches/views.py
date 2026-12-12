@@ -70,6 +70,9 @@ class BatchViewSet(viewsets.ModelViewSet):
                 | Q(organism__icontains=search)
             )
 
+        if params.get("mine", "").strip().lower() in ("1", "true", "yes"):
+            queryset = queryset.filter(created_by=self.request.user)
+
         batch_status = params.get("status", "").strip()
         if batch_status:
             if batch_status not in BatchStatus.values:

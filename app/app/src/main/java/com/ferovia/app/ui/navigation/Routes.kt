@@ -21,6 +21,7 @@ sealed class Route(val path: String) {
     data object Afie : Route("afie")
     data object Alerts : Route("alerts")
     data object Profile : Route("profile")
+    data object Organisms : Route("organisms")
 }
 
 data class BottomNavItem(
@@ -33,7 +34,7 @@ data class BottomNavItem(
 val bottomNavItems = listOf(
     BottomNavItem(Route.Dashboard, "Dash", Icons.Filled.Dashboard, "nav_dashboard_tab"),
     BottomNavItem(Route.Batches, "Batches", Icons.Filled.Biotech, "nav_batches_tab"),
-    BottomNavItem(Route.DigitalTwin, "Twin", Icons.Filled.Science, "nav_digital_twin_tab"),
+    BottomNavItem(Route.DigitalTwin, "Simulator", Icons.Filled.Science, "nav_digital_twin_tab"),
     BottomNavItem(Route.Afie, "AFIE", Icons.Filled.Analytics, "nav_afie_tab"),
     BottomNavItem(Route.Alerts, "Alerts", Icons.Filled.Notifications, "nav_alerts_tab"),
     BottomNavItem(Route.Profile, "Profile", Icons.Filled.Person, "nav_profile_tab"),

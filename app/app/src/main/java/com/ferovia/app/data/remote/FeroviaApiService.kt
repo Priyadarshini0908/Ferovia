@@ -119,6 +119,12 @@ interface FeroviaApiService {
     @GET("api/alerts/")
     suspend fun batchAlerts(@Query("batch") batch: Int, @Query("state") state: String = "open"): Response<PaginatedResponse<AlertDto>>
 
+    @PATCH("api/organisms/{id}/")
+    suspend fun updateOrganism(@Path("id") id: Int, @Body body: Map<String, @JvmSuppressWildcards Any>): Response<OrganismDto>
+
+    @GET("api/batches/")
+    suspend fun myBatches(@Query("mine") mine: Boolean = true, @Query("page_size") pageSize: Int = 5): Response<PaginatedResponse<BatchDto>>
+
     @GET("api/organisms/")
     suspend fun organisms(): Response<PaginatedResponse<OrganismDto>>
 

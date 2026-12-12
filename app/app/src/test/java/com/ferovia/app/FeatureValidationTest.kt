@@ -103,3 +103,49 @@ class SampleAndScienceFormTest {
         assertNull(com.ferovia.app.ui.screens.twin.batchFillValues(b, null, 0.0)["mu_max"])
     }
 }
+
+class RolePolicyTest {
+    private val p = com.ferovia.app.ui.RolePolicy
+
+    @Test fun viewer_hasNoWriteControls() {
+        assertTrue(!p.canWrite("viewer")); assertTrue(p.isViewer("viewer"))
+        assertTrue(!p.canUseAfieAndAi("viewer")); assertTrue(!p.canManageUsers("viewer")); assertTrue(!p.canEditOrganisms("viewer"))
+    }
+
+    @Test fun viewer_navHasNoAfie_butSimulatorAndAlerts() {
+        val tags = p.navTags("viewer")
+        assertEquals(listOf("nav_dashboard_tab", "nav_batches_tab", "nav_digital_twin_tab", "nav_alerts_tab", "nav_profile_tab"), tags)
+    }
+
+    @Test fun operator_canWrite_butNotManageUsers() {
+        assertTrue(p.canWrite("operator")); assertTrue(p.canUseAfieAndAi("operator"))
+        assertTrue(!p.canManageUsers("operator")); assertTrue(!p.canEditOrganisms("operator"))
+        assertTrue(p.showsMyBatches("operator")); assertTrue("nav_afie_tab" in p.navTags("operator"))
+    }
+
+    @Test fun admin_hasEverything() {
+        assertTrue(p.canWrite("admin") && p.canManageUsers("admin") && p.canEditOrganisms("admin"))
+        assertTrue(!p.showsMyBatches("admin")); assertEquals(6, p.navTags("admin").size)
+    }
+
+    @Test fun unknownRole_isTreatedAsViewer() {
+        assertTrue(p.isViewer("")); assertTrue(!p.canWrite("superuser"))
+    }
+
+    @Test fun sessionCanWrite_matchesPolicy() {
+        listOf("viewer", "operator", "admin").forEach { r ->
+            assertEquals(p.canWrite(r), com.ferovia.app.data.local.UserSession(role = r).canWrite)
+        }
+    }
+
+    @Test fun organismEdit_parsesNumbersOnly() {
+        val ok = com.ferovia.app.ui.screens.organisms.ORG_FIELDS.associate { it.key to "1.5" }
+        assertEquals(15, com.ferovia.app.ui.screens.organisms.parseOrganismEdit(ok).first!!.size)
+        assertNull(com.ferovia.app.ui.screens.organisms.parseOrganismEdit(ok + ("ks" to "x")).first)
+    }
+
+    @Test fun shortDate_formats() {
+        assertEquals("2026-12-12 09:15", com.ferovia.app.ui.screens.profile.shortDate("2026-12-12T09:15:33Z", "-"))
+        assertEquals("Never", com.ferovia.app.ui.screens.profile.shortDate(null, "Never"))
+    }
+}

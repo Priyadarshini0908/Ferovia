@@ -1,6 +1,9 @@
 package com.ferovia.app.ui.navigation
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -39,6 +42,7 @@ import com.ferovia.app.ui.screens.batches.BatchListScreen
 import com.ferovia.app.ui.screens.dashboard.DashboardScreen
 import com.ferovia.app.ui.screens.twin.TwinScreen
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.ferovia.app.ui.screens.profile.ProfileScreen
@@ -50,8 +54,11 @@ import com.ferovia.app.ui.theme.TextPrimary
 import com.ferovia.app.ui.theme.TextSecondary
 
 @HiltViewModel
-class AppViewModel @Inject constructor(private val repo: FeroviaRepository) : ViewModel() {
+class AppViewModel @Inject constructor(private val repo: FeroviaRepository, tokens: com.ferovia.app.data.local.TokenDataStore) : ViewModel() {
     val unread = repo.unreadCount
+    val session: kotlinx.coroutines.flow.StateFlow<com.ferovia.app.data.local.UserSession> = tokens.sessionFlow.stateIn(
+        viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, com.ferovia.app.data.local.UserSession(),
+    )
     fun refreshUnread() { viewModelScope.launch { repo.refreshUnread() } }
     fun clear() = repo.clearUnread()
 }
@@ -62,6 +69,8 @@ fun FeroviaNavHost(
     appVm: AppViewModel = hiltViewModel(),
 ) {
     val unreadAlertCount by appVm.unread.collectAsStateWithLifecycle()
+    val session by appVm.session.collectAsStateWithLifecycle()
+    val visibleTags = com.ferovia.app.ui.RolePolicy.navTags(session.role)
     LaunchedEffect(isLoggedIn) { if (isLoggedIn) appVm.refreshUnread() else appVm.clear() }
     if (isLoggedIn) com.ferovia.app.ui.components.LivePoll { appVm.refreshUnread() }
     val navController = rememberNavController()
@@ -86,7 +95,7 @@ fun FeroviaNavHost(
         bottomBar = {
             if (showBottomBar) {
                 NavigationBar(containerColor = NavySurface) {
-                    bottomNavItems.forEach { item ->
+                    bottomNavItems.filter { it.testTag in visibleTags }.forEach { item ->
                         val selected = currentRoute == item.route.path
                         NavigationBarItem(
                             selected = selected,
@@ -132,10 +141,18 @@ fun FeroviaNavHost(
             }
         }
     ) { innerPadding ->
+        androidx.compose.foundation.layout.Column(Modifier.padding(innerPadding)) {
+        if (isLoggedIn && showBottomBar && com.ferovia.app.ui.RolePolicy.isViewer(session.role)) {
+            Text(
+                "Read-only access: you can view data and run the simulator, but not create, edit or delete.",
+                color = com.ferovia.app.ui.theme.SkySecondary, style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                modifier = Modifier.fillMaxWidth().background(NavySurface).padding(horizontal = 16.dp, vertical = 6.dp).testTag("readonly_banner_text"),
+            )
+        }
         NavHost(
             navController = navController,
             startDestination = startDestination,
-            modifier = Modifier.padding(innerPadding),
+            modifier = Modifier.weight(1f),
             enterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(260)) + androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(260)) { it / 14 } },
             exitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)) },
             popEnterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(260)) },
@@ -194,10 +211,18 @@ fun FeroviaNavHost(
                 )
             }
             composable(Route.DigitalTwin.path) { TwinScreen() }
-            composable(Route.Afie.path) { AfieScreen() }
+            composable(Route.Afie.path) {
+                if (com.ferovia.app.ui.RolePolicy.canUseAfieAndAi(session.role)) AfieScreen()
+                else LaunchedEffect(Unit) { navController.navigate(Route.Dashboard.path) { popUpTo(Route.Dashboard.path) { inclusive = true } } }
+            }
+            composable(Route.Organisms.path) {
+                if (com.ferovia.app.ui.RolePolicy.canEditOrganisms(session.role)) com.ferovia.app.ui.screens.organisms.OrganismsScreen(onBack = { navController.popBackStack() })
+                else LaunchedEffect(Unit) { navController.popBackStack() }
+            }
             composable(Route.Alerts.path) { AlertsScreen() }
             composable(Route.Profile.path) {
                 ProfileScreen(
+                    onEditOrganisms = { navController.navigate(Route.Organisms.path) },
                     onLoggedOut = {
                         navController.navigate(Route.Login.path) {
                             popUpTo(0) { inclusive = true }
@@ -205,6 +230,7 @@ fun FeroviaNavHost(
                     },
                 )
             }
+        }
         }
     }
 }

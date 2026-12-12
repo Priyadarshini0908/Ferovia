@@ -46,6 +46,7 @@ import com.ferovia.app.ui.theme.TextSecondary
 @Composable
 fun ProfileScreen(
     onLoggedOut: () -> Unit,
+    onEditOrganisms: () -> Unit = {},
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val session by viewModel.session.collectAsStateWithLifecycle()
@@ -54,6 +55,10 @@ fun ProfileScreen(
     var fullName by remember(session.fullName) { mutableStateOf(session.fullName) }
     var organization by remember(session.organization) { mutableStateOf(session.organization) }
     var bio by remember(session.bio) { mutableStateOf(session.bio) }
+    val me = uiState.me
+    var phone by remember(me?.phone) { mutableStateOf(me?.phone ?: "") }
+    var designation by remember(me?.designation) { mutableStateOf(me?.designation ?: "") }
+    var department by remember(me?.department) { mutableStateOf(me?.department ?: "") }
 
     var oldPassword by remember { mutableStateOf("") }
     var newPassword by remember { mutableStateOf("") }
@@ -127,6 +132,38 @@ fun ProfileScreen(
         Card(
             colors = CardDefaults.cardColors(containerColor = NavySurface),
             shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().testTag("profile_summary_card"),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(16.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(session.fullName.ifBlank { session.email }, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("profile_name_text"))
+                    FeroviaRoleBadge(role = session.role, tag = "profile_role_badge")
+                }
+                Text("Employee ID (set by an Admin): ${me?.employeeId?.ifBlank { "–" } ?: "–"}", color = TextSecondary, modifier = Modifier.testTag("profile_employee_id_text"))
+                Text("Joined: ${shortDate(me?.dateJoined, "–")}", color = TextSecondary, modifier = Modifier.testTag("profile_joined_text"))
+                Text("Last login: ${shortDate(me?.lastLogin, "Never")}", color = TextSecondary, modifier = Modifier.testTag("profile_last_login_text"))
+                Text("Batches created: ${me?.batchesCreated ?: 0}", color = TextSecondary, modifier = Modifier.testTag("profile_batches_created_text"))
+                Text("Samples added and alerts acknowledged are not counted: they carry no author yet (needs the audit log).",
+                    color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = NavySurface),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().testTag("profile_capabilities_list"),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(16.dp)) {
+                Text("What you can do", style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("profile_capabilities_title_text"))
+                (me?.capabilities ?: emptyList()).forEachIndexed { i, c ->
+                    Text("• $c", color = TextSecondary, modifier = Modifier.testTag("profile_capability_${i}_text"))
+                }
+            }
+        }
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = NavySurface),
+            shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
@@ -140,6 +177,9 @@ fun ProfileScreen(
                     label = "Full Name",
                     tag = "profile_fullname_input",
                 )
+                FeroviaTextField(phone, { phone = it }, "Phone", "profile_phone_input", keyboardType = KeyboardType.Phone)
+                FeroviaTextField(designation, { designation = it }, "Designation", "profile_designation_input")
+                FeroviaTextField(department, { department = it }, "Department", "profile_department_input")
                 FeroviaTextField(
                     value = organization,
                     onValueChange = { organization = it },
@@ -157,7 +197,7 @@ fun ProfileScreen(
                     text = "Save Profile",
                     tag = "profile_save_btn",
                     loading = uiState.isLoading,
-                    onClick = { viewModel.updateProfile(fullName, organization, bio) },
+                    onClick = { viewModel.updateProfile(fullName, organization, bio, phone, designation, department) },
                 )
             }
         }
@@ -211,39 +251,41 @@ fun ProfileScreen(
             Card(
                 colors = CardDefaults.cardColors(containerColor = NavySurface),
                 shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("profile_admin_users_card"),
+                modifier = Modifier.fillMaxWidth().testTag("profile_admin_users_card"),
             ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.padding(16.dp),
-                ) {
-                    Text(text = "User Role Management (Admin)", style = MaterialTheme.typography.titleMedium)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(16.dp)) {
+                    Text(text = "Users (Admin)", style = MaterialTheme.typography.titleMedium)
                     uiState.managedUsers.forEachIndexed { idx, user ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(text = user.email, style = MaterialTheme.typography.bodyLarge)
-                                Text(text = "Role: ${user.role}", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                        var eid by remember(user.employeeId) { mutableStateOf(user.employeeId) }
+                        Column(Modifier.fillMaxWidth().testTag("profile_user_${idx}_card"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text(user.fullName.ifBlank { user.email }, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).testTag("profile_user_${idx}_name_text"))
+                                FeroviaRoleBadge(user.role, "profile_user_${idx}_role_badge")
                             }
-                            if (user.id != session.userId) {
-                                val nextRole = if (user.role == "viewer") "operator" else "viewer"
-                                OutlinedButton(
-                                    onClick = { viewModel.updateUserRole(user.id, nextRole) },
-                                    modifier = Modifier
-                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                        .testTag("profile_user_${idx}_role_btn"),
-                                ) {
-                                    Text(text = "Set $nextRole", color = TealPrimary)
+                            Text(user.email, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                            Text("${user.designation.ifBlank { "–" }} · ${user.department.ifBlank { "–" }} · ${user.phone.ifBlank { "–" }}", color = TextSecondary,
+                                style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("profile_user_${idx}_details_text"))
+                            Text("Joined ${shortDate(user.dateJoined, "–")} · last login ${shortDate(user.lastLogin, "Never")} · ${if (user.isActive) "active" else "inactive"}",
+                                color = TextSecondary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("profile_user_${idx}_login_text"))
+                            FeroviaTextField(eid, { eid = it }, "Employee ID", "profile_user_${idx}_employee_id_input")
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton({ viewModel.saveEmployeeId(user.id, eid) }, Modifier.defaultMinSize(minHeight = 48.dp).testTag("profile_user_${idx}_employee_id_save_btn")) {
+                                    Text("Save ID", color = TealPrimary)
+                                }
+                                if (user.id != session.userId) {
+                                    val nextRole = if (user.role == "viewer") "operator" else "viewer"
+                                    OutlinedButton(
+                                        onClick = { viewModel.updateUserRole(user.id, nextRole) },
+                                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp).testTag("profile_user_${idx}_role_btn"),
+                                    ) { Text(text = "Set $nextRole", color = TealPrimary) }
                                 }
                             }
                         }
                     }
                 }
+            }
+            OutlinedButton({ onEditOrganisms() }, Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("profile_organisms_btn")) {
+                Text("Edit organism presets", color = TealPrimary)
             }
         }
 
@@ -261,3 +303,6 @@ fun ProfileScreen(
         Spacer(modifier = Modifier.height(16.dp))
     }
 }
+
+/** "2026-12-12T09:15:00Z" -> "2026-12-12 09:15"; blank -> fallback. */
+fun shortDate(v: String?, fallback: String): String = if (v.isNullOrBlank()) fallback else v.replace('T', ' ').take(16)

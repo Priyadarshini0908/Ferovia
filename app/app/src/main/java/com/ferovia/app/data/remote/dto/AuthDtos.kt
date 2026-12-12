@@ -41,6 +41,13 @@ data class UserDto(
     val bio: String = "",
     @SerializedName("is_active") val isActive: Boolean = true,
     @SerializedName("date_joined") val dateJoined: String = "",
+    @SerializedName("employee_id") val employeeId: String = "",
+    val designation: String = "",
+    val department: String = "",
+    val phone: String = "",
+    @SerializedName("last_login") val lastLogin: String? = null,
+    val capabilities: List<String> = emptyList(),
+    @SerializedName("batches_created") val batchesCreated: Int = 0,
 )
 
 data class AuthResponse(
@@ -53,6 +60,9 @@ data class ProfileUpdateRequest(
     @SerializedName("full_name") val fullName: String,
     val organization: String,
     val bio: String,
+    val phone: String? = null,
+    val designation: String? = null,
+    val department: String? = null,
 )
 
 data class ChangePasswordRequest(
@@ -64,6 +74,7 @@ data class ChangePasswordRequest(
 data class AdminUserUpdateRequest(
     val role: String? = null,
     @SerializedName("is_active") val isActive: Boolean? = null,
+    @SerializedName("employee_id") val employeeId: String? = null,
 )
 
 data class PaginatedResponse<T>(

@@ -26,6 +26,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -43,10 +44,17 @@ data class DashboardUiState(
     val glossary: GlossaryDto? = null,
     val glossaryLoading: Boolean = false,
     val glossaryError: String? = null,
+    val myBatches: List<BatchDto> = emptyList(),
 )
 
 @HiltViewModel
-class DashboardViewModel @Inject constructor(private val repo: FeroviaRepository) : ViewModel() {
+class DashboardViewModel @Inject constructor(
+    private val repo: FeroviaRepository,
+    tokens: com.ferovia.app.data.local.TokenDataStore,
+) : ViewModel() {
+    val session: StateFlow<com.ferovia.app.data.local.UserSession> = tokens.sessionFlow.stateIn(
+        viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, com.ferovia.app.data.local.UserSession(),
+    )
     private val _state = MutableStateFlow(DashboardUiState())
     val state: StateFlow<DashboardUiState> = _state.asStateFlow()
 
@@ -57,6 +65,7 @@ class DashboardViewModel @Inject constructor(private val repo: FeroviaRepository
             is ApiResult.Success -> _state.update { it.copy(loading = false, error = null, data = r.data) }
             is ApiResult.Error -> _state.update { it.copy(loading = false, error = r.message) }
         }
+        if (session.value.role == "operator") (repo.myBatches() as? ApiResult.Success)?.let { r -> _state.update { it.copy(myBatches = r.data.results) } }
         loadAnalytics()
     }.let { }
 
@@ -105,6 +114,25 @@ fun DashboardScreen(vm: DashboardViewModel = hiltViewModel()) {
     ) {
         AppTopBar()
         SectionBanner(com.ferovia.app.R.drawable.ill_dashboard, "dashboard_banner_image")
+        val me by vm.session.collectAsStateWithLifecycle()
+        Row(Modifier.fillMaxWidth().testTag("dashboard_signed_in_row"), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text("Signed in as ${me.fullName.ifBlank { me.email }} · ${com.ferovia.app.ui.RolePolicy.label(me.role)}", color = TextSecondary,
+                modifier = Modifier.weight(1f).testTag("dashboard_signed_in_text"))
+            FeroviaRoleBadge(me.role, "dashboard_role_badge")
+        }
+        if (com.ferovia.app.ui.RolePolicy.showsMyBatches(me.role)) {
+            SectionTitle("My batches", "dashboard_my_batches_title_text")
+            if (s.myBatches.isEmpty()) LegendText("You have not created any batches yet.", tag = "dashboard_my_batches_empty_text")
+            Column(Modifier.testTag("dashboard_my_batches_list"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                s.myBatches.forEachIndexed { i, b ->
+                    Row(Modifier.fillMaxWidth().background(NavySurface, androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).padding(12.dp).testTag("dashboard_my_batch_${i}_card"),
+                        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text("${b.batchCode} – ${b.name}", color = TextPrimary, modifier = Modifier.weight(1f))
+                        StatusChip(b.status, "dashboard_my_batch_${i}_status_chip")
+                    }
+                }
+            }
+        }
         Text("Dashboard", color = TealPrimary, style = androidx.compose.material3.MaterialTheme.typography.headlineMedium,
             modifier = Modifier.testTag("dashboard_title_text"))
         LoadState(s.loading, s.error, "dashboard", vm::load)

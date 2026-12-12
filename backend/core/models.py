@@ -55,6 +55,10 @@ class User(AbstractUser):
         default=UserRole.VIEWER,
     )
     organization = models.CharField(max_length=150, blank=True)
+    employee_id = models.CharField(max_length=30, blank=True, help_text="Admin-assigned")
+    designation = models.CharField(max_length=100, blank=True)
+    department = models.CharField(max_length=100, blank=True)
+    phone = models.CharField(max_length=30, blank=True)
     bio = models.TextField(blank=True)
     updated_at = models.DateTimeField(auto_now=True, null=True, blank=True)
 

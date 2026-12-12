@@ -153,6 +153,14 @@ SAMPLE_BATCHES = [
 ]
 
 
+# Fictional demo details (555 phone numbers are reserved for fiction); not real people.
+DEMO_PROFILES = {
+    UserRole.ADMIN: {"employee_id": "FRV-0001", "designation": "Lab Manager", "department": "Bioprocess Operations", "phone": "+1 555 010 0101"},
+    UserRole.OPERATOR: {"employee_id": "FRV-0102", "designation": "Process Operator", "department": "Fermentation Suite", "phone": "+1 555 010 0102"},
+    UserRole.VIEWER: {"employee_id": "FRV-0203", "designation": "QA Analyst", "department": "Quality Assurance", "phone": "+1 555 010 0103"},
+}
+
+
 class Command(BaseCommand):
     help = "Seed Admin, Operator, and Viewer users (from env) plus sample fermentation batches."
 
@@ -202,6 +210,8 @@ class Command(BaseCommand):
                 },
             )
             user.full_name = full_name
+            for k, v in DEMO_PROFILES[role].items():
+                setattr(user, k, v)
             user.role = role
             user.is_staff = is_staff
             user.is_superuser = is_staff

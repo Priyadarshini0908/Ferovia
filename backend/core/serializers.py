@@ -8,21 +8,42 @@ from .models import User, UserRole
 
 
 class UserSerializer(serializers.ModelSerializer):
-    """Read-only representation of a user account."""
+    """Representation of a user account; privileged fields (role, employee_id, ...) are read-only here."""
+
+    capabilities = serializers.SerializerMethodField()
+    batches_created = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = [
             "id",
             "email",
+            "employee_id",
             "full_name",
+            "designation",
+            "department",
+            "phone",
             "role",
             "organization",
             "bio",
             "is_active",
             "date_joined",
+            "last_login",
+            "capabilities",
+            "batches_created",
         ]
-        read_only_fields = ["id", "email", "role", "is_active", "date_joined"]
+        read_only_fields = [
+            "id", "email", "employee_id", "role", "is_active", "date_joined", "last_login", "capabilities", "batches_created",
+        ]
+
+    def get_capabilities(self, obj) -> list[str]:
+        from .permissions import ROLE_CAPABILITIES
+
+        return ROLE_CAPABILITIES.get(obj.role, [])
+
+    def get_batches_created(self, obj) -> int:
+        # Only counts that exist in the data are shown. Samples/alerts carry no author, so they are NOT counted (needs the AuditLog).
+        return obj.batches.count() if hasattr(obj, "batches") else 0
 
 
 class AdminUserSerializer(serializers.ModelSerializer):
@@ -33,14 +54,19 @@ class AdminUserSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "email",
+            "employee_id",
             "full_name",
+            "designation",
+            "department",
+            "phone",
             "role",
             "organization",
             "bio",
             "is_active",
             "date_joined",
+            "last_login",
         ]
-        read_only_fields = ["id", "email", "date_joined"]
+        read_only_fields = ["id", "email", "date_joined", "last_login"]
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -104,7 +130,7 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["full_name", "organization", "bio"]
+        fields = ["full_name", "organization", "bio", "phone", "designation", "department"]
 
 
 class ChangePasswordSerializer(serializers.Serializer):

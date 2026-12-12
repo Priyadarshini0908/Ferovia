@@ -22,6 +22,7 @@ data class ProfileUiState(
     val statusMessage: String? = null,
     val error: String? = null,
     val managedUsers: List<UserDto> = emptyList(),
+    val me: UserDto? = null,
 )
 
 @HiltViewModel
@@ -43,7 +44,7 @@ class ProfileViewModel @Inject constructor(
             _uiState.update { it.copy(refreshing = true) }
             when (val res = authRepository.fetchProfile()) {
                 is ApiResult.Success -> {
-                    _uiState.update { it.copy(refreshing = false) }
+                    _uiState.update { it.copy(refreshing = false, me = res.data) }
                     if (res.data.role == "admin") {
                         loadManagedUsers()
                     }
@@ -57,14 +58,14 @@ class ProfileViewModel @Inject constructor(
 
     fun clearMessages() = _uiState.update { it.copy(error = null, statusMessage = null) }
 
-    fun updateProfile(fullName: String, organization: String, bio: String) {
+    fun updateProfile(fullName: String, organization: String, bio: String, phone: String = "", designation: String = "", department: String = "") {
         if (fullName.trim().isEmpty()) {
             _uiState.update { it.copy(error = "Full name cannot be blank.", statusMessage = null) }
             return
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null, statusMessage = null) }
-            when (val res = authRepository.updateProfile(fullName, organization, bio)) {
+            when (val res = authRepository.updateProfile(fullName, organization, bio, phone, designation, department)) {
                 is ApiResult.Success -> _uiState.update {
                     it.copy(isLoading = false, statusMessage = "Profile saved.")
                 }
@@ -103,6 +104,17 @@ class ProfileViewModel @Inject constructor(
         viewModelScope.launch {
             when (val res = authRepository.listUsers()) {
                 is ApiResult.Success -> _uiState.update { it.copy(managedUsers = res.data) }
+                is ApiResult.Error -> _uiState.update { it.copy(error = res.message) }
+            }
+        }
+    }
+
+    fun saveEmployeeId(userId: Int, employeeId: String) {
+        viewModelScope.launch {
+            when (val res = authRepository.updateEmployeeId(userId, employeeId)) {
+                is ApiResult.Success -> _uiState.update { st ->
+                    st.copy(statusMessage = "Employee ID saved.", managedUsers = st.managedUsers.map { if (it.id == userId) res.data else it })
+                }
                 is ApiResult.Error -> _uiState.update { it.copy(error = res.message) }
             }
         }
