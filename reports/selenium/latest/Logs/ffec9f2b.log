@@ -1,8 +1,0 @@
-URL: https://priyadarshini0908.github.io/Ferovia/?v=sel#/batches/163
-{"level": "SEVERE", "message": "https://ferovia-backend-knl6.onrender.com/api/batches/161/ - Failed to load resource: the server responded with a status of 404 ()", "source": "network", "timestamp": 1797045824673}
-{"level": "SEVERE", "message": "https://ferovia-backend-knl6.onrender.com/api/dashboard/summary/ - Failed to load resource: the server responded with a status of 429 ()", "source": "network", "timestamp": 1797045829181}
-{"level": "SEVERE", "message": "https://ferovia-backend-knl6.onrender.com/api/batches/163/samples/ - Failed to load resource: the server responded with a status of 429 ()", "source": "network", "timestamp": 1797045829181}
-{"level": "SEVERE", "message": "https://ferovia-backend-knl6.onrender.com/api/batches/163/kpis/ - Failed to load resource: the server responded with a status of 429 ()", "source": "network", "timestamp": 1797045829181}
-{"level": "SEVERE", "message": "https://ferovia-backend-knl6.onrender.com/api/dashboard/analytics/?variable=product_g_l - Failed to load resource: the server responded with a status of 429 ()", "source": "network", "timestamp": 1797045829181}
-{"level": "SEVERE", "message": "https://ferovia-backend-knl6.onrender.com/api/alerts/?batch=163&state=open - Failed to load resource: the server responded with a status of 429 ()", "source": "network", "timestamp": 1797045829184}
-{"level": "SEVERE", "message": "https://ferovia-backend-knl6.onrender.com/api/batches/163/ - Failed to load resource: the server responded with a status of 404 ()", "source": "network", "timestamp": 1797045836761}

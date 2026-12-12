@@ -25,5 +25,14 @@
   "failed": 1,
   "skipped": 1,
   "pass_rate": 99.8
+ },
+ {
+  "build": "4",
+  "date": "2026-12-12 03:43",
+  "total": 494,
+  "passed": 470,
+  "failed": 23,
+  "skipped": 1,
+  "pass_rate": 95.33
  }
 ]
