@@ -1,0 +1,12 @@
+URL: https://priyadarshini0908.github.io/Ferovia/?v=sel#/batches/205
+{"level": "SEVERE", "message": "https://ferovia-backend-knl6.onrender.com/api/batches/99999999/ - Failed to load resource: the server responded with a status of 404 ()", "source": "network", "timestamp": 1797058547250}
+{"level": "SEVERE", "message": "https://ferovia-backend-knl6.onrender.com/api/batches/99999999/ - Failed to load resource: the server responded with a status of 404 ()", "source": "network", "timestamp": 1797058564002}
+{"level": "SEVERE", "message": "https://ferovia-backend-knl6.onrender.com/api/batches/99999999/ - Failed to load resource: the server responded with a status of 404 ()", "source": "network", "timestamp": 1797058564002}
+{"level": "SEVERE", "message": "https://ferovia-backend-knl6.onrender.com/api/batches/205/samples/ - Failed to load resource: the server responded with a status of 429 ()", "source": "network", "timestamp": 1797058574899}
+{"level": "SEVERE", "message": "https://ferovia-backend-knl6.onrender.com/api/batches/205/kpis/ - Failed to load resource: the server responded with a status of 429 ()", "source": "network", "timestamp": 1797058574899}
+{"level": "SEVERE", "message": "https://ferovia-backend-knl6.onrender.com/api/sync/ - Failed to load resource: the server responded with a status of 429 ()", "source": "network", "timestamp": 1797058579448}
+{"level": "SEVERE", "message": "https://ferovia-backend-knl6.onrender.com/api/sync/ - Failed to load resource: the server responded with a status of 429 ()", "source": "network", "timestamp": 1797058584504}
+{"level": "SEVERE", "message": "https://ferovia-backend-knl6.onrender.com/api/alerts/?batch=205&state=open - Failed to load resource: the server responded with a status of 429 ()", "source": "network", "timestamp": 1797058594609}
+{"level": "SEVERE", "message": "https://ferovia-backend-knl6.onrender.com/api/batches/205/kpis/ - Failed to load resource: the server responded with a status of 429 ()", "source": "network", "timestamp": 1797058594609}
+{"level": "SEVERE", "message": "https://ferovia-backend-knl6.onrender.com/api/batches/205/samples/ - Failed to load resource: the server responded with a status of 429 ()", "source": "network", "timestamp": 1797058594609}
+{"level": "SEVERE", "message": "https://ferovia-backend-knl6.onrender.com/api/batches/205/ - Failed to load resource: the server responded with a status of 429 ()", "source": "network", "timestamp": 1797058599664}

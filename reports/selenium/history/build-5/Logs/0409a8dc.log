@@ -1,0 +1,5 @@
+URL: https://priyadarshini0908.github.io/Ferovia/?v=sel#/twin
+{"level": "SEVERE", "message": "https://ferovia-backend-knl6.onrender.com/api/alerts/unread-count/ - Failed to load resource: the server responded with a status of 429 ()", "source": "network", "timestamp": 1797058655938}
+{"level": "SEVERE", "message": "https://ferovia-backend-knl6.onrender.com/api/digital-twin/v2/simulate/ - Failed to load resource: the server responded with a status of 429 ()", "source": "network", "timestamp": 1797058655938}
+{"level": "SEVERE", "message": "https://ferovia-backend-knl6.onrender.com/api/digital-twin/v2/presets/ - Failed to load resource: the server responded with a status of 429 ()", "source": "network", "timestamp": 1797058655939}
+{"level": "SEVERE", "message": "https://ferovia-backend-knl6.onrender.com/api/batches/?page=1&page_size=100 - Failed to load resource: the server responded with a status of 429 ()", "source": "network", "timestamp": 1797058656446}
