@@ -8,6 +8,6 @@ semgrep --config p/python --config p/django --json --output "$R/semgrep.json" --
 trivy fs --scanners vuln,secret,misconfig --format json --output "$R/trivy.json" --skip-dirs app/app/build . > "$R/trivy.stderr.txt" 2>&1 || true
 gitleaks detect --source . --config .gitleaks.toml --report-format json --report-path "$R/gitleaks.json" --no-banner > "$R/gitleaks.stdout.txt" 2>&1 || true
 ( cd backend && DJANGO_SECRET_KEY="$(python -c 'import secrets;print(secrets.token_urlsafe(60))')" DJANGO_DEBUG=False \
-  SECURE_SSL_REDIRECT=True SESSION_COOKIE_SECURE=True CSRF_COOKIE_SECURE=True SECURE_HSTS_SECONDS=31536000 \
+  SECURE_SSL_REDIRECT=True SESSION_COOKIE_SECURE=True CSRF_COOKIE_SECURE=True SECURE_HSTS_SECONDS=3600 \
   python manage.py check --deploy 2>&1 | grep -E "security\.|identified" | cut -c1-120 > "../$R/check-deploy.after.txt" ) || true
 ( cd backend && DJANGO_SECRET_KEY=x python ../scripts/security/endpoint_inventory.py "../$R/endpoints.json" ) || true

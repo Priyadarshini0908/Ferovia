@@ -5,6 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")/../../backend"
 python -m pip install -q -r requirements.txt
 export DJANGO_DEBUG=False
+# this server is plain http inside the runner: switch off the production-only https settings
+export SECURE_SSL_REDIRECT=False SESSION_COOKIE_SECURE=False CSRF_COOKIE_SECURE=False SECURE_HSTS_SECONDS=0
 export DJANGO_ALLOWED_HOSTS="localhost,127.0.0.1,10.0.2.2"
 export DATABASE_URL="sqlite:///$PWD/ci-e2e.sqlite3"
 # E2E runs hundreds of logins from one IP; relax throttles here only (throttling is verified by the security suite).

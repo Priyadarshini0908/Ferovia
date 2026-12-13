@@ -15,10 +15,6 @@ REPO_ROOT = BASE_DIR.parent
 
 env = environ.Env(
     DJANGO_DEBUG=(bool, False),
-    SECURE_SSL_REDIRECT=(bool, False),
-    SESSION_COOKIE_SECURE=(bool, False),
-    CSRF_COOKIE_SECURE=(bool, False),
-    SECURE_HSTS_SECONDS=(int, 0),
 )
 
 # Load .env from repo root or backend/ if present (never commit .env)
@@ -58,6 +54,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "core.middleware.SecurityHeadersMiddleware",   # above WhiteNoise, so static files get the headers too
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -144,12 +141,16 @@ X_FRAME_OPTIONS = "DENY"
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = True
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-SECURE_SSL_REDIRECT = env("SECURE_SSL_REDIRECT")
-SESSION_COOKIE_SECURE = env("SESSION_COOKIE_SECURE")
-CSRF_COOKIE_SECURE = env("CSRF_COOKIE_SECURE")
-# Production (Render) sets these via render.yaml; defaults stay off so the local/CI http backend keeps working.
-SECURE_HSTS_SECONDS = env("SECURE_HSTS_SECONDS")
+# Production-only: on by default when DEBUG is False, always off when DEBUG is True. The test client speaks plain
+# http, so tests keep them off; a plain-http DEBUG=False server (CI) switches them off with the same env variables.
+PRODUCTION = not DEBUG and "pytest" not in sys.modules
+SECURE_SSL_REDIRECT = not DEBUG and env.bool("SECURE_SSL_REDIRECT", default=PRODUCTION)
+SECURE_REDIRECT_EXEMPT = [r"^api/health/$"]   # platform health probes may call over internal http
+SESSION_COOKIE_SECURE = not DEBUG and env.bool("SESSION_COOKIE_SECURE", default=PRODUCTION)
+CSRF_COOKIE_SECURE = not DEBUG and env.bool("CSRF_COOKIE_SECURE", default=PRODUCTION)
+SECURE_HSTS_SECONDS = 0 if DEBUG else env.int("SECURE_HSTS_SECONDS", default=3600 if PRODUCTION else 0)
 SECURE_HSTS_INCLUDE_SUBDOMAINS = SECURE_HSTS_SECONDS > 0
+SECURE_HSTS_PRELOAD = False
 SECURE_REFERRER_POLICY = "same-origin"
 
 # DRF configuration

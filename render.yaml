@@ -16,7 +16,7 @@ services:
       - { key: SECURE_SSL_REDIRECT, value: "True" }
       - { key: SESSION_COOKIE_SECURE, value: "True" }
       - { key: CSRF_COOKIE_SECURE, value: "True" }
-      - { key: SECURE_HSTS_SECONDS, value: "31536000" }
+      - { key: SECURE_HSTS_SECONDS, value: "3600" }
       - { key: SEED_ADMIN_PASSWORD, sync: false }
       - { key: SEED_OPERATOR_PASSWORD, sync: false }
       - { key: SEED_VIEWER_PASSWORD, sync: false }

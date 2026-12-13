@@ -57,7 +57,7 @@ for name, (ver, vs) in sorted(pa_b.items()):
 F.append(("CFG-001", "Low", "Missing transport hardening", "CWE-319", "A05:2021 Security Misconfiguration", "backend/ferovia/settings.py", "all",
           "manage.py check --deploy reported missing HSTS / SSL redirect / secure cookies.", f"check --deploy before: {n_issues(dep_b)} issues; after (production env): {n_issues(dep_a)} issues",
           "Man-in-the-middle on plain HTTP can steal tokens/cookies.", "Session/token disclosure on hostile networks.",
-          "HSTS + redirect + secure cookies are env-driven and enabled in render.yaml; local/CI http keeps them off.", "`check --deploy` with production env (see raw/check-deploy.after.txt).", "Fixed"))
+          "HSTS (3600 s) + redirect + secure cookies are on by default when DEBUG is False; the plain-http CI server switches them off.", "`check --deploy` with production env (see raw/check-deploy.after.txt).", "Fixed"))
 F.append(("CFG-002", "Low", "Exposed admin & API docs", "CWE-200", "A05:2021 Security Misconfiguration", "backend/ferovia/urls.py", "/admin/, /api/docs/, /api/schema/, /api/redoc/",
           "Django admin and OpenAPI docs are reachable without authentication (login still required for admin).", "Endpoint inventory marks docs endpoints Public (AllowAny); /admin/ present.",
           "Reconnaissance and brute-force target discovery.", "Information disclosure (endpoint map).", "Restrict /admin/ by path obfuscation or network rules and disable docs in production, or accept for this academic deployment.",

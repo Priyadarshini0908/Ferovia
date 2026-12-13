@@ -609,7 +609,7 @@ case("func", "Operator: PUT batch", "Batch full update", "PUT", "-", "200/400", 
 case("func", "Admin: delete batch", "Batch delete", "DELETE", "-", "204 then 404", "High", admin_delete)
 for q in ["search=CAT", "status=active", "organism=Saccharomyces", "page=1&page_size=1", "ordering=-created_at", "ordering=batch_code", "mine=true", "date_from=2020-01-01", "date_to=2099-01-01"]:
     case("func", f"List filter: {q}", "Query parameters", f"GET /api/batches/?{q}", q, "200", "Low", lambda q=q: (need("admin"), (lambda r: ok(r.status_code == 200, r.status_code))(call("GET", "api/batches/?" + q, "admin")))[1])
-for t, x, s, p in [(0, .1, 20, 0), (3, .2, 19, 0), (6, .6, 16, .2), (9, 1.4, 12, 1), (12, 3, 8, 2.5), (18, 4.5, 3, 5), (24, 5, 1, 6)]:
+for t, x, s, p in [(1, .1, 20, 0), (3, .2, 19, 0), (7, .6, 16, .2), (9, 1.4, 12, 1), (13, 3, 8, 2.5), (18, 4.5, 3, 5), (25, 5, 1, 6)]:   # times not used by shared_batch (duplicate time_h is rejected)
     case("func", f"Add sample t={t} h", "Sample create", "POST samples", f"t={t},X={x},S={s},P={p}", "201", "Medium",
          lambda t=t, x=x, s=s, p=p: (need("operator"), (lambda r: ok(r.status_code == 201, r.status_code))(call("POST", f"api/batches/{shared_batch()}/samples/", "operator", json={"time_h": t, "biomass_g_l": x, "substrate_g_l": s, "product_g_l": p})))[1])
 for lbl, ep in [("readings list", "readings/"), ("samples list", "samples/"), ("kpis", "kpis/"), ("fits", "fits/"), ("golden-compare", "golden-compare/"), ("report.pdf", "report.pdf")]:
