@@ -99,7 +99,7 @@ fun validateBatchForm(
             code.trim(), name.trim(), organism.trim(), status,
             v["volume"]!!, v["target_temp"]!!, v["current_temp"]!!, v["target_ph"]!!, v["current_ph"]!!,
             v["do"]!!, v["substrate"]!!, v["biomass"]!!, v["yield"]!!, notes.trim(),
-            organismRef, substrateName.trim(), sci["s0"], sci["x0"], mode,
+            organismRef, substrateName.trim().ifBlank { null }, sci["s0"], sci["x0"], mode,
         )
     )
 }

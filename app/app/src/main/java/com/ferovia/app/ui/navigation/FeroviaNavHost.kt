@@ -14,6 +14,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -144,7 +146,9 @@ fun FeroviaNavHost(
                                 unselectedTextColor = TextSecondary,
                                 indicatorColor = NavyBackground,
                             ),
-                            modifier = Modifier.testTag(item.testTag),
+                            modifier = Modifier.testTag(item.testTag).semantics {
+                                if (item.route == Route.Alerts && unreadAlertCount > 0) contentDescription = "${item.label}, $unreadAlertCount unread"
+                            },
                         )
                     }
                 }

@@ -16,7 +16,7 @@ def _open(app):
 def _api_sim(api, **p):
     body = {**DEFAULTS, **p}
     body["duration_hours"] = body.pop("duration")
-    r = requests.post(f"{api.base}/api/digital-twin/simulate/", headers=api.h, json=body, timeout=30)
+    r = requests.post(f"{api.base}/api/digital-twin/v2/simulate/", headers=api.h, json=body, timeout=30)
     assert r.status_code == 200, r.text
     return r.json()["summary"]
 

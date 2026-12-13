@@ -588,7 +588,7 @@
     };
     const form = h("form", { novalidate: true, onsubmit: async (e) => {
       e.preventDefault(); err.replaceChildren();
-      const body = { batch_code: val("bf_code").trim(), name: val("bf_name").trim(), organism: val("bf_org").trim(), status: val("bf_status"), notes: val("bf_notes"), substrate_name: val("bf_substrate_name").trim(), mode: val("bf_mode") };
+      const body = { batch_code: val("bf_code").trim(), name: val("bf_name").trim(), organism: val("bf_org").trim(), status: val("bf_status"), notes: val("bf_notes"), substrate_name: val("bf_substrate_name").trim() || undefined, mode: val("bf_mode") };
       if (orgSel.value) body.organism_ref = Number(orgSel.value);
       if (!body.batch_code || !body.name || !body.organism) return err.replaceChildren(errBox("Batch code, name and organism are required.", "batch_form_error_banner"));
       for (const [k, label, lo, hi] of NUMS.filter((n) => n[0] !== "product_yield").concat(SCI)) {

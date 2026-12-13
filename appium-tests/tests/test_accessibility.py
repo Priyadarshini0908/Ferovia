@@ -1,6 +1,7 @@
 import pytest
 
 from pages.screens import BatchesPage, DashboardPage, LoginPage, NavBar, ProfilePage
+from pages.base_page import BasePage
 from utils.tc import case
 
 M = "Accessibility"
@@ -45,6 +46,9 @@ def test_touch_target(login_as, fresh_app, screen, tag):
     else:
         _goto(app, screen)
     w, h = _dp(app, tag)
+    if h < MIN_DP - 1:   # cut off by the edge of the screen: bring it fully into view and measure again
+        BasePage(app)._swipe("down")
+        w, h = _dp(app, tag)
     assert h >= MIN_DP - 1, f"{tag} height {h:.1f}dp"
     assert w >= MIN_DP - 1, f"{tag} width {w:.1f}dp"
 

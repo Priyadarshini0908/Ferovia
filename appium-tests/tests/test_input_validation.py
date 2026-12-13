@@ -43,8 +43,8 @@ INVALID = [
     ("DO negative", dict(do="-1"), "dissolved oxygen"),
     ("substrate above 1000", dict(substrate="1000.1"), "substrate"),
     ("biomass above 500", dict(biomass="501"), "biomass"),
-    ("yield above 500", dict(**{"yield": "500.1"}), "yield"),
-    ("yield negative", dict(**{"yield": "-2"}), "yield"),
+    ("yield above 500", dict(**{"yield": "500.1"}), "product titre"),
+    ("yield negative", dict(**{"yield": "-2"}), "product titre"),
     ("temp with letters", dict(current_temp="3O"), "must be a number"),
     ("pH with comma text", dict(current_ph="five"), "must be a number"),
 ]

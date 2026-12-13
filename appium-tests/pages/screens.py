@@ -1,4 +1,8 @@
 """Page objects for every screen. Locators come from docs/TEST_IDS.md (testTag == resource-id)."""
+import re
+
+from selenium.common.exceptions import TimeoutException
+
 from pages.base_page import BasePage
 
 
@@ -68,9 +72,10 @@ class NavBar(BasePage):
         self.wait_visible("settings_title_text")
 
     def badge_count(self):
-        if not self.is_visible(self.BADGE, 4):
-            return 0
-        return int(self.find(self.BADGE).text or 0)
+        """The unread number, from the Alerts tab's description (the badge itself is hidden from accessibility)."""
+        desc = self.wait_visible(self.TABS["alerts"]).get_attribute("content-desc") or ""
+        found = re.search(r"(\d+) unread", desc)
+        return int(found.group(1)) if found else 0
 
 
 class DashboardPage(BasePage):
@@ -174,6 +179,14 @@ class BatchFormPage(BasePage):
 
     def save(self):
         self.tap(self.SAVE)
+
+    def tap(self, tag):
+        super().tap(tag)
+        if tag == self.CANCEL:   # a tap while the list was still moving is lost: tap once more if the form stayed
+            try:
+                self._wait(3).until(lambda d: not d.find_elements("id", tag))
+            except TimeoutException:
+                super().tap(tag)
 
     def error_text(self):
         return self.wait_visible(self.ERROR).text

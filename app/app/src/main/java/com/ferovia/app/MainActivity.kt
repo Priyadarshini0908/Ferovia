@@ -30,8 +30,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            val session by tokenDataStore.sessionFlow.collectAsStateWithLifecycle(
-                initialValue = UserSession()
+            // null = not read yet. Starting from "signed out" made a rotation rebuild navigation on the Dashboard.
+            val session: UserSession? by tokenDataStore.sessionFlow.collectAsStateWithLifecycle(
+                initialValue = null
             )
             FeroviaTheme {
                 Box(
@@ -39,7 +40,7 @@ class MainActivity : ComponentActivity() {
                         .fillMaxSize()
                         .semantics { testTagsAsResourceId = true }
                 ) {
-                    FeroviaNavHost(isLoggedIn = session.isLoggedIn)
+                    session?.let { FeroviaNavHost(isLoggedIn = it.isLoggedIn) }
                 }
             }
         }

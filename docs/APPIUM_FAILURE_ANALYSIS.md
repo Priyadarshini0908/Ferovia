@@ -97,3 +97,23 @@ TC_A11Y_018, TC_NAV_040, TC_PROF_012, TC_REG_P0_002, TC_REG_P0_003, TC_SESS_006,
 All 400 tests collect and the report self-test passes. The new scroll and list code was checked against a fake screen only. **None of these fixes has run on an emulator yet**; the next Android E2E run is their first real test. The pytest time budget per shard was raised from 45 to 55 minutes because full-page scrolling takes longer. No test was removed or skipped, and the release gate is unchanged.
 
 One finding is an app usability issue rather than a test issue: with the filter panel open on a phone-sized screen, no results are visible (cause C).
+
+## Follow-up: the run on `7aa60bc` (first run with the fixes above)
+
+Run: https://github.com/Priyadarshini0908/Ferovia/actions/runs/49146741177
+
+400 tests: **347 passed, 50 failed**, 3 skipped, 0 not executed (87.41%). 90 cases that failed in run #30 now pass and none that passed now fails. The gate still **fails**: 12 of 107 critical cases failed.
+
+| Cause of the 50 | Failures | Fix |
+|---|---|---|
+| **App bug:** creating a batch with the substrate name left blank is rejected by the server (the web app had the same bug) | about 22 | App and web now leave the field out; the server stores its default, "Glucose" |
+| **App bug:** rotating the phone returned the user to the Dashboard | 5 | Navigation now waits for the saved session |
+| Tests compared the simulator against the old `v1` endpoint; the app and web use `v2` | 5 | Test uses `v2` |
+| Alert badge number hidden from accessibility | 4 | The Alerts tab now has the description "Alerts, N unread" |
+| Swipes starting on a fixed header did not move the list; lists swiped further than their height | about 4 | Second swipe pass inside the list; half-height steps |
+| Expected old wording for the derived titre field | 2 | Updated |
+| Offline, the dashboard shows saved data instead of an error banner | 2 | **Not fixed**: needs a decision |
+| Others (lost tap on Cancel, clipped button measurement, timing that included scrolling, three not diagnosed) | about 6 | Partly fixed in the tests |
+
+The "about" counts are inferred from the failing step; the next run is the check.
+

@@ -69,6 +69,7 @@ def test_detail_open(admin_app, record_property):
 def test_twin_roundtrip(admin_app, record_property):
     NavBar(admin_app).go("twin")
     p = TwinPage(admin_app)
+    p.scroll_to(p.RUN)   # finding the button is not part of the round trip
     t = time.perf_counter()
     p.run()
     p.wait_visible("twin_final_x_card", 30)

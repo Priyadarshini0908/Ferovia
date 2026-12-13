@@ -102,6 +102,14 @@ class BasePage:
             "left": int(size["width"] * 0.1), "top": int(size["height"] * 0.25), "width": int(size["width"] * 0.8),
             "height": int(size["height"] * 0.45), "direction": direction, "percent": 0.8, "speed": 1500})
 
+    def _swipe_in_list(self, el, direction: str, percent: float = 0.8) -> None:
+        """The same gesture inside one scrollable element (a list below a fixed header)."""
+        self.d.execute_script("mobile: scrollGesture", {"elementId": el.id, "direction": direction, "percent": percent, "speed": 1500})
+
+    def _largest_scrollable(self):
+        found = self.d.find_elements(AppiumBy.ANDROID_UIAUTOMATOR, "new UiSelector().scrollable(true)")
+        return max(found, key=lambda e: e.rect["width"] * e.rect["height"], default=None)
+
     def _layout(self) -> list:
         """Where everything is now; unchanged after a swipe means there was nothing left to scroll."""
         return re.findall(r'(?:resource-id="[^"]*"|bounds="[^"]*")', self.d.page_source)
@@ -138,6 +146,21 @@ class BasePage:
                     return True
                 if self._layout() == before:
                     break
+        # A swipe that starts on a fixed header does not move the list under it: try once more inside the list.
+        for _ in range(18):
+            el = self._largest_scrollable()
+            if el is None:
+                break
+            before = self._layout()
+            try:
+                self._swipe_in_list(el, "up")
+            except StaleElementReferenceException:
+                continue
+            if self._shown(tag):
+                self._settle(tag)
+                return True
+            if self._layout() == before:
+                break
         return False
 
     def list_rows(self, prefix: str, suffix: str) -> dict:
@@ -153,7 +176,13 @@ class BasePage:
                 except StaleElementReferenceException:
                     pass
             before = self._layout()
-            self._swipe("down")
+            el = self._largest_scrollable()
+            if el is None:
+                break
+            try:
+                self._swipe_in_list(el, "down", 0.5)   # half a list height, so no row is skipped
+            except StaleElementReferenceException:
+                continue
             if self._layout() == before:
                 break
         return rows
