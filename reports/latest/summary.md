@@ -2,19 +2,19 @@
 
 | Field | Value |
 |---|---|
-| Build Number | 26 |
-| Execution Date | 2026-12-13 12:28 UTC |
-| Git Commit | ff90a12ba6e06a47a80e91d613c123c5c663f092 |
+| Build Number | 27 |
+| Execution Date | 2026-12-13 15:02 UTC |
+| Git Commit | a996ae9317ccfe45446d708e665791f54d6b03a4 |
 | Branch | main |
 | APK Version | 1.0.0 |
 | Device | sdk_gphone64_x86_64 |
 | Android Version | 14 |
-| Total / Executed | 407 / 0 |
+| Total / Executed | 411 / 0 |
 | Passed / Failed | 0 / 0 |
-| Skipped / Blocked | 0 / 407 |
+| Skipped / Blocked | 0 / 411 |
 | Pass % / Fail % | 0.0% / 0.0% |
 | Critical failures | 0 of 0 (0.0%) |
-| Duration (sum of shards) | 0.5s |
+| Duration (sum of shards) | 0.7s |
 | **Gate** | **FAIL** - No tests executed |
 
 ## PASSED TESTS
@@ -84,9 +84,9 @@
 - TC_AUTHZ_006 (Blocked) - Not executed: no result recorded (shard crashed or was not run)
 - TC_AUTHZ_007 (Blocked) - Not executed: no result recorded (shard crashed or was not run)
 - TC_AUTHZ_008 (Blocked) - Not executed: no result recorded (shard crashed or was not run)
-- ... and 347 more (see execution-report.html)
+- ... and 351 more (see execution-report.html)
 
 ## Top failing modules
 - No failing modules
 
-Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-26/execution-report.html
+Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-27/execution-report.html
