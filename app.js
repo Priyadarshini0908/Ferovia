@@ -53,18 +53,32 @@
     if (status === 429) return "Too many requests. Please wait a moment.";
     return `Request failed (${status}).`;
   }
+  /* The refresh token works once (the server rotates it), so parallel requests that find the access token expired
+     must all wait for the same renewal: a second attempt with the old token is refused and would sign the user out. */
+  let renewal = null;
+  function renewSession() {
+    if (!renewal) {
+      renewal = (async () => {
+        const r = await fetch(API + "api/auth/refresh/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ refresh: store.refresh }) }).catch(() => null);
+        if (!r || !r.ok) return false;
+        const d = await r.json(); store.set(d.access, d.refresh, null); return true;
+      })().finally(() => { renewal = null; });
+    }
+    return renewal;
+  }
   async function raw(path, opt = {}, retry = true) {
     const headers = Object.assign({}, opt.headers || {});
     let body = opt.body;
     if (opt.json !== undefined) { headers["Content-Type"] = "application/json"; body = JSON.stringify(opt.json); }
-    if (store.access && !opt.anon) headers.Authorization = "Bearer " + store.access;
+    const sent = store.access;   // the token this request goes out with
+    if (sent && !opt.anon) headers.Authorization = "Bearer " + sent;
     let res;
     try { res = await fetch(API + path, { method: opt.method || "GET", headers, body }); }
     catch (e) { sync.online = false; throw new Error("Cannot reach the server. The free Render instance may be waking up (30-60 s) - retry shortly."); }
     sync.online = true; if (res.ok) sync.at = Date.now();
     if (res.status === 401 && retry && store.refresh && !opt.anon) {
-      const r = await fetch(API + "api/auth/refresh/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ refresh: store.refresh }) }).catch(() => null);
-      if (r && r.ok) { const d = await r.json(); store.set(d.access, d.refresh, null); return raw(path, opt, false); }
+      // already renewed while this request was on its way: just send it again
+      if ((store.access && store.access !== sent) || await renewSession()) return raw(path, opt, false);
       store.clear(); location.hash = "#/login"; throw new Error("Session expired. Please sign in again.");
     }
     let data = null;
