@@ -106,7 +106,7 @@ jobs:
     timeout-minutes: 70
     env:
       TEST_IDS: ${{ needs.build.outputs.test_ids }}
-      PYTEST_BUDGET: 45m
+      PYTEST_BUDGET: 55m
     strategy:
       fail-fast: false
       matrix:
@@ -116,7 +116,7 @@ jobs:
         uses: actions/checkout@v7
       - name: Setup Python
         uses: actions/setup-python@v7
-        with: { python-version: "3.12", cache: pip, cache-dependency-path: automation/requirements.txt }
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: appium-tests/requirements.txt }
       - name: Setup Node (Appium)
         uses: actions/setup-node@v7
         with: { node-version: "24" }
@@ -137,7 +137,7 @@ jobs:
       - name: 6 Start Django backend inside the runner (migrate + seed_demo + gunicorn)
         run: bash scripts/ci/start_backend.sh
       - name: Install automation dependencies
-        run: pip install -r automation/requirements.txt
+        run: pip install -r appium-tests/requirements.txt
       - name: Install Appium + UiAutomator2 driver
         run: |
           npm install -g appium@4.1.0
@@ -237,7 +237,7 @@ jobs:
           for d in shard-artifacts/*/; do cp -r "$d"/. "Test Results/"; done
           ls -R "Test Results" | head -50
       - name: Build test-case catalog from markers
-        run: CATALOG_OUT="Test Results/JSON/catalog.json" python -m pytest -c automation/pytest.ini automation/tests --collect-only -q -p no:cacheprovider > /dev/null
+        run: CATALOG_OUT="Test Results/JSON/catalog.json" python -m pytest -c appium-tests/pytest.ini appium-tests/tests --collect-only -q -p no:cacheprovider > /dev/null
       - name: Prepare gh-pages worktree (existing branch, or a new orphan branch on first run)
         run: |
           if git ls-remote --exit-code --heads origin gh-pages >/dev/null 2>&1; then
@@ -251,7 +251,7 @@ jobs:
         continue-on-error: true
         run: |
           python scripts/ci/collect_meta.py "Test Results" "$SHARDS"
-          python -m automation.reports.build_reports --shards "Test Results/JSON/shards" --out "Test Results" \
+          PYTHONPATH=appium-tests python -m reports.build_reports --shards "Test Results/JSON/shards" --out "Test Results" \
             --catalog "Test Results/JSON/catalog.json" --meta "Test Results/JSON/meta.json" \
             --history-in site/reports/history/index.json --history-out "Test Results/JSON/history-index.json"
       - name: 22 Write GitHub step summary

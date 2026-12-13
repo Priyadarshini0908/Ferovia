@@ -46,7 +46,7 @@ if ! curl -fsS http://127.0.0.1:4723/status >/dev/null 2>&1; then echo "Appium f
 
 # 12. pytest. It is stopped (SIGINT, so results are still written) well before the job limit would cancel the whole job.
 adb logcat -c || true
-timeout --signal=INT --kill-after=120 "${PYTEST_BUDGET:-35m}" python -m pytest -c automation/pytest.ini automation/tests -p no:cacheprovider -v \
+timeout --signal=INT --kill-after=120 "${PYTEST_BUDGET:-35m}" python -m pytest -c appium-tests/pytest.ini appium-tests/tests -p no:cacheprovider -v \
   --html="$RESULTS_DIR/HTML/pytest-$SHARD.html" --self-contained-html \
   -o junit_family=xunit2 --junitxml="$RESULTS_DIR/JSON/junit-$SHARD.xml"
 rc=$?

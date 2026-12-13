@@ -1,0 +1,12 @@
+{
+  "name": "ferovia-web-login-tests",
+  "private": true,
+  "scripts": {
+    "login-tests": "mocha tests/login-tests.js"
+  },
+  "devDependencies": {
+    "exceljs": "^4.4.0",
+    "mocha": "^11.0.0",
+    "selenium-webdriver": "^4.30.0"
+  }
+}

@@ -1,6 +1,6 @@
 name: Ferovia - All Test Reports
 
-# Runs no tests itself: it collects the newest results of the four test workflows on main into one artifact.
+# Runs no tests itself: it collects the newest results of the test workflows on main into one artifact.
 on:
   workflow_dispatch:
   schedule:

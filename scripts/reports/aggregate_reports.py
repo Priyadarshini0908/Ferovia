@@ -1,4 +1,4 @@
-"""Builds "ferovia-all-test-reports" from the latest artifacts of the four test workflows on main.
+"""Builds "ferovia-all-test-reports" from the latest artifacts of the test workflows on main.
 
 Usage (CI):  GH_TOKEN=... GITHUB_REPOSITORY=owner/repo python scripts/reports/aggregate_reports.py --out all-reports
 Offline:     python scripts/reports/aggregate_reports.py --out all-reports --local <dir with one folder per suite>
@@ -25,8 +25,9 @@ from openpyxl.utils import get_column_letter
 ROOT = Path(__file__).resolve().parents[2]
 # key: (title, workflow file, artifact name pattern)
 SUITES = {
-    "selenium": ("Selenium (web)", "deploy-and-test.yml", r"selenium-reports-build-\d+"),
-    "android": ("Android E2E (Appium)", "android-e2e.yml", r"test-results-merged"),
+    "login": ("Selenium login-tests.js", "login-tests.yml", r"selenium-login-report"),
+    "selenium": ("Selenium (web, Python)", "deploy-and-test.yml", r"selenium-reports-build-\d+"),
+    "android": ("Appium (appium-tests)", "android-e2e.yml", r"test-results-merged"),
     "security": ("Security Review", "security-review.yml", r"security-reports"),
     "load": ("Load Test (performance)", "load-test.yml", r"load-test-results"),
 }
@@ -93,6 +94,16 @@ def selenium(folder: Path, run: dict):
     return rows, "Selenium records no expected values; the description is the test's docstring, or its name."
 
 
+def login(folder: Path, run: dict):
+    p = first(folder, "login-results.json")
+    if not p:
+        return None, "artifact has no login-results.json"
+    doc = json.loads(p.read_text(encoding="utf-8"))
+    rows = [[t["id"], t["module"], t["name"], t["steps"], t["expected"], t["actual"],
+             t["status"], t["duration"] if t["status"] != NOT_EXECUTED else None] for t in doc["tests"]]
+    return rows, f"Target: {doc['summary']['api']}"
+
+
 def android(folder: Path, run: dict):
     p = first(folder, "execution-results.json")
     if not p:
@@ -136,7 +147,7 @@ def load(folder: Path, run: dict):
     return rows, note
 
 
-PARSERS = {"selenium": selenium, "android": android, "security": security, "load": load}
+PARSERS = {"login": login, "selenium": selenium, "android": android, "security": security, "load": load}
 
 
 # ------------------------------------------------------------------ copying the suites' own Excel files

@@ -2,7 +2,7 @@
 
 Run: https://github.com/Priyadarshini0908/Ferovia/actions/runs/49133723785 (commit `cbca7c6`)
 
-400 tests: 385 executed, **187 passed, 198 failed**, 3 skipped, 12 not executed. Nothing was fixed; this is analysis only.
+400 tests: 385 executed, **187 passed, 198 failed**, 3 skipped, 12 not executed. This page analyses run #29 as it was before any fix. What changed afterwards is in the last section.
 
 ## Top 5 causes
 
@@ -23,7 +23,7 @@ Most frequent: `twin_run_btn` (29), `batches_title_text` (9), `batch_form_error_
 
 Example: `TC_A11Y_014` "Touch target >=48dp: twin_run_btn". The screenshot shows the top of the simulator page; the Run button is further down.
 
-What is known: the scroll step (`scroll_to` in `automation/pages/base_page.py`, a UiScrollable search) returns "not found" in the Appium log in several cases, and its error is ignored, so the test then waits 15 s and fails.
+What is known: the scroll step (`scroll_to` in `appium-tests/pages/base_page.py`, a UiScrollable search) returns "not found" in the Appium log in several cases, and its error is ignored, so the test then waits 15 s and fails.
 Other screenshots show the on-screen keyboard covering a field, or the form scrolled past the error banner at its top.
 This group is probably more than one problem. Check `batches_title_text` separately: in `TC_CRUD_003` the app is still on the batch form after the test expected the list.
 
@@ -48,7 +48,7 @@ Example: `TC_FILT_003` "Status filter 'active' matches backend count". The menu 
 
 Example: `TC_SRCH_013` "Clearing the search restores the full list".
 
-The `api` fixture logs in once per session (`automation/tests/conftest.py`); the access token lifetime is 30 minutes (`JWT_ACCESS_MINUTES`).
+The `api` fixture logs in once per session (`appium-tests/tests/conftest.py`); the access token lifetime is 30 minutes (`JWT_ACCESS_MINUTES`).
 
 ## 5. Collapsed profile forms (12)
 
@@ -63,3 +63,37 @@ Example: `TC_PROF_006` "Change password: mismatch rejected" waits for `profile_o
 ## Also not in the 198
 
 12 tests never ran: shards 1, 3 and 4 ran close to the 35-minute limit and did not finish their tests.
+
+## Follow-up: run #30 (commit `a78ee20`)
+
+Run: https://github.com/Priyadarshini0908/Ferovia/actions/runs/49140323631
+
+| Run | Total | Passed | Failed | Skipped | Not executed | Pass % |
+|---|---|---|---|---|---|---|
+| #29 (`cbca7c6`) | 400 | 187 | 198 | 3 | 12 | 48.57 |
+| #30 (`a78ee20`) | 400 | 257 | 140 | 3 | 0 | 64.74 |
+
+The release gate still **fails** in #30 (33 of 107 critical cases failed). Against #29: 68 failed cases now pass, 9 not-executed cases now pass, and **7 cases that passed before now fail**.
+
+### The 140 failures by cause
+
+| Cause | Failures | Example | Confidence | Status |
+|---|---|---|---|---|
+| A. The scroll helper gave up after one swipe | 117 | TC_TWIN_003 | Confirmed in the Appium log (shard 1: all 283 scroll gestures returned "no more to scroll"); that it explains every case here is inferred | Fixed in the tests |
+| C. The open filter panel leaves the batch list no room, so no rows exist | 8 | TC_FILT_019 (`assert 0 == 16`) | Confirmed in code and screenshot | Fixed in the tests (close the panel first) |
+| F. The alert badge number is not exposed to UiAutomator | 4 | TC_NOTIF_007 (`assert 0 == 24`) | Inferred: the badge is on screen, and Material 3's navigation item clears the icon's semantics | **Not fixed** (needs more than a testTag in the app) |
+| B. A lazy list only contains the rows on screen | 3 | TC_SRCH_022 | Confirmed in code and screenshot | Fixed in the tests (scroll and collect) |
+| D. Tests expected the old KPI card labels | 3 | TC_DASH_004 | Confirmed | Fixed in the tests |
+| G. Offline, the dashboard shows saved data instead of an error banner | 2 | TC_OFF_001 | Confirmed in the screenshot | **Not fixed**: the app behaves as designed or the test does; needs a decision |
+| H. Not diagnosed | 2 | TC_VAL_029 | - | **Not fixed** |
+| E. Android reports `password=true` even while the text is shown | 1 | TC_AUTH_022 | Confirmed in the screenshot | Fixed in the tests (check the shown text) |
+
+### The 7 regressions
+
+TC_A11Y_018, TC_NAV_040, TC_PROF_012, TC_REG_P0_002, TC_REG_P0_003, TC_SESS_006, TC_UPLD_004. All are in cause A, and they were **introduced by the run #29 fix**: that change replaced the old UiScrollable search with a swipe loop that trusted the gesture's return value.
+
+### Verified before pushing, and not
+
+All 400 tests collect and the report self-test passes. The new scroll and list code was checked against a fake screen only. **None of these fixes has run on an emulator yet**; the next Android E2E run is their first real test. The pytest time budget per shard was raised from 45 to 55 minutes because full-page scrolling takes longer. No test was removed or skipped, and the release gate is unchanged.
+
+One finding is an app usability issue rather than a test issue: with the filter panel open on a phone-sized screen, no results are visible (cause C).

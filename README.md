@@ -93,7 +93,8 @@ Upgrading an older database: the migration keeps Admins, turns `operator` into E
 .
 ├── app/                          # Native Android Kotlin/Compose project
 ├── backend/                      # Django REST API + Digital Twin + AFIE + AI service
-├── automation/                   # Appium E2E framework (POM, 400+ tests, report generators)
+├── appium-tests/                 # Appium E2E suite (POM, 400 test cases, Excel report: Summary + Details)
+├── selenium-tests/               # Selenium: tests/login-tests.js (JavaScript, Mocha) and the Python suite
 ├── api-tests/                    # Functional API & DAST pytest suites
 ├── security/                     # SAST/DAST configs, checklists, security catalog & report scripts
 ├── load-tests/                   # k6, Artillery, and JMeter load test scripts

@@ -35,9 +35,9 @@ app/local.properties
 *.iml
 
 # Automation / Logs / Transient Outputs
-automation/logs/*.log
-automation/screenshots/*.png
-automation/.pytest_cache/
+appium-tests/logs/*.log
+appium-tests/screenshots/*.png
+appium-tests/.pytest_cache/
 *.log
 
 # Node / Load Testing
@@ -55,3 +55,5 @@ backend/smoke-local.sqlite3
 
 # written by each test run; a committed copy was uploaded with the CI artifacts as if it were a result
 Test Results/JSON/shards/*.json
+selenium-tests/node_modules/
+selenium-tests/report-out-login/

@@ -74,7 +74,7 @@ with a Django REST backend. This is a college QA project. It must satisfy THREE 
 4. BRIEF A: ANDROID APPIUM E2E + CI/CD + GITHUB PAGES
 ====================================================================
 4.1 Framework layout
-automation/
+appium-tests/
   pages/ tests/ data/ drivers/ reports/ screenshots/ logs/ config/ utils/ listeners/ runners/ resources/
 
 Features: POM, data-driven tests (data/*.json|csv), explicit waits only (no sleep), retry (max 1 rerun,
@@ -221,7 +221,7 @@ Write docs/REPO_CONFIG.md: Pages source (gh-pages branch), workflow permissions
 ====================================================================
 8. REPO STRUCTURE
 ====================================================================
-app/  backend/  automation/  api-tests/  security/  load-tests/  docs/  scripts/  .github/workflows/
+app/  backend/  appium-tests/  api-tests/  security/  load-tests/  docs/  scripts/  .github/workflows/
 "Test Results/"  "Vulnerability Test Results/"  PROGRESS.md  README.md
 
 ====================================================================

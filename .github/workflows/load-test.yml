@@ -81,6 +81,11 @@ jobs:
       - name: Performance report
         if: always()
         run: python scripts/perf/generate_report.py load-tests/results "Vulnerability Test Results/performance-report.md" "GitHub-hosted ubuntu-latest runner; target=${{ github.event.inputs.target || 'ci-local' }}; gunicorn 3 workers; SQLite"
+      - name: Load test Excel (baseline numbers from this run's k6 summary)
+        if: always()
+        run: |
+          pip install -q openpyxl==3.1.5
+          python scripts/perf/load_excel.py load-tests/results load-tests/results/load-test-report.xlsx "${{ github.event.inputs.target == 'render' && (vars.TARGET_URL || vars.API_URL) || 'CI-local backend (gunicorn, SQLite) on the runner' }}"
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: load-test-results, path: "load-tests/results\nVulnerability Test Results/performance-report.md\nVulnerability Test Results/test-cases.xlsx\nVulnerability Test Results/raw/catalog-results.json", retention-days: 30 }

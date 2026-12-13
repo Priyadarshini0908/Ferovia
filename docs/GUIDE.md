@@ -9,10 +9,10 @@ python -m venv automation\.venv; automation\.venv\Scripts\pip install -r automat
 set SEED_ADMIN_PASSWORD=... (and OPERATOR/VIEWER, same values used for seed_demo; qc@ uses the VIEWER one, engineer@ the OPERATOR one)
 set APK_PATH=app\app\build\outputs\apk\debug\app-debug.apk
 appium &   # separate terminal
-python -m pytest -c automation/pytest.ini automation/tests -k "TC_AUTH"   # or a whole file
-python -m automation.reports.build_reports --shards "Test Results/JSON/shards" --out "Test Results"
+python -m pytest -c appium-tests/pytest.ini appium-tests/tests -k "TC_AUTH"   # or a whole file
+PYTHONPATH=appium-tests python -m reports.build_reports --shards "Test Results/JSON/shards" --out "Test Results"
 ```
-`pytest --collect-only` works without a device (407 tests). Report-code self-tests: `pytest -o addopts="" automation/selftest`.
+`pytest --collect-only` works without a device (407 tests). Report-code self-tests: `pytest -o addopts="" appium-tests/selftest`.
 **Security**: `scripts/security/run_scans.sh` (needs bandit, pip-audit, semgrep, trivy, gitleaks) then `python scripts/security/generate_reports.py "Vulnerability Test Results"`.
 **Load**: start the backend with relaxed throttles, then `k6 run -e SCENARIO=baseline -e WRITE=1 --summary-export load-tests/results/baseline.json load-tests/scenarios.js` and `python scripts/perf/generate_report.py`.
 

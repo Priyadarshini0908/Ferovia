@@ -74,7 +74,7 @@ F.append(("SEC-001", "Info", "Gitleaks full-history scan", "CWE-798", "A07:2021"
           "1 generic-api-key hit on the GitHub Actions cache key `avd-api34-...-v1` (not a secret); allow-listed in .gitleaks.toml.", "raw/gitleaks.json before: 1, after allowlist: " + str(len(leaks)),
           "-", "None", "Allow-list the false positive.", "`gitleaks detect --config .gitleaks.toml`", "Not an issue"))
 for n in ("pytest", "requests"):
-    F.append((f"DEP-automation-{n}", "Medium", "Vulnerable dev dependency", "CWE-1104", "A06:2021", "automation/requirements.txt", "-",
+    F.append((f"DEP-automation-{n}", "Medium", "Vulnerable dev dependency", "CWE-1104", "A06:2021", "appium-tests/requirements.txt", "-",
               f"Trivy flagged {n} in the test tooling requirements (CI-only).", f"trivy before: {trivy_before} vulns in lockable manifests", "Only exploitable in CI.", "Low (test tooling).",
               f"Bumped {n} to the fixed version.", "Re-run trivy fs.", "Fixed"))
 
