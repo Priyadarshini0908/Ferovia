@@ -208,5 +208,19 @@
     "blocked": 400,
     "pass_pct": 0.0,
     "verdict": "FAIL"
+  },
+  {
+    "run": "29",
+    "date": "2026-12-13 17:04 UTC",
+    "commit": "cbca7c6",
+    "branch": "main",
+    "total": 400,
+    "executed": 385,
+    "passed": 187,
+    "failed": 198,
+    "skipped": 3,
+    "blocked": 12,
+    "pass_pct": 48.57,
+    "verdict": "FAIL"
   }
 ]
