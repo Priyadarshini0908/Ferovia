@@ -7,7 +7,7 @@ import pytest
 from automation.config import settings
 from automation.drivers.driver_factory import create_driver
 from automation.pages.screens import (AfiePage, AlertsPage, BatchDetailPage, BatchFormPage, BatchesPage, DashboardPage,
-                                      LoginPage, NavBar, ProfilePage, RegisterPage, TwinPage)
+                                      LoginPage, NavBar, ProfilePage, SetPasswordPage, TwinPage)
 from automation.utils.api_client import ApiClient
 from automation.utils.tc import case, tc, unique  # noqa: F401
 
@@ -113,7 +113,7 @@ def pages(request):
     drv = request.getfixturevalue("driver")
 
     class P:
-        login = LoginPage(drv); register = RegisterPage(drv); nav = NavBar(drv); dash = DashboardPage(drv)
+        login = LoginPage(drv); set_password = SetPasswordPage(drv); nav = NavBar(drv); dash = DashboardPage(drv)
         batches = BatchesPage(drv); form = BatchFormPage(drv); detail = BatchDetailPage(drv)
         twin = TwinPage(drv); afie = AfiePage(drv); alerts = AlertsPage(drv); profile = ProfilePage(drv)
     return P

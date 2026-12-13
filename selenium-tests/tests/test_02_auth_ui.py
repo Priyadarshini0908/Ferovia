@@ -1,11 +1,14 @@
-"""Login / register screens and real sign-in as each role."""
+"""Login screen, real sign-in as each role, and the forced "set a new password" screen.
+
+These run against the live site, so nothing here creates or changes an account (admin-added accounts are
+covered by backend/core/test_accounts.py and web/tests/ui_accounts_smoke.js)."""
 import pytest
 from helpers import *
 from selenium.webdriver.common.by import By
 
-LOGIN_IDS = ["login_title_text", "login_subtitle_text", "login_email_input", "login_password_input", "login_submit_btn", "login_register_btn"]
-REG_IDS = ["register_title_text", "register_fullname_input", "register_email_input", "register_org_input", "register_password_input",
-           "register_confirm_password_input", "register_submit_btn", "register_back_btn"]
+LOGIN_IDS = ["login_title_text", "login_subtitle_text", "login_email_input", "login_password_input", "login_submit_btn"]
+SET_PASSWORD_IDS = ["set_password_title_text", "set_password_old_input", "set_password_new_input", "set_password_confirm_input",
+                    "set_password_save_btn", "set_password_logout_btn"]
 
 
 @pytest.mark.parametrize("tid", LOGIN_IDS)
@@ -25,17 +28,19 @@ def test_login_title_text(fresh):
     go(fresh, "login"); assert find(fresh, "login_title_text").text == "Ferovia"
 
 
-@pytest.mark.parametrize("tid", REG_IDS)
-def test_register_element_present(fresh, tid):
-    go(fresh, "register"); assert has(fresh, tid)
+def test_login_has_no_register_link(fresh):
+    go(fresh, "login")
+    assert has(fresh, "login_submit_btn") and absent(fresh, "login_register_btn") and "register" not in text(fresh).lower()
 
 
-def test_register_link_opens_register(fresh):
-    go(fresh, "login"); click(fresh, "login_register_btn"); assert has(fresh, "register_title_text") and "register" in hash_now(fresh)
+def test_register_route_has_no_registration_form(fresh):
+    go(fresh, "register")
+    assert has(fresh, "login_title_text") and absent(fresh, "register_title_text")
 
 
-def test_register_back_returns_to_login(fresh):
-    go(fresh, "register"); click(fresh, "register_back_btn"); assert has(fresh, "login_title_text")
+def test_registration_api_is_gone():
+    r = api("POST", "api/auth/register/", json={"email": "nobody@example.com", "full_name": "N", "password": "Abcdef#12345", "password_confirm": "Abcdef#12345"})
+    assert r.status_code == 404
 
 
 @pytest.mark.parametrize("email,pw", [("", ""), ("nobody@example.com", ""), ("", "x"), ("not-an-email", "whatever1")])
@@ -61,15 +66,29 @@ def test_login_stores_tokens(fresh, role):
     assert fresh.execute_script("return !!localStorage.getItem('fa') && !!localStorage.getItem('fr')")
 
 
-def test_register_empty_form_shows_error(fresh):
-    go(fresh, "register"); click(fresh, "register_submit_btn")
-    assert fresh.find_elements(By.CSS_SELECTOR, '[data-testid*="error"]') or "required" in text(fresh).lower() or "register" in hash_now(fresh)
+def _forced(driver, route="set-password"):
+    """Show the app to a real session flagged as "temporary password" in this browser only (the server is not changed)."""
+    go(driver, "dashboard", "qc")
+    driver.get(BASE_URL + "config.js")
+    driver.execute_script("const u=JSON.parse(localStorage.getItem('fu')||'{}');u.must_change_password=true;localStorage.setItem('fu',JSON.stringify(u));")
+    driver.get(BASE_URL + "?v=selpw#/" + route)
 
 
-def test_register_password_mismatch_rejected(fresh):
-    go(fresh, "register")
-    for t, v in [("register_fullname_input", "Sel Test"), ("register_email_input", "selenium.mismatch@example.com"), ("register_org_input", "QA"),
-                 ("register_password_input", "Abcdef#12345"), ("register_confirm_password_input", "Different#12345")]:
+@pytest.mark.parametrize("tid", SET_PASSWORD_IDS)
+def test_set_password_element_present(fresh, tid):
+    _forced(fresh); assert has(fresh, tid)
+
+
+@pytest.mark.parametrize("route", ["dashboard", "batches", "alerts", "profile"])
+def test_temporary_password_blocks_other_screens(fresh, route):
+    _forced(fresh, route)
+    assert has(fresh, "set_password_title_text") and absent(fresh, "nav_batches_tab")
+
+
+@pytest.mark.parametrize("new,confirm,message", [("weakpassword", "weakpassword", "upper and lower"), ("Abcdef#12345", "Different#12345", "do not match")])
+def test_set_password_checks_before_sending(fresh, new, confirm, message):
+    _forced(fresh)
+    for t, v in [("set_password_old_input", "anything"), ("set_password_new_input", new), ("set_password_confirm_input", confirm)]:
         type_into(fresh, t, v)
-    click(fresh, "register_submit_btn")
-    assert "register" in hash_now(fresh) and fresh.find_elements(By.CSS_SELECTOR, '[data-testid*="error"]')
+    click(fresh, "set_password_save_btn")
+    assert message in find(fresh, "set_password_error_banner").text

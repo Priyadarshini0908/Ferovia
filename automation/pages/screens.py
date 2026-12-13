@@ -8,7 +8,6 @@ class LoginPage(BasePage):
     PASSWORD = "login_password_input"
     SUBMIT = "login_submit_btn"
     ERROR = "login_error_banner"
-    REGISTER = "login_register_btn"
 
     def wait_loaded(self):
         self.wait_visible(self.TITLE, 30)
@@ -27,27 +26,22 @@ class LoginPage(BasePage):
         return self.is_visible(self.TITLE)
 
 
-class RegisterPage(BasePage):
-    TITLE = "register_title_text"
-    FULLNAME = "register_fullname_input"
-    EMAIL = "register_email_input"
-    ORG = "register_org_input"
-    PASSWORD = "register_password_input"
-    CONFIRM = "register_confirm_password_input"
-    SUBMIT = "register_submit_btn"
-    ERROR = "register_error_banner"
-    BACK = "register_back_btn"
+class SetPasswordPage(BasePage):
+    """Forced first step for an account that still has a temporary password."""
+    TITLE = "set_password_title_text"
+    OLD = "set_password_old_input"
+    NEW = "set_password_new_input"
+    CONFIRM = "set_password_confirm_input"
+    SAVE = "set_password_save_btn"
+    LOGOUT = "set_password_logout_btn"
+    ERROR = "set_password_error_banner"
 
-    def fill(self, full_name, email, org, password, confirm):
-        self.type(self.FULLNAME, full_name)
-        self.type(self.EMAIL, email)
-        self.type(self.ORG, org)
-        self.type(self.PASSWORD, password)
+    def submit(self, old, new, confirm):
+        self.type(self.OLD, old)
+        self.type(self.NEW, new)
         self.type(self.CONFIRM, confirm)
         self.hide_keyboard()
-
-    def submit(self):
-        self.tap(self.SUBMIT)
+        self.tap(self.SAVE)
 
     def error_text(self):
         return self.wait_visible(self.ERROR).text
@@ -66,6 +60,12 @@ class NavBar(BasePage):
 
     def visible(self) -> bool:
         return self.is_visible(self.TABS["dashboard"])
+
+    def settings(self):
+        """Profile, then the gear (only shown to accounts with something to manage)."""
+        self.go("profile")
+        self.tap("settings_gear_btn")
+        self.wait_visible("settings_title_text")
 
     def badge_count(self):
         if not self.is_visible(self.BADGE, 4):

@@ -43,6 +43,7 @@ object RolePolicy {
     fun canUseAfieAndAi(perms: Set<String>) = AI in perms
     fun canEditOrganisms(perms: Set<String>) = ORGANISMS in perms
     fun canManageUsers(perms: Set<String>) = USERS in perms
+    fun hasSettings(perms: Set<String>) = canManageUsers(perms) || canEditOrganisms(perms)
 
     /** Form status choices: "completed" only with batch.complete (or when the batch already is completed). */
     fun formStatuses(all: List<String>, perms: Set<String>, current: String) =

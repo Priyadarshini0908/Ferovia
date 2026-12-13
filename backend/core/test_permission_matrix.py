@@ -156,17 +156,18 @@ def test_user_manage_given_to_an_employee_cannot_be_used_to_escalate():
     assert c.delete(detail(admin)).status_code == 403
     assert c.patch(reverse("designations-detail", args=[d.id]), {"permissions": ALL_CODES}, format="json").status_code == 403
     assert c.post(reverse("designations-list"), {"name": "Root", "permissions": ALL_CODES}, format="json").status_code == 403
-    assert c.patch(detail(other), {"designation_id": designation("Process Operator").id}, format="json").status_code == 200
+    assert c.patch(detail(other), {"designation_id": designation("Process Operator").id}, format="json").status_code == 403   # more than HR has
+    weaker = User.objects.create_user(email="weaker@matrix.test", password="MatrixPass!123", full_name="W")
+    assert c.patch(detail(weaker), {"phone": "1"}, format="json").status_code == 200
 
 
 def test_employee_with_no_designation_can_only_view_batches(settings):
-    """A fresh self-registration: reading works, every other action is 403."""
+    """An employee account without a designation: reading works, every other action is 403."""
     settings.ANTHROPIC_API_KEY = ""
     c = APIClient()
-    r = c.post(reverse("auth-register"), {"email": "fresh@matrix.test", "full_name": "F", "organization": "o",
-                                          "password": "MatrixPass!123", "password_confirm": "MatrixPass!123"}, format="json")
-    assert r.status_code == 201 and r.data["user"]["permissions"] == ["batch.view"] and r.data["user"]["designation"] == ""
-    c.force_authenticate(User.objects.get(email="fresh@matrix.test"))
+    fresh = User.objects.create_user(email="fresh@matrix.test", password="MatrixPass!123", full_name="F")
+    assert fresh.permission_codes == ["batch.view"] and fresh.designation_name == ""
+    c.force_authenticate(fresh)
     for action, (code, do) in ACTIONS.items():
         status = do(c).status_code
         assert status == (200 if code == "batch.view" else 403), (action, code, status)

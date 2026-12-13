@@ -8,7 +8,6 @@ import com.ferovia.app.data.remote.dto.LoginRequest
 import com.ferovia.app.data.remote.dto.LogoutRequest
 import com.ferovia.app.data.remote.dto.PaginatedResponse
 import com.ferovia.app.data.remote.dto.ProfileUpdateRequest
-import com.ferovia.app.data.remote.dto.RegisterRequest
 import com.ferovia.app.data.remote.dto.UserDto
 import retrofit2.Response
 import retrofit2.http.Body
@@ -27,9 +26,6 @@ import retrofit2.http.Query
 interface FeroviaApiService {
     @POST("api/auth/login/")
     suspend fun login(@Body request: LoginRequest): Response<AuthResponse>
-
-    @POST("api/auth/register/")
-    suspend fun register(@Body request: RegisterRequest): Response<AuthResponse>
 
     @POST("api/auth/logout/")
     suspend fun logout(@Body request: LogoutRequest): Response<DetailResponse>
@@ -57,6 +53,12 @@ interface FeroviaApiService {
 
     @PATCH("api/auth/users/{id}/")
     suspend fun updateUserRaw(@Path("id") userId: Int, @Body body: okhttp3.RequestBody): Response<UserDto>
+
+    @POST("api/auth/users/")
+    suspend fun createUser(@Body body: okhttp3.RequestBody): Response<UserDto>
+
+    @POST("api/auth/users/{id}/reset-password/")
+    suspend fun resetPassword(@Path("id") userId: Int): Response<UserDto>
 
     @GET("api/auth/users/")
     suspend fun listUsers(): Response<PaginatedResponse<UserDto>>

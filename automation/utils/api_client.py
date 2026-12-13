@@ -19,6 +19,32 @@ class ApiClient:
     def h(self):
         return {"Authorization": f"Bearer {self.token}"}
 
+    def create_employee(self, designation: str | None = None) -> dict:
+        """Admin adds an employee. Returns the account, including its one-time temporary_password."""
+        tag = uuid.uuid4().hex[:10]
+        ids = {d["name"]: d["id"] for d in self._list("api/auth/designations/")}
+        body = {"full_name": "Appium Employee", "email": f"appium.{tag}@example.com", "employee_id": f"AP-{tag}",
+                "designation_id": ids[designation] if designation else None}
+        r = requests.post(f"{self.base}/api/auth/users/", json=body, headers=self.h, timeout=15)
+        r.raise_for_status()
+        return r.json()
+
+    def _list(self, path: str) -> list:
+        r = requests.get(f"{self.base}/{path}", headers=self.h, timeout=15)
+        r.raise_for_status()
+        data = r.json()
+        return data["results"] if isinstance(data, dict) else data
+
+    def set_own_password(self, email: str, temporary: str, new: str) -> None:
+        """What the employee does at first sign-in, done through the API."""
+        token = requests.post(f"{self.base}/api/auth/login/", json={"email": email, "password": temporary}, timeout=15).json()["access"]
+        r = requests.post(f"{self.base}/api/auth/change-password/", headers={"Authorization": f"Bearer {token}"}, timeout=15,
+                          json={"old_password": temporary, "new_password": new, "new_password_confirm": new})
+        r.raise_for_status()
+
+    def delete_user(self, user_id: int) -> None:
+        requests.delete(f"{self.base}/api/auth/users/{user_id}/", headers=self.h, timeout=15)
+
     def create_batch(self, **overrides) -> dict:
         code = overrides.pop("batch_code", f"AT-{uuid.uuid4().hex[:8].upper()}")
         body = {"batch_code": code, "name": f"Auto {code}", "organism": "Saccharomyces cerevisiae", "status": "active"}

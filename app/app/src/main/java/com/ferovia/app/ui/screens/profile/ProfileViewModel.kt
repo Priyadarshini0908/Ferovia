@@ -24,6 +24,11 @@ data class ProfileUiState(
     val managedUsers: List<UserDto> = emptyList(),
     val me: UserDto? = null,
     val designations: List<com.ferovia.app.data.remote.dto.DesignationDto> = emptyList(),
+    val addError: String? = null,
+    val adding: Boolean = false,
+    val addOpen: Boolean = false,
+    /** Email to temporary password, held in memory only until the dialog is closed. */
+    val temporary: Pair<String, String>? = null,
 )
 
 @HiltViewModel
@@ -118,6 +123,49 @@ class ProfileViewModel @Inject constructor(
             when (val res = authRepository.updateEmployeeId(userId, employeeId)) {
                 is ApiResult.Success -> _uiState.update { st ->
                     st.copy(statusMessage = "Employee ID saved.", managedUsers = st.managedUsers.map { if (it.id == userId) res.data else it })
+                }
+                is ApiResult.Error -> _uiState.update { it.copy(error = res.message) }
+            }
+        }
+    }
+
+    fun openAddEmployee() = _uiState.update { it.copy(addOpen = true, addError = null) }
+    fun closeAddEmployee() = _uiState.update { it.copy(addOpen = false, addError = null) }
+    fun dismissTemporaryPassword() = _uiState.update { it.copy(temporary = null) }
+
+    fun addEmployee(fullName: String, email: String, phone: String, employeeId: String, designationId: Int?) {
+        if (_uiState.value.adding) return
+        if (fullName.isBlank() || !email.contains("@")) {
+            _uiState.update { it.copy(addError = "Enter the full name and a valid email address.") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(adding = true, addError = null) }
+            when (val res = authRepository.createEmployee(fullName.trim(), email.trim(), phone.trim(), employeeId.trim(), designationId)) {
+                is ApiResult.Success -> {
+                    _uiState.update { it.copy(adding = false, addOpen = false, temporary = res.data.email to res.data.temporaryPassword.orEmpty()) }
+                    loadManagedUsers()
+                }
+                is ApiResult.Error -> _uiState.update { it.copy(adding = false, addError = res.message) }
+            }
+        }
+    }
+
+    fun resetPassword(userId: Int) {
+        viewModelScope.launch {
+            when (val res = authRepository.resetPassword(userId)) {
+                is ApiResult.Success -> _uiState.update { it.copy(temporary = res.data.email to res.data.temporaryPassword.orEmpty()) }
+                is ApiResult.Error -> _uiState.update { it.copy(error = res.message) }
+            }
+        }
+    }
+
+    fun setActive(userId: Int, active: Boolean) {
+        viewModelScope.launch {
+            when (val res = authRepository.setActive(userId, active)) {
+                is ApiResult.Success -> _uiState.update { st ->
+                    st.copy(statusMessage = if (active) "Account reactivated." else "Account deactivated.",
+                        managedUsers = st.managedUsers.map { if (it.id == userId) res.data else it })
                 }
                 is ApiResult.Error -> _uiState.update { it.copy(error = res.message) }
             }

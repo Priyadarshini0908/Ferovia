@@ -4,10 +4,12 @@ import hashlib
 import json
 
 from django.contrib.auth import update_session_auth_hash
+from django.db import transaction
 from django.db.models import Count, Max
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from rest_framework import generics, status, viewsets
+from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -16,17 +18,20 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
-from .models import Designation, User
+from .models import Designation, User, UserRole
+from .pagination import UserPagination
+from .passwords import temporary_password
 from .permission_codes import PERMISSIONS
 from .permissions import IsAdminRole, has_code, requires
 from .serializers import (
     AdminUserSerializer,
     ChangePasswordSerializer,
     DesignationSerializer,
+    EmployeeCreateSerializer,
     FeroviaTokenObtainPairSerializer,
+    FeroviaTokenRefreshSerializer,
     LogoutSerializer,
     ProfileUpdateSerializer,
-    RegisterSerializer,
     UserSerializer,
 )
 from .throttles import LoginRateThrottle
@@ -42,30 +47,6 @@ class HealthCheckView(APIView):
         return Response({"status": "ok", "service": "ferovia-backend"}, status=status.HTTP_200_OK)
 
 
-class RegisterView(generics.CreateAPIView):
-    """Register a new Employee account (no designation yet) and issue initial JWT pair."""
-
-    permission_classes = [AllowAny]
-    serializer_class = RegisterSerializer
-
-    def create(self, request, *args, **kwargs):
-        serializer = self.get_serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        user = serializer.save()
-        refresh = RefreshToken.for_user(user)
-        refresh["email"] = user.email
-        refresh["role"] = user.role
-        refresh["full_name"] = user.full_name
-        return Response(
-            {
-                "user": UserSerializer(user).data,
-                "access": str(refresh.access_token),
-                "refresh": str(refresh),
-            },
-            status=status.HTTP_201_CREATED,
-        )
-
-
 class LoginView(TokenObtainPairView):
     """Authenticate user with email + password and rate-limit attempts."""
 
@@ -78,6 +59,7 @@ class RefreshView(TokenRefreshView):
     """Exchange a valid refresh token for a rotated access/refresh pair."""
 
     permission_classes = [AllowAny]
+    serializer_class = FeroviaTokenRefreshSerializer
 
 
 class LogoutView(APIView):
@@ -131,34 +113,79 @@ class ChangePasswordView(APIView):
         serializer.is_valid(raise_exception=True)
         user = request.user
         user.set_password(serializer.validated_data["new_password"])
-        user.save(update_fields=["password"])
+        user.must_change_password = False
+        user.save(update_fields=["password", "must_change_password", "updated_at"])
         update_session_auth_hash(request, user)
         return Response({"detail": "Password updated successfully."}, status=status.HTTP_200_OK)
 
 
 class AdminUserViewSet(viewsets.ModelViewSet):
-    """User management (permission user.manage). Only an Admin may touch Admin accounts or change account types."""
+    """User management (permission user.manage). Only an Admin may touch Admin accounts or change account types.
+
+    Someone who has user.manage without being an Admin can only handle accounts and designations that carry no
+    permission they lack themselves: otherwise creating an account or resetting a password would be a way up.
+    """
 
     queryset = User.objects.select_related("designation").order_by("id")
     serializer_class = AdminUserSerializer
+    pagination_class = UserPagination
     permission_classes = [IsAuthenticated, requires(read="user.manage", write="user.manage")]
-    http_method_names = ["get", "patch", "put", "delete", "head", "options"]
+    http_method_names = ["get", "post", "patch", "put", "delete", "head", "options"]
+
+    def _within_my_permissions(self, codes):
+        if not set(codes) <= set(self.request.user.permission_codes):
+            raise PermissionDenied("That account or designation has permissions you do not have. Ask an Admin.")
 
     def _guard(self, target, data):
         me = self.request.user
         if me.is_admin_role:
+            if target.pk == me.pk and (data.get("is_active") is False or data.get("role", target.role) != target.role):
+                raise ValidationError({"detail": "You cannot deactivate yourself or change your own account type."})
             return
         if target.is_admin_role or target.pk == me.pk:
             raise PermissionDenied("Only an Admin can change this account.")
         if "role" in data and data["role"] != target.role:
             raise PermissionDenied("Only an Admin can change the account type.")
+        self._within_my_permissions(target.permission_codes)
+        if data.get("designation") is not None:
+            self._within_my_permissions(data["designation"].permissions)
+
+    def create(self, request, *args, **kwargs):
+        serializer = EmployeeCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        if not request.user.is_admin_role and data.get("designation") is not None:
+            self._within_my_permissions(data["designation"].permissions)
+        password = temporary_password()
+        with transaction.atomic():
+            user = User.objects.create_user(password=password, role=UserRole.EMPLOYEE, must_change_password=True,
+                                            organization=request.user.organization, **data)
+        # the only time the password exists outside its hash
+        return Response({**AdminUserSerializer(user).data, "temporary_password": password}, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["post"], url_path="reset-password")
+    def reset_password(self, request, pk=None):
+        user = self.get_object()
+        if user.pk == request.user.pk:
+            raise ValidationError({"detail": "Use Change password for your own account."})
+        self._guard(user, {})
+        password = temporary_password()
+        user.set_password(password)
+        user.must_change_password = True
+        user.token_version += 1
+        user.save(update_fields=["password", "must_change_password", "token_version", "updated_at"])
+        return Response({**AdminUserSerializer(user).data, "temporary_password": password})
 
     def perform_update(self, serializer):
-        self._guard(serializer.instance, serializer.validated_data)
-        serializer.save()
+        target = serializer.instance
+        self._guard(target, serializer.validated_data)
+        deactivating = target.is_active and serializer.validated_data.get("is_active") is False
+        serializer.save(**({"token_version": target.token_version + 1} if deactivating else {}))
 
     def perform_destroy(self, instance):
         self._guard(instance, {})
+        if instance.pk == self.request.user.pk:
+            raise ValidationError({"detail": "You cannot delete your own account."})
         instance.delete()
 
 

@@ -11,7 +11,6 @@ import com.ferovia.app.data.remote.dto.ChangePasswordRequest
 import com.ferovia.app.data.remote.dto.LoginRequest
 import com.ferovia.app.data.remote.dto.LogoutRequest
 import com.ferovia.app.data.remote.dto.ProfileUpdateRequest
-import com.ferovia.app.data.remote.dto.RegisterRequest
 import com.ferovia.app.data.remote.dto.UserDto
 import kotlinx.coroutines.flow.Flow
 import org.json.JSONObject
@@ -43,35 +42,6 @@ class AuthRepository @Inject constructor(
             }
         } catch (e: Exception) {
             ApiResult.Error(e.localizedMessage ?: "Network error while signing in.")
-        }
-    }
-
-    suspend fun register(
-        email: String,
-        fullName: String,
-        organization: String,
-        password: String,
-        passwordConfirm: String,
-    ): ApiResult<UserDto> {
-        return try {
-            val resp = api.register(
-                RegisterRequest(
-                    email = email.trim().lowercase(),
-                    fullName = fullName.trim(),
-                    organization = organization.trim(),
-                    password = password,
-                    passwordConfirm = passwordConfirm,
-                )
-            )
-            if (resp.isSuccessful && resp.body() != null) {
-                val body = resp.body()!!
-                tokenDataStore.saveAuth(body.access, body.refresh, body.user)
-                ApiResult.Success(body.user)
-            } else {
-                ApiResult.Error(parseError(resp, "Registration failed."), resp.code())
-            }
-        } catch (e: Exception) {
-            ApiResult.Error(e.localizedMessage ?: "Network error while registering.")
         }
     }
 
@@ -169,6 +139,16 @@ class AuthRepository @Inject constructor(
     /** designationId null clears the designation (sent as an explicit JSON null). */
     suspend fun assignDesignation(userId: Int, designationId: Int?) =
         adminCall("Unable to save the designation.") { api.updateUserRaw(userId, jsonBody("{\"designation_id\":${designationId ?: "null"}}")) }
+
+    /** designationId null = view-only account. The reply carries the one-time temporary password. */
+    suspend fun createEmployee(fullName: String, email: String, phone: String, employeeId: String, designationId: Int?) =
+        adminCall("Unable to create the account.") {
+            api.createUser(jsonBody(Gson().toJson(mapOf("full_name" to fullName, "email" to email, "phone" to phone,
+                "employee_id" to employeeId, "designation_id" to designationId))))
+        }
+    suspend fun resetPassword(userId: Int) = adminCall("Unable to reset the password.") { api.resetPassword(userId) }
+    suspend fun setActive(userId: Int, active: Boolean) =
+        adminCall("Unable to change the account.") { api.updateUserRaw(userId, jsonBody("{\"is_active\":$active}")) }
 
     suspend fun updateEmployeeId(userId: Int, employeeId: String): ApiResult<UserDto> {
         return try {

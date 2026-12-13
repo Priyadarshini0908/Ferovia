@@ -60,36 +60,6 @@ def test_health_check(api_client):
 
 
 @pytest.mark.django_db
-def test_register_is_view_only_employee_even_if_admin_supplied(api_client):
-    payload = {
-        "email": "NewUser@Test.Local",
-        "full_name": "New Scientist",
-        "organization": "BioLab",
-        "password": "ComplexPass!987",
-        "password_confirm": "ComplexPass!987",
-        "role": "admin",
-    }
-    resp = api_client.post(reverse("auth-register"), payload, format="json")
-    assert resp.status_code == status.HTTP_201_CREATED
-    assert resp.data["user"]["email"] == "newuser@test.local"
-    assert resp.data["user"]["role"] == UserRole.EMPLOYEE
-    assert resp.data["user"]["permissions"] == ["batch.view"] and resp.data["user"]["designation"] == ""
-    assert "access" in resp.data and "refresh" in resp.data
-
-
-@pytest.mark.django_db
-def test_register_password_mismatch_rejected(api_client):
-    payload = {
-        "email": "mismatch@test.local",
-        "full_name": "Mismatch",
-        "password": "ComplexPass!987",
-        "password_confirm": "DifferentPass!987",
-    }
-    resp = api_client.post(reverse("auth-register"), payload, format="json")
-    assert resp.status_code == status.HTTP_400_BAD_REQUEST
-
-
-@pytest.mark.django_db
 def test_login_returns_jwt_and_user_info(api_client, users):
     resp = api_client.post(
         reverse("auth-login"),

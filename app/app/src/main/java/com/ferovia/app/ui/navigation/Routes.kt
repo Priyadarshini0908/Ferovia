@@ -11,7 +11,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 
 sealed class Route(val path: String) {
     data object Login : Route("login")
-    data object Register : Route("register")
     data object Dashboard : Route("dashboard")
     data object Batches : Route("batches")
     data object BatchNew : Route("batches/new")
@@ -21,6 +20,7 @@ sealed class Route(val path: String) {
     data object Afie : Route("afie")
     data object Alerts : Route("alerts")
     data object Profile : Route("profile")
+    data object Settings : Route("settings")
     data object Organisms : Route("organisms")
     data object Roles : Route("roles")
 }

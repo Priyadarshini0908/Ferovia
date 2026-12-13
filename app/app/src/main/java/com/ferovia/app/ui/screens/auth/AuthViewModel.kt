@@ -52,41 +52,4 @@ class AuthViewModel @Inject constructor(
             }
         }
     }
-
-    fun register(
-        email: String,
-        fullName: String,
-        organization: String,
-        password: String,
-        passwordConfirm: String,
-    ) {
-        val trimmedEmail = email.trim()
-        if (trimmedEmail.isEmpty() || !trimmedEmail.contains("@")) {
-            _uiState.update { it.copy(error = "Please enter a valid email address.") }
-            return
-        }
-        if (fullName.trim().isEmpty()) {
-            _uiState.update { it.copy(error = "Full name is required.") }
-            return
-        }
-        if (password.length < 8) {
-            _uiState.update { it.copy(error = "Password must be at least 8 characters.") }
-            return
-        }
-        if (password != passwordConfirm) {
-            _uiState.update { it.copy(error = "Passwords do not match.") }
-            return
-        }
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
-            when (val res = authRepository.register(trimmedEmail, fullName, organization, password, passwordConfirm)) {
-                is ApiResult.Success -> _uiState.update {
-                    it.copy(isLoading = false, authenticated = true, error = null)
-                }
-                is ApiResult.Error -> _uiState.update {
-                    it.copy(isLoading = false, error = res.message)
-                }
-            }
-        }
-    }
 }

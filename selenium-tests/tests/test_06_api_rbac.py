@@ -84,3 +84,10 @@ def test_sql_injection_in_search_is_harmless():
 def test_xss_payload_in_search_not_reflected_raw():
     r = api("GET", "api/batches/?search=%3Cscript%3Ealert(1)%3C/script%3E", "admin")
     assert r.status_code in (200, 400, 403) and "<script>" not in r.text
+
+
+@pytest.mark.parametrize("role", ["operator", "qc", "engineer"])
+@pytest.mark.parametrize("path", ["api/auth/users/", "api/auth/users/999999/reset-password/"])
+def test_non_admin_cannot_manage_accounts(role, path):
+    r = api("POST", path, role, json={"email": "x@example.com", "full_name": "X"})   # refused before anything is looked up
+    assert r.status_code == 403

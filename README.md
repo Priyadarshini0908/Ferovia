@@ -27,7 +27,7 @@ Browser client (same backend, same navy theme): https://priyadarshini0908.github
 
 ## Accounts and permissions
 
-There are two account types: **Admin** and **Employee**. An Admin has every permission. An Employee has the permissions of their **designation**; with no designation (a new self-registration) they can only view batches. Admins edit designations under *Admin settings -> Roles & permissions* and assign them in the Users list. The server checks the permission code on every request (403 otherwise); the apps show only the controls the signed-in user's codes allow. There is no Viewer role.
+There are two account types: **Admin** and **Employee**. An Admin has every permission. An Employee has the permissions of their **designation**; with no designation they can only view batches. Admins edit designations under *Admin settings -> Roles & permissions* and assign them in the Users list. The server checks the permission code on every request (403 otherwise); the apps show only the controls the signed-in user's codes allow. There is no Viewer role.
 
 | Permission | What it allows | Admin | Process Operator | QC Analyst | Process Engineer |
 |---|---|---|---|---|---|
@@ -49,6 +49,14 @@ There are two account types: **Admin** and **Employee**. An Admin has every perm
 | `user.manage` | Manage users and their designations | yes | - | - | - |
 
 `device.view` / `device.manage` are defined for later use: there are no device screens or endpoints yet.
+
+**Accounts are created by an Admin** (there is no self-registration):
+
+- *Profile -> the Settings gear -> Users -> Add employee*: name, email, phone, employee ID, designation. The server generates a temporary password, shows it once (with a copy button) and stores only its hash.
+- At first sign-in the app and the web page require a new password before anything else; the API refuses other requests until then. New passwords need at least 8 characters with upper and lower case letters, a number and a symbol.
+- An Admin can change a designation, deactivate or reactivate an account, and reset a password (new one-time password). Deactivating or resetting ends that person's sessions.
+- A non-Admin who is given `user.manage` can only manage accounts and designations within their own permissions.
+- `seed_demo` runs on every deploy and resets the demo accounts' passwords and designations; a deactivated demo account stays deactivated.
 
 Demo accounts created by `seed_demo` (passwords come from environment variables, never from the repository):
 

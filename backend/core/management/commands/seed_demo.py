@@ -202,6 +202,7 @@ class Command(BaseCommand):
             user.is_staff = is_staff
             user.is_superuser = is_staff
             user.set_password(password)
+            user.must_change_password = False
             user.save()
             seeded_users[key] = user
             action = "Created" if created else "Updated"

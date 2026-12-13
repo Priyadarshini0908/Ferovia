@@ -41,7 +41,7 @@
   const designationOf = (u) => (u || {}).designation || ((u || {}).role === "admin" ? "Admin" : "No designation yet");
   const roleBadge = (u, id) => h("span", { class: "chip", style: `--c:${(u || {}).role === "admin" ? "#A78BFA" : (u || {}).designation ? "#2DD4BF" : "#38BDF8"}`, ...T(id) }, designationOf(u).toUpperCase());
   /* Keep the stored account (and so the buttons) in step with what an Admin changed. */
-  const rememberUser = (u) => { if (u && !(store.user && store.user.id !== u.id)) store.set(store.access, null, Object.assign({}, store.user, { full_name: u.full_name, role: u.role, designation: u.designation, permissions: u.permissions })); };
+  const rememberUser = (u) => { if (u && !(store.user && store.user.id !== u.id)) store.set(store.access, null, Object.assign({}, store.user, { full_name: u.full_name, role: u.role, designation: u.designation, permissions: u.permissions, must_change_password: u.must_change_password })); };
   const fmtDate = (v) => (v ? new Date(v).toLocaleString() : "Never");
 
   function errMsg(data, status) {
@@ -69,17 +69,21 @@
     }
     let data = null;
     try { data = res.status === 204 ? null : await res.json(); } catch (e) { /* empty body */ }
-    if (!res.ok) throw new Error(errMsg(data, res.status));
+    if (!res.ok) {
+      if (res.status === 403 && data && data.code === "password_change_required") { rememberUser(Object.assign({}, store.user, { must_change_password: true })); location.hash = "#/set-password"; }
+      throw new Error(errMsg(data, res.status));
+    }
     return data;
   }
   const api = {
     login: (email, password) => raw("api/auth/login/", { method: "POST", json: { email, password }, anon: true }),
-    register: (b) => raw("api/auth/register/", { method: "POST", json: b, anon: true }),
     logout: () => raw("api/auth/logout/", { method: "POST", json: { refresh: store.refresh } }).catch(() => null),
     profile: () => raw("api/auth/profile/"),
     saveProfile: (b) => raw("api/auth/profile/", { method: "PATCH", json: b }),
     changePassword: (b) => raw("api/auth/change-password/", { method: "POST", json: b }),
     users: () => raw("api/auth/users/"),
+    addUser: (b) => raw("api/auth/users/", { method: "POST", json: b }),
+    resetPassword: (id) => raw(`api/auth/users/${id}/reset-password/`, { method: "POST" }),
     setRole: (id, role) => raw(`api/auth/users/${id}/`, { method: "PATCH", json: { role } }),
     permissionList: () => raw("api/auth/permissions/"),
     designations: () => raw("api/auth/designations/"),
@@ -326,28 +330,76 @@
           field("Email", "login_email", "", { type: "email", auto: "username", t: "login_email_input" }),
           field("Password", "login_password", "", { type: "password", auto: "current-password", t: "login_password_input" }),
           h("div", { style: "margin-top:16px" }, h("button", { class: "btn", style: "width:100%", type: "submit", ...T("login_submit_btn") }, "Sign In")),
-          h("p", {}, h("a", { href: "#/register", ...T("login_register_btn") }, "Need an account? Register"))))));
+          h("p", { class: "muted" }, "Accounts are created by your administrator.")))));
   };
 
-  views.register = () => {
+  /* Forced first step for an account that still has a temporary password (the server refuses everything else). */
+  views.setPassword = () => {
     const err = h("div");
     const go = async (e) => {
       e.preventDefault(); err.replaceChildren();
-      if (val("reg_password") !== val("reg_confirm")) { err.replaceChildren(errBox("Passwords do not match.", "register_error_banner")); return; }
+      const show = (m) => err.replaceChildren(errBox(m, "set_password_error_banner"));
+      const next = val("sp_new");
+      if (next !== val("sp_confirm")) return show("Passwords do not match.");
+      if (next.length < 8 || ![/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].every((r) => r.test(next))) return show("Use at least 8 characters with upper and lower case letters, a number and a symbol.");
       try {
-        const d = await api.register({ email: val("reg_email").trim(), full_name: val("reg_name").trim(), organization: val("reg_org").trim(), password: val("reg_password"), password_confirm: val("reg_confirm") });
-        store.set(d.access, d.refresh, d.user); location.hash = "#/dashboard";
-      } catch (x) { err.replaceChildren(errBox(x.message, "register_error_banner")); }
+        await api.changePassword({ old_password: val("sp_old"), new_password: next, new_password_confirm: val("sp_confirm") });
+        rememberUser(await api.profile()); location.hash = "#/dashboard";
+      } catch (x) { show(x.message); }
+      return undefined;
     };
-    root.replaceChildren(h("div", { class: "auth" }, h("div", { class: "hero" }, h("img", { class: "hero-bg", src: "img/ill_login_header.svg", alt: "" }), logo(60)), h("h1", T("register_title_text"), "Create account"),
-      h("div", { class: "card" }, err, h("form", { onsubmit: go, novalidate: true },
-        field("Full name", "reg_name", "", { t: "register_fullname_input" }), field("Email", "reg_email", "", { type: "email", t: "register_email_input" }),
-        field("Organization", "reg_org", "", { t: "register_org_input" }),
-        field("Password", "reg_password", "", { type: "password", auto: "new-password", t: "register_password_input" }),
-        field("Confirm password", "reg_confirm", "", { type: "password", auto: "new-password", t: "register_confirm_password_input" }),
-        h("div", { class: "row", style: "margin-top:16px" }, h("button", { class: "btn", type: "submit", ...T("register_submit_btn") }, "Register"),
-          h("a", { href: "#/login", ...T("register_back_btn") }, "Back to sign in"))))));
+    root.replaceChildren(h("div", { class: "auth" }, h("div", { class: "hero" }, logo(70)),
+      h("h1", T("set_password_title_text"), "Set a new password"),
+      h("div", { class: "muted" }, "You signed in with a temporary password. Choose your own before continuing."),
+      h("div", { class: "card", style: "margin-top:16px" }, err, h("form", { onsubmit: go, novalidate: true },
+        field("Temporary password", "sp_old", "", { type: "password", auto: "current-password", t: "set_password_old_input" }),
+        field("New password", "sp_new", "", { type: "password", auto: "new-password", t: "set_password_new_input" }),
+        field("Confirm new password", "sp_confirm", "", { type: "password", auto: "new-password", t: "set_password_confirm_input" }),
+        h("div", { class: "muted" }, "At least 8 characters: upper and lower case letters, a number and a symbol."),
+        h("div", { class: "row", style: "margin-top:16px" }, h("button", { class: "btn", type: "submit", ...T("set_password_save_btn") }, "Save password"),
+          h("button", { class: "btn ghost", type: "button", ...T("set_password_logout_btn"), onclick: async () => { await api.logout(); store.clear(); location.hash = "#/login"; } }, "Log out")))))); 
   };
+
+  const dialog = (id, ...content) => {
+    const dlg = h("div", { class: "dialog", ...T(id) }, h("div", { class: "card", style: "max-height:85vh;overflow:auto;width:100%" }, content));
+    document.body.append(dlg);
+    return dlg;
+  };
+  /* The only moment a temporary password is visible: it is not kept anywhere in the app. */
+  function showTemporaryPassword(user, onClose) {
+    const note = h("div", { class: "muted", ...T("temp_password_note_text") }, "Shown only once. Give it to the employee; they must change it at first sign-in.");
+    const dlg = dialog("temp_password_dialog", h("h2", { style: "margin-top:0" }, "Temporary password"), h("div", { class: "muted" }, user.email),
+      h("code", { style: "display:block;font-size:18px;margin:12px 0;word-break:break-all;user-select:all", ...T("temp_password_text") }, user.temporary_password), note,
+      h("div", { class: "row", style: "margin-top:12px" },
+        h("button", { class: "btn", ...T("temp_password_copy_btn"), onclick: async () => {
+          try { await navigator.clipboard.writeText(user.temporary_password); note.textContent = "Copied."; } catch (e) { note.textContent = "Copy failed: select the password and copy it by hand."; }
+        } }, "Copy"),
+        h("button", { class: "btn ghost", ...T("temp_password_close_btn"), onclick: () => { dlg.remove(); onClose(); } }, "Done")));
+  }
+  function addEmployee(designations, onDone) {
+    const err = h("div");
+    const dlg = dialog("employee_dialog", h("h2", { style: "margin-top:0" }, "Add employee"), err,
+      field("Full name", "emp_name", "", { t: "employee_name_input" }), field("Email", "emp_email", "", { type: "email", t: "employee_email_input" }),
+      field("Phone", "emp_phone", "", { t: "employee_phone_input" }), field("Employee ID", "emp_id", "", { t: "employee_id_input" }),
+      select("Designation", "emp_designation", [["", "No designation (view only)"], ...designations.map((d) => [String(d.id), d.name])], "", "employee_designation_dropdown"),
+      h("div", { class: "muted" }, "Permissions come from the designation."),
+      h("div", { class: "row", style: "margin-top:12px" },
+        h("button", { class: "btn", ...T("employee_create_btn"), onclick: async (e) => {
+          const btn = e.currentTarget, pick = val("emp_designation");
+          if (btn.disabled) return;
+          btn.disabled = true; err.replaceChildren();
+          try {
+            const created = await api.addUser({ full_name: val("emp_name").trim(), email: val("emp_email").trim(), phone: val("emp_phone").trim(), employee_id: val("emp_id").trim(), designation_id: pick ? Number(pick) : null });
+            dlg.remove(); showTemporaryPassword(created, onDone);
+          } catch (x) { err.replaceChildren(errBox(x.message, "employee_error_banner")); btn.disabled = false; }
+        } }, "Create account"),
+        h("button", { class: "btn ghost", ...T("employee_cancel_btn"), onclick: () => dlg.remove() }, "Cancel")));
+  }
+  function confirmThen(text, action) {
+    const dlg = dialog("user_confirm_dialog", h("p", {}, text), h("div", { class: "row" },
+      h("button", { class: "btn danger", ...T("user_confirm_btn"), onclick: () => { dlg.remove(); action(); } }, "Confirm"),
+      h("button", { class: "btn ghost", ...T("user_cancel_btn"), onclick: () => dlg.remove() }, "Cancel")));
+  }
 
   const dstate = { organism: "", variable: "product_g_l" };
   const VARIABLES = [["product_g_l", "Product (g/L)"], ["biomass_g_l", "Biomass X (g/L)"], ["glucose_g_l", "Glucose (g/L)"], ["od600", "OD600 (AU)"], ["temperature", "Temperature (°C)"], ["ph", "pH"], ["dissolved_oxygen", "Dissolved O2 (%)"]];
@@ -928,7 +980,8 @@
   views.profile = () => {
     const host = h("div");
     let flash = null;   // message that survives the re-render after a save
-    shell("profile", h("h1", T("profile_title_text"), "Profile"), banner("ill_profile.svg", "profile_banner_image"), host);
+    shell("profile", h("div", { class: "row sp" }, h("h1", T("profile_title_text"), "Profile"),
+      hasSettings() ? h("button", { class: "btn ghost", "aria-label": "Settings", title: "Settings", ...T("settings_gear_btn"), onclick: () => { location.hash = "#/settings"; } }, "⚙ Settings") : null), banner("ill_profile.svg", "profile_banner_image"), host);
     const run = (q) => loadInto(host, "profile_loading_indicator", "profile_error_banner", async (el) => {
       const u = await api.profile(), msg = h("div");
       if (flash) { msg.append(flash); flash = null; }
@@ -963,10 +1016,32 @@
             catch (x) { msg.replaceChildren(errBox(x.message, "profile_error_banner")); }
           } }, "Change password"))));
       const pfd = el.querySelector('[data-testid="profile_designation_input"]'); if (pfd) pfd.disabled = true;
+      el.append(h("div", { style: "margin-top:16px" }, h("button", { class: "btn danger", ...T("profile_logout_btn"), onclick: async () => { await api.logout(); store.clear(); unread = 0; location.hash = "#/login"; } }, "Log out")));
+    }, () => run(), q === true);
+    let dirty = false;
+    host.addEventListener("input", () => { dirty = true; });
+    liveFn = () => { if (!dirty) run(true); };
+    run();
+  };
+
+  const hasSettings = () => can("user.manage") || can("organism.manage");
+  /* Settings (the gear on Profile): accounts, roles and organism presets. */
+  views.settings = () => {
+    if (!hasSettings()) { location.hash = "#/profile"; return; }
+    const host = h("div");
+    let flash = null;
+    shell("profile", h("h1", T("settings_title_text"), "Settings"),
+      h("div", { class: "row" }, h("button", { class: "btn ghost", ...T("settings_back_btn"), onclick: () => { location.hash = "#/profile"; } }, "Back")), host);
+    const run = (q) => loadInto(host, "settings_loading_indicator", "profile_error_banner", async (el) => {
+      const msg = h("div");
+      if (flash) { msg.append(flash); flash = null; }
+      el.append(msg);
       if (can("user.manage")) {
         const [us, ds] = await Promise.all([api.users(), api.designations()]);
         const card = h("div", { class: "card", style: "margin-top:12px", ...T("profile_admin_users_card") }, h("h2", { style: "margin-top:0" }, "Admin settings: users"),
-          h("button", { class: "btn", ...T("profile_roles_btn"), onclick: () => { location.hash = "#/roles"; } }, "Roles & permissions"));
+          h("div", { class: "row" },
+            h("button", { class: "btn", ...T("profile_add_employee_btn"), onclick: () => addEmployee(ds, () => run(true)) }, "Add employee"),
+            h("button", { class: "btn ghost", ...T("profile_roles_btn"), onclick: () => { location.hash = "#/roles"; } }, "Roles & permissions")));
         const save = async (uid, body, done) => {
           try { await api.saveUser(uid, body); if (done) { flash = h("div", { class: "ok", ...T("profile_saved_text") }, done); run(true); } } catch (e) { msg.replaceChildren(errBox(e.message, "profile_error_banner")); }
         };
@@ -985,12 +1060,19 @@
                 try { await api.saveUser(x.id, { employee_id: val(`eid_${idx}`).trim() }); msg.replaceChildren(h("div", { class: "ok" }, "Employee ID saved.")); } catch (e) { msg.replaceChildren(errBox(e.message, "profile_error_banner")); }
               } }, "Save ID"),
               (store.user || {}).role !== "admin" ? null : h("button", { class: "btn ghost", "aria-label": "Switch account type", ...T(`profile_user_${idx}_role_btn`), onclick: () => save(x.id, { role: x.role === "admin" ? "employee" : "admin" }, "Account type saved.") },
-                x.role === "admin" ? "Make Employee" : "Make Admin"))));
+                x.role === "admin" ? "Make Employee" : "Make Admin")),
+            // your own account, and Admin accounts for non-Admins, cannot be deactivated or reset here
+            x.id === (store.user || {}).id || (x.role === "admin" && (store.user || {}).role !== "admin") ? null : h("div", { class: "row", style: "margin-top:6px" },
+              h("button", { class: x.is_active ? "btn danger" : "btn ghost", ...T(`profile_user_${idx}_active_btn`), onclick: () => (x.is_active
+                ? confirmThen(`Deactivate ${x.email}? They are signed out and cannot log in.`, () => save(x.id, { is_active: false }, "Account deactivated."))
+                : save(x.id, { is_active: true }, "Account reactivated.")) }, x.is_active ? "Deactivate" : "Reactivate"),
+              h("button", { class: "btn ghost", ...T(`profile_user_${idx}_reset_password_btn`), onclick: () => confirmThen(`Reset the password of ${x.email}? They are signed out everywhere.`, async () => {
+                try { showTemporaryPassword(await api.resetPassword(x.id), () => run(true)); } catch (e) { msg.replaceChildren(errBox(e.message, "profile_error_banner")); }
+              }) }, "Reset password"))));
         });
         el.append(card);
       }
       if (can("organism.manage")) el.append(h("div", { style: "margin-top:12px" }, h("button", { class: "btn ghost", ...T("profile_organisms_btn"), onclick: () => { location.hash = "#/organisms"; } }, "Edit organism presets")));
-      el.append(h("div", { style: "margin-top:16px" }, h("button", { class: "btn danger", ...T("profile_logout_btn"), onclick: async () => { await api.logout(); store.clear(); unread = 0; location.hash = "#/login"; } }, "Log out")));
     }, () => run(), q === true);
     let dirty = false;
     host.addEventListener("input", () => { dirty = true; });
@@ -1003,7 +1085,7 @@
   views.organisms = () => {
     const host = h("div"), msg = h("div");
     shell("profile", h("h1", T("organisms_title_text"), "Organism presets"), h("div", { class: "muted", ...T("organisms_note_text") }, "Typical textbook values used as defaults and alert limits. Edit them for your strain (Admin only)."),
-      h("div", { class: "row" }, h("button", { class: "btn ghost", ...T("organisms_back_btn"), onclick: () => { location.hash = "#/profile"; } }, "Back")), msg, host);
+      h("div", { class: "row" }, h("button", { class: "btn ghost", ...T("organisms_back_btn"), onclick: () => { location.hash = "#/settings"; } }, "Back")), msg, host);
     loadInto(host, "organisms_loading_indicator", "organisms_error_banner", async (el) => {
       const d = await api.organisms();
       (d.results || d).forEach((o, i) => el.append(h("div", { class: "card", style: "margin-bottom:10px", ...T(`organisms_item_${i}_card`) }, h("h3", { style: "margin-top:0" }, o.name),
@@ -1022,7 +1104,7 @@
     const editable = (store.user || {}).role === "admin";
     const say = (e) => msg.replaceChildren(e instanceof Error ? errBox(e.message, "roles_error_banner") : h("div", { class: "ok", ...T("roles_saved_text") }, e));
     shell("profile", h("h1", T("roles_title_text"), "Roles & permissions"),
-      h("div", { class: "row" }, h("button", { class: "btn ghost", ...T("roles_back_btn"), onclick: () => { location.hash = "#/profile"; } }, "Back")),
+      h("div", { class: "row" }, h("button", { class: "btn ghost", ...T("roles_back_btn"), onclick: () => { location.hash = "#/settings"; } }, "Back")),
       h("div", { class: "muted" }, "An Employee can do what their designation is ticked for. Admin accounts can always do everything."), msg, host);
     const run = () => loadInto(host, "roles_loading_indicator", "roles_error_banner", async (el) => {
       const [pl, ds] = await Promise.all([api.permissionList(), api.designations()]);
@@ -1055,9 +1137,10 @@
     liveFn = null;
     const hash = location.hash.replace(/^#\/?/, "") || "dashboard", parts = hash.split("/");
     document.querySelectorAll(".dialog").forEach((d) => d.remove());
-    if (parts[0] === "register") return views.register();
     if (parts[0] === "login") return views.login();
     if (!store.access) { location.hash = "#/login"; return undefined; }
+    if ((store.user || {}).must_change_password) return parts[0] === "set-password" ? views.setPassword() : (location.hash = "#/set-password");
+    if (parts[0] === "set-password") return (location.hash = "#/dashboard");
     if (unread === 0) refreshUnread().then(updateBadge);
     if (!store.user || !store.user.permissions) { api.profile().then((u) => { rememberUser(u); route(); }).catch(() => { store.clear(); location.hash = "#/login"; }); return undefined; }   // session from before permissions
     if ((parts[0] === "afie" && !can("ai.recommend")) || (parts[0] === "twin" && !can("simulator.run"))) { location.hash = "#/dashboard"; return undefined; }
@@ -1074,7 +1157,7 @@
   // ---------- live sync: poll every 5 s, refetch on focus ----------
   let lastToken = null, noSyncEndpoint = 0;
   async function poll(force) {
-    if (!store.access || document.visibilityState === "hidden") return;
+    if (!store.access || (store.user || {}).must_change_password || document.visibilityState === "hidden") return;
     let changed = !!force;
     try {
       const res = await fetch(API + "api/sync/", { headers: { Authorization: "Bearer " + store.access } });

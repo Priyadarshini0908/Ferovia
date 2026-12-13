@@ -77,6 +77,8 @@ class User(AbstractUser):
     department = models.CharField(max_length=100, blank=True)
     phone = models.CharField(max_length=30, blank=True)
     bio = models.TextField(blank=True)
+    must_change_password = models.BooleanField(default=False, help_text="Set while the password is a temporary one")
+    token_version = models.PositiveIntegerField(default=0, help_text="Raised to end every existing session")
     updated_at = models.DateTimeField(auto_now=True, null=True, blank=True)
 
     USERNAME_FIELD = "email"

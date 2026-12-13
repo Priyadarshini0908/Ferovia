@@ -26,7 +26,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.ferovia.app.ui.screens.auth.LoginScreen
-import com.ferovia.app.ui.screens.auth.RegisterScreen
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -79,6 +78,11 @@ fun FeroviaNavHost(
     val visibleTags = com.ferovia.app.ui.RolePolicy.navTags(session.permissions)
     LaunchedEffect(isLoggedIn) { if (isLoggedIn) { appVm.refreshUnread(); appVm.refreshMe() } else appVm.clear() }
     if (isLoggedIn) com.ferovia.app.ui.components.LivePoll { appVm.refreshUnread(); appVm.refreshMe() }
+    // a temporary password must be replaced before any other screen exists (the server refuses everything else too)
+    if (isLoggedIn && session.mustChangePassword) {
+        com.ferovia.app.ui.screens.auth.SetPasswordScreen()
+        return
+    }
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -88,7 +92,7 @@ fun FeroviaNavHost(
 
     var wasLoggedIn by remember { mutableStateOf(isLoggedIn) }
     LaunchedEffect(isLoggedIn) {
-        if (wasLoggedIn && !isLoggedIn && currentRoute != Route.Login.path && currentRoute != Route.Register.path) {
+        if (wasLoggedIn && !isLoggedIn && currentRoute != Route.Login.path) {
             navController.navigate(Route.Login.path) {
                 popUpTo(0) { inclusive = true }
             }
@@ -166,17 +170,6 @@ fun FeroviaNavHost(
         ) {
             composable(Route.Login.path) {
                 LoginScreen(
-                    onNavigateRegister = { navController.navigate(Route.Register.path) },
-                    onAuthenticated = {
-                        navController.navigate(Route.Dashboard.path) {
-                            popUpTo(Route.Login.path) { inclusive = true }
-                        }
-                    },
-                )
-            }
-            composable(Route.Register.path) {
-                RegisterScreen(
-                    onNavigateLogin = { navController.popBackStack() },
                     onAuthenticated = {
                         navController.navigate(Route.Dashboard.path) {
                             popUpTo(Route.Login.path) { inclusive = true }
@@ -233,10 +226,17 @@ fun FeroviaNavHost(
                 else LaunchedEffect(Unit) { navController.popBackStack() }
             }
             composable(Route.Alerts.path) { AlertsScreen() }
-            composable(Route.Profile.path) {
-                ProfileScreen(
+            composable(Route.Settings.path) {
+                com.ferovia.app.ui.screens.profile.SettingsScreen(
+                    onBack = { navController.popBackStack() },
                     onEditOrganisms = { navController.navigate(Route.Organisms.path) },
                     onRoles = { navController.navigate(Route.Roles.path) },
+                )
+            }
+
+            composable(Route.Profile.path) {
+                ProfileScreen(
+                    onSettings = { navController.navigate(Route.Settings.path) },
                     onLoggedOut = {
                         navController.navigate(Route.Login.path) {
                             popUpTo(0) { inclusive = true }

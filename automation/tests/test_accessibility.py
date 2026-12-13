@@ -22,7 +22,7 @@ def _goto(app, screen):
 
 
 TARGETS = [
-    ("login", "login_submit_btn"), ("login", "login_register_btn"), ("login", "login_password_input_toggle_btn"),
+    ("login", "login_submit_btn"), ("login", "login_password_input_toggle_btn"),
     ("dashboard", "nav_dashboard_tab"), ("dashboard", "nav_batches_tab"), ("dashboard", "nav_digital_twin_tab"),
     ("dashboard", "nav_afie_tab"), ("dashboard", "nav_alerts_tab"), ("dashboard", "nav_profile_tab"),
     ("batches", "batches_add_btn"), ("batches", "batches_filter_toggle_btn"), ("batches", "batches_import_csv_btn"),

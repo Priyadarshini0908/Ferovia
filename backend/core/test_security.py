@@ -137,12 +137,9 @@ def test_non_admin_cannot_manage_users(method, url, role):
 
 
 @pytest.mark.django_db
-def test_register_cannot_self_assign_admin():
-    r = APIClient().post("/api/auth/register/", {"email": "x@t.local", "full_name": "X", "organization": "o", "password": PW,
-                                                 "password_confirm": PW, "role": "admin", "is_staff": True, "is_superuser": True}, format="json")
-    assert r.status_code == 201
-    u = User.objects.get(email="x@t.local")
-    assert u.role == UserRole.EMPLOYEE and not u.is_staff and not u.is_superuser
+def test_self_registration_no_longer_exists():
+    r = APIClient().post("/api/auth/register/", {"email": "x@t.local", "password": PW, "password_confirm": PW}, format="json")
+    assert r.status_code == 404 and not User.objects.filter(email="x@t.local").exists()
 
 
 @pytest.mark.django_db

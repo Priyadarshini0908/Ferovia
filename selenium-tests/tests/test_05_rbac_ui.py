@@ -1,5 +1,6 @@
 """Permission-based UI: every control follows the signed-in user's permission codes (one demo account per designation)."""
 import json
+import uuid
 import pytest
 from helpers import *
 
@@ -8,7 +9,7 @@ LIST_CONTROLS = {"batches_add_btn": {"admin", "operator", "engineer"}, "batches_
 DETAIL_CONTROLS = {"batch_detail_edit_btn": {"admin", "engineer"}, "batch_detail_delete_btn": {"admin"},
                    "batch_detail_complete_btn": {"admin", "qc", "engineer"}, "batch_detail_sample_add_btn": {"admin", "qc", "engineer"},
                    "batch_detail_upload_photo_btn": {"admin", "operator", "engineer"}, "batch_detail_report_btn": set(ROLES)}
-PROFILE_CONTROLS = {"profile_organisms_btn": {"admin"}, "profile_admin_users_card": {"admin"}, "profile_roles_btn": {"admin"}}
+SETTINGS_CONTROLS = {"profile_organisms_btn": {"admin"}, "profile_admin_users_card": {"admin"}, "profile_roles_btn": {"admin"}}
 
 
 def _check(d, role, tid, allowed):
@@ -25,10 +26,13 @@ def test_batch_list_write_controls(fresh, role, tid):
 
 @pytest.fixture(scope="module")
 def open_batch():
-    """A batch that is not completed, so completing and sample entry are possible."""
-    b = api("GET", "api/batches/?status=active&page_size=1", "admin")
-    if b.status_code != 200 or not b.json().get("results"): pytest.skip("no active batch to open")
-    return b.json()["results"][0]["id"]
+    """Our own open batch. Picking "any active batch" on the live site can pick one that another worker then deletes."""
+    code = "SEL-RBAC-" + uuid.uuid4().hex[:8]
+    r = api("POST", "api/batches/", "admin", json={"batch_code": code, "name": "Selenium permissions", "organism": "Saccharomyces cerevisiae",
+                                                  "status": "active", "volume_liters": 5})
+    assert r.status_code == 201, r.text
+    yield r.json()["id"]
+    api("DELETE", f"api/batches/{r.json()['id']}/", "admin")
 
 
 @pytest.mark.critical
@@ -40,10 +44,16 @@ def test_batch_detail_controls(fresh, open_batch, role, tid):
 
 
 @pytest.mark.parametrize("role", ROLES)
-@pytest.mark.parametrize("tid", PROFILE_CONTROLS)
+@pytest.mark.parametrize("tid", SETTINGS_CONTROLS)
 def test_admin_settings_controls(fresh, role, tid):
-    go(fresh, "profile", role); assert has(fresh, "profile_title_text", 40)
-    _check(fresh, role, tid, PROFILE_CONTROLS[tid])
+    go(fresh, "settings", role)   # non-admins are sent back to their profile
+    assert has(fresh, "settings_title_text" if role == "admin" else "profile_title_text", 40)
+    _check(fresh, role, tid, SETTINGS_CONTROLS[tid])
+
+
+def test_admin_opens_settings_with_the_gear(fresh):
+    go(fresh, "profile", "admin"); click(fresh, "settings_gear_btn", 40)
+    assert has(fresh, "settings_title_text") and has(fresh, "profile_admin_users_card", 40)
 
 
 @pytest.mark.parametrize("role", ROLES)
@@ -69,3 +79,20 @@ def test_view_only_banner_for_an_account_that_can_only_view(fresh):
 @pytest.mark.parametrize("role", ROLES)
 def test_demo_accounts_do_not_see_view_only_banner(fresh, role):
     go(fresh, "dashboard", role); assert has(fresh, "dashboard_title_text", 40) and absent(fresh, "readonly_banner_text", 1.0)
+
+
+def test_admin_add_employee_form(fresh):
+    """Opens and cancels only: creating accounts is not done against the live site."""
+    go(fresh, "settings", "admin"); click(fresh, "profile_add_employee_btn", 60)
+    for tid in ("employee_name_input", "employee_email_input", "employee_phone_input", "employee_id_input", "employee_designation_dropdown", "employee_create_btn"):
+        assert has(fresh, tid), tid
+    options = find(fresh, "employee_designation_dropdown").text
+    assert all(n in options for n in ("Process Operator", "QC Analyst", "Process Engineer"))
+    click(fresh, "employee_cancel_btn")
+    assert absent(fresh, "employee_dialog", 0.5)
+
+
+@pytest.mark.parametrize("role", [r for r in ROLES if r != "admin"])
+def test_non_admin_cannot_add_employee(fresh, role):
+    go(fresh, "profile", role); assert has(fresh, "profile_title_text", 40)
+    assert absent(fresh, "settings_gear_btn", 1.5) and absent(fresh, "profile_add_employee_btn", 0)

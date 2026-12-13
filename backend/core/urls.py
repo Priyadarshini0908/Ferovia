@@ -12,7 +12,6 @@ from .views import (
     LogoutView,
     ProfileView,
     RefreshView,
-    RegisterView,
 )
 
 router = SimpleRouter()
@@ -20,7 +19,6 @@ router.register("users", AdminUserViewSet, basename="admin-users")
 router.register("designations", DesignationViewSet, basename="designations")
 
 urlpatterns = [
-    path("register/", RegisterView.as_view(), name="auth-register"),
     path("login/", LoginView.as_view(), name="auth-login"),
     path("refresh/", RefreshView.as_view(), name="auth-refresh"),
     path("logout/", LogoutView.as_view(), name="auth-logout"),

@@ -1,8 +1,9 @@
 import pytest
 
 from automation.config import settings
-from automation.pages.screens import DashboardPage, LoginPage, NavBar, ProfilePage, RegisterPage
-from automation.utils.tc import case, unique
+from automation.pages.screens import DashboardPage, LoginPage, NavBar, ProfilePage
+from automation.utils.api_client import ApiClient
+from automation.utils.tc import case
 
 M = "Profile Management"
 
@@ -14,14 +15,17 @@ def _profile(app):
 
 @pytest.fixture
 def new_user(fresh_app):
-    """Registers a throwaway view-only user through the UI and returns (email, password)."""
-    email, pw = f"{unique('prof').lower()}@example.com", "Passw0rd!234"
-    LoginPage(fresh_app).tap("login_register_btn")
-    r = RegisterPage(fresh_app)
-    r.fill("Profile Tester", email, "QA Org", pw, pw)
-    r.submit()
+    """A throwaway view-only employee (added through the API, password already set), signed in through the UI."""
+    admin = ApiClient("admin")
+    user = admin.create_employee()
+    email, pw = user["email"], "Passw0rd!Appium234"
+    admin.set_own_password(email, user["temporary_password"], pw)
+    login = LoginPage(fresh_app)
+    login.wait_loaded()
+    login.login(email, pw)
     DashboardPage(fresh_app).wait_loaded()
-    return fresh_app, email, pw
+    yield fresh_app, email, pw
+    admin.delete_user(user["id"])
 
 
 @pytest.mark.tc(id="TC_PROF_001", module=M, name="Profile shows the logged-in email", priority="P0", critical=True,
@@ -49,7 +53,6 @@ def test_save_profile(new_user):
     p.hide_keyboard()
     p.tap(p.SAVE)
     assert "saved" in p.wait_visible(p.STATUS).text.lower()
-    from automation.utils.api_client import ApiClient
     import requests
     tok = requests.post(f"{settings.API_BASE_URL}/api/auth/login/", json={"email": email, "password": pw}, timeout=15).json()["access"]
     prof = requests.get(f"{settings.API_BASE_URL}/api/auth/profile/", headers={"Authorization": f"Bearer {tok}"}, timeout=15).json()
@@ -143,7 +146,8 @@ def test_logout(admin_app):
 @pytest.mark.tc(id="TC_PROF_013", module=M, name="Admin sees the user-management list with role buttons", priority="P1",
                 expected="At least one role button")
 def test_admin_users_list(admin_app):
-    p = _profile(admin_app)
+    NavBar(admin_app).settings()
+    p = ProfilePage(admin_app)
     p.scroll_to("profile_admin_users_card")
     assert p.is_visible("profile_admin_users_card", 10)
     assert p.is_visible("profile_roles_btn", 10)

@@ -17,7 +17,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,7 +41,6 @@ import com.ferovia.app.ui.theme.TextSecondary
 
 @Composable
 fun LoginScreen(
-    onNavigateRegister: () -> Unit,
     onAuthenticated: () -> Unit,
     viewModel: AuthViewModel = hiltViewModel(),
 ) {
@@ -134,18 +132,7 @@ fun LoginScreen(
                     onClick = { viewModel.login(email, password) },
                 )
 
-                TextButton(
-                    onClick = onNavigateRegister,
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                        .testTag("login_register_btn"),
-                ) {
-                    Text(
-                        text = "Need an account? Register",
-                        color = TealPrimary,
-                    )
-                }
+                Text("Accounts are created by your administrator.", color = TextSecondary, modifier = Modifier.align(Alignment.CenterHorizontally))
             }
         }
     }

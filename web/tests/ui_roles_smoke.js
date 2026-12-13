@@ -62,9 +62,11 @@ const WANT = {
     check(`${role}: "What you can do" in plain words`, caps.length > 3 && caps.every((c) => !/[a-z]+\.[a-z_]+/.test(c)), caps.join(" | "));
     check(`${role}: delete listed only for Admin`, caps.includes("Delete batches") === (role === "admin"));
     check(`${role}: designation is read-only`, s.$("profile_designation_input").disabled);
-    if (want.users) await s.until(() => s.$("profile_admin_users_card") && s.$("profile_user_1_role_btn"));   // users load after the profile
+    check(`${role}: Settings gear ${want.users}`, !!s.$("settings_gear_btn") === want.users);
+    if (want.users) { s.click("settings_gear_btn"); await s.until(() => s.$("profile_admin_users_card") && s.$("profile_user_1_role_btn")); }
     check(`${role}: users card ${want.users}`, !!s.$("profile_admin_users_card") === want.users);
     check(`${role}: organisms button ${want.organisms}`, !!s.$("profile_organisms_btn") === want.organisms);
+    if (!want.users) { s.w.location.hash = "#/settings"; await s.until(() => /#\/profile/.test(s.w.location.hash)); check(`${role}: settings screen blocked`, /#\/profile/.test(s.w.location.hash) && !s.$("profile_admin_users_card")); }
     if (!want.users) { s.w.location.hash = "#/roles"; await s.until(() => /#\/profile/.test(s.w.location.hash)); check(`${role}: roles screen blocked`, /#\/profile/.test(s.w.location.hash)); }
 
     if (role === "qc") {

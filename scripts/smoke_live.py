@@ -135,6 +135,9 @@ def main():
     r = check("users list (admin)", "GET", "api/auth/users/", A)
     rec("users list has >= 4 users", bool(r) and r.json()["count"] >= 4)
     check("users list forbidden for Process Operator (403)", "GET", "api/auth/users/", O, expect=(403,))
+    check("self-registration is gone (404)", "POST", "api/auth/register/", expect=(404,), json={"email": "nobody@example.com"})
+    check("add employee forbidden for Process Operator (403)", "POST", "api/auth/users/", O, expect=(403,), json={"email": "nobody@example.com", "full_name": "N"})
+    check("reset password forbidden for Process Engineer (403)", "POST", "api/auth/users/999999/reset-password/", E, expect=(403,))
     check("designations list forbidden for Process Engineer (403)", "GET", "api/auth/designations/", E, expect=(403,))
     d = check("designations list (admin)", "GET", "api/auth/designations/", A)
     by_name = {x["name"]: x["id"] for x in d.json()} if d else {}

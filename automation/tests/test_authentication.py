@@ -98,7 +98,7 @@ def test_malicious_credentials_rejected(fresh_app, payload):
                 expected="All login controls displayed")
 def test_login_screen_elements(fresh_app):
     p = LoginPage(fresh_app)
-    for tag in (p.TITLE, p.EMAIL, p.PASSWORD, p.SUBMIT, p.REGISTER, "login_subtitle_text"):
+    for tag in (p.TITLE, p.EMAIL, p.PASSWORD, p.SUBMIT, "login_subtitle_text"):
         assert p.is_visible(tag), tag
 
 
@@ -125,19 +125,11 @@ def test_password_toggle(fresh_app):
     assert p.attr(p.PASSWORD, "password") == "false"
 
 
-@pytest.mark.tc(id="TC_AUTH_023", module=M, name="Register link opens registration", priority="P1", expected="Register title")
-def test_open_register(fresh_app):
+@pytest.mark.tc(id="TC_AUTH_023", module=M, name="No self-registration from the login screen", priority="P1", expected="No Register link")
+def test_no_register_link(fresh_app):
     p = LoginPage(fresh_app)
-    p.tap(p.REGISTER)
-    assert p.is_visible("register_title_text")
-
-
-@pytest.mark.tc(id="TC_AUTH_024", module=M, name="Back from registration returns to login", priority="P1", expected="Login title")
-def test_register_back_to_login(fresh_app):
-    p = LoginPage(fresh_app)
-    p.tap(p.REGISTER)
-    p.tap("register_back_btn")
-    assert p.is_login_screen()
+    p.wait_loaded()
+    assert not p.exists("login_register_btn")
 
 
 @pytest.mark.tc(id="TC_AUTH_025", module=M, name="Error message disappears after successful retry", priority="P1",

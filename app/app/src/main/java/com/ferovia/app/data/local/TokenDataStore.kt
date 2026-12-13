@@ -25,6 +25,7 @@ data class UserSession(
     val role: String = "employee",
     val designation: String = "",
     val permissions: Set<String> = emptySet(),
+    val mustChangePassword: Boolean = false,
     val organization: String = "",
     val bio: String = "",
 ) {
@@ -47,6 +48,7 @@ class TokenDataStore @Inject constructor(
         val ROLE = stringPreferencesKey("user_role")
         val DESIGNATION = stringPreferencesKey("user_designation")
         val PERMISSIONS = stringPreferencesKey("user_permissions")
+        val MUST_CHANGE = stringPreferencesKey("user_must_change_password")
         val ORGANIZATION = stringPreferencesKey("user_organization")
         val BIO = stringPreferencesKey("user_bio")
     }
@@ -61,6 +63,7 @@ class TokenDataStore @Inject constructor(
             role = prefs[Keys.ROLE] ?: "employee",
             designation = prefs[Keys.DESIGNATION] ?: "",
             permissions = prefs[Keys.PERMISSIONS].orEmpty().split(",").filter { it.isNotBlank() }.toSet(),
+            mustChangePassword = prefs[Keys.MUST_CHANGE] == "true",
             organization = prefs[Keys.ORGANIZATION] ?: "",
             bio = prefs[Keys.BIO] ?: "",
         )
@@ -78,6 +81,7 @@ class TokenDataStore @Inject constructor(
             prefs[Keys.ROLE] = user.role
             prefs[Keys.DESIGNATION] = user.designation
             prefs[Keys.PERMISSIONS] = user.permissions.joinToString(",")
+            prefs[Keys.MUST_CHANGE] = user.mustChangePassword.toString()
             prefs[Keys.ORGANIZATION] = user.organization
             prefs[Keys.BIO] = user.bio
         }
@@ -100,6 +104,7 @@ class TokenDataStore @Inject constructor(
             prefs[Keys.ROLE] = user.role
             prefs[Keys.DESIGNATION] = user.designation
             prefs[Keys.PERMISSIONS] = user.permissions.joinToString(",")
+            prefs[Keys.MUST_CHANGE] = user.mustChangePassword.toString()
             prefs[Keys.ORGANIZATION] = user.organization
             prefs[Keys.BIO] = user.bio
         }

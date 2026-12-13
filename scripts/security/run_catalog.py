@@ -173,26 +173,30 @@ def tamper(mut):
 for lbl, mut in [("payload tampered (role=admin)", "payload"), ("signature stripped", "nosig"), ("alg=none", "none"), ("random string", "garbage")]:
     A(f"Tampered JWT rejected: {lbl}", "Forged tokens never grant access", "GET /api/auth/users/ with forged token", lbl, "401", "Critical", lambda mut=mut: tamper(mut))
 for lbl, body in [("too short", "ab1"), ("common password", "password"), ("numeric only", "12345678"), ("empty", "")]:
-    A(f"Registration rejects weak password: {lbl}", "Password policy enforced", "POST /api/auth/register/", lbl, "400", "Medium",
-      lambda body=body: (lambda r: ok(r.status_code in (400, 429), r.status_code))(call("POST", "api/auth/register/", json={"email": f"w{uuid.uuid4().hex[:6]}@example.com", "full_name": "W", "password": body, "password_confirm": body})))
+    A(f"New password rejected when weak: {lbl}", "Password policy enforced", "POST /api/auth/change-password/", lbl, "400", "Medium",
+      lambda body=body: (need("qc"), (lambda r: ok(r.status_code == 400, r.status_code))(call("POST", "api/auth/change-password/", "qc", json={"old_password": PW["qc"], "new_password": body, "new_password_confirm": body})))[1])
+A("Self-registration is not available", "Only an administrator creates accounts", "POST /api/auth/register/", "new account", "404", "Critical",
+  lambda: (lambda r: ok(r.status_code == 404, r.status_code))(call("POST", "api/auth/register/", json={"email": "nobody@example.com", "full_name": "N", "password": "Str0ng#Pass123", "password_confirm": "Str0ng#Pass123"})))
 
 
-def reg_no_admin():
-    e = f"esc{uuid.uuid4().hex[:6]}@example.com"
-    call("POST", "api/auth/register/", json={"email": e, "full_name": "Esc", "password": "Str0ng#Pass123", "password_confirm": "Str0ng#Pass123", "role": "admin", "is_staff": True, "is_superuser": True})
-    lg = call("POST", "api/auth/login/", json={"email": e, "password": "Str0ng#Pass123"})
-    if lg.status_code == 429:
-        raise NotExec("throttled")
-    return ok(lg.status_code == 200 and lg.json().get("user", {}).get("role") != "admin", f"{lg.status_code} role={lg.json().get('user', {}).get('role') if lg.status_code == 200 else '-'}")
+def add_no_admin():
+    need("admin")
+    tag = uuid.uuid4().hex[:8]
+    r = call("POST", "api/auth/users/", "admin", json={"email": f"esc{tag}@example.com", "full_name": "Esc", "employee_id": f"SEC-{tag}", "role": "admin", "is_staff": True, "is_superuser": True})
+    if r.status_code != 201:
+        return ok(False, r.status_code)
+    made = r.json()
+    call("DELETE", f"api/auth/users/{made['id']}/", "admin")
+    return ok(made["role"] == "employee" and made["must_change_password"] is True, f"201 role={made['role']} must_change={made['must_change_password']}")
 
 
-A("Registration cannot self-assign admin role", "No privilege escalation at sign-up", "register with role=admin then log in", "role=admin", "created user is not admin", "Critical", reg_no_admin)
-A("Duplicate registration rejected", "Unique email", "register the admin email again", EMAIL["admin"], "400", "Medium",
-  lambda: (lambda r: ok(r.status_code in (400, 429), r.status_code))(call("POST", "api/auth/register/", json={"email": EMAIL["admin"], "full_name": "D", "password": "Str0ng#Pass123", "password_confirm": "Str0ng#Pass123"})))
+A("Added account cannot be given the admin role", "No privilege escalation when adding an employee", "POST /api/auth/users/ with role=admin", "role=admin", "employee who must change the password", "Critical", add_no_admin)
+A("Duplicate account rejected", "Unique email", "add the admin email again", EMAIL["admin"], "400", "Medium",
+  lambda: (need("admin"), (lambda r: ok(r.status_code == 400, r.status_code))(call("POST", "api/auth/users/", "admin", json={"email": EMAIL["admin"], "full_name": "D", "employee_id": "SEC-DUP"})))[1])
 A("Change-password rejects wrong old password", "Re-authentication enforced", "POST /api/auth/change-password/", "old=wrong", "400", "High",
-  lambda: (need("qc"), (lambda r: ok(r.status_code == 400, r.status_code))(call("POST", "api/auth/change-password/", "qc", json={"old_password": "wrong-old", "new_password": "N3w#Password123", "password_confirm": "N3w#Password123"})))[1])
+  lambda: (need("qc"), (lambda r: ok(r.status_code == 400, r.status_code))(call("POST", "api/auth/change-password/", "qc", json={"old_password": "wrong-old", "new_password": "N3w#Password123", "new_password_confirm": "N3w#Password123"})))[1])
 A("Change-password rejects mismatched confirmation", "Typo protection", "POST change-password", "confirm differs", "400", "Low",
-  lambda: (need("qc"), (lambda r: ok(r.status_code == 400, r.status_code))(call("POST", "api/auth/change-password/", "qc", json={"old_password": PW["qc"], "new_password": "N3w#Password123", "password_confirm": "other"})))[1])
+  lambda: (need("qc"), (lambda r: ok(r.status_code == 400, r.status_code))(call("POST", "api/auth/change-password/", "qc", json={"old_password": PW["qc"], "new_password": "N3w#Password123", "new_password_confirm": "other"})))[1])
 
 
 def throttle():

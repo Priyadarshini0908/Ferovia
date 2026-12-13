@@ -69,7 +69,10 @@ def test_admin_card_by_role(login_as, role, sees_admin):
     app = login_as(role)
     nav = NavBar(app)
     nav.go("profile")
-    assert nav.is_visible("profile_admin_users_card", 8) is sees_admin
+    assert nav.is_visible("settings_gear_btn", 8) is sees_admin
+    if sees_admin:
+        nav.tap("settings_gear_btn")
+        assert nav.is_visible("profile_admin_users_card", 15)
 
 
 @pytest.mark.tc(id="TC_AUTHZ_016", module=M, name="QC Analyst has no AFIE tab (no ai.recommend)", priority="P0", critical=True,

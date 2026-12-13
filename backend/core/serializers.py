@@ -2,9 +2,13 @@
 
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
-from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenRefreshSerializer
+from rest_framework_simplejwt.tokens import RefreshToken
 
-from .models import Designation, User, UserRole
+from .authentication import TOKEN_VERSION_CLAIM, token_is_current
+
+from .models import Designation, User
 from .permission_codes import PERMISSIONS, ordered
 
 
@@ -32,6 +36,7 @@ class UserSerializer(serializers.ModelSerializer):
             "organization",
             "bio",
             "is_active",
+            "must_change_password",
             "date_joined",
             "last_login",
             "permissions",
@@ -39,7 +44,8 @@ class UserSerializer(serializers.ModelSerializer):
             "batches_created",
         ]
         read_only_fields = [
-            "id", "email", "employee_id", "role", "is_active", "date_joined", "last_login", "capabilities", "batches_created",
+            "id", "email", "employee_id", "role", "is_active", "must_change_password", "date_joined", "last_login", "capabilities",
+            "batches_created",
         ]
 
     def get_capabilities(self, obj) -> list[str]:
@@ -73,10 +79,16 @@ class AdminUserSerializer(serializers.ModelSerializer):
             "organization",
             "bio",
             "is_active",
+            "must_change_password",
             "date_joined",
             "last_login",
         ]
-        read_only_fields = ["id", "email", "date_joined", "last_login"]
+        read_only_fields = ["id", "email", "must_change_password", "date_joined", "last_login"]
+
+    def validate_employee_id(self, value: str) -> str:
+        if self.instance and value.strip() == self.instance.employee_id:
+            return value.strip()
+        return _unused_employee_id(value, self.instance)
 
 
 class DesignationSerializer(serializers.ModelSerializer):
@@ -98,39 +110,33 @@ class DesignationSerializer(serializers.ModelSerializer):
         return ordered(value)
 
 
-class RegisterSerializer(serializers.ModelSerializer):
-    """Self-registration: always an Employee with no designation (view only) until an Admin assigns one."""
+class EmployeeCreateSerializer(serializers.ModelSerializer):
+    """Admin-created account: always an Employee with a temporary password that must be changed at first sign-in."""
 
-    password = serializers.CharField(write_only=True, min_length=8)
-    password_confirm = serializers.CharField(write_only=True, min_length=8)
+    full_name = serializers.CharField(max_length=150, allow_blank=False, trim_whitespace=True)
+    email = serializers.EmailField()
+    designation_id = serializers.PrimaryKeyRelatedField(
+        source="designation", queryset=Designation.objects.all(), allow_null=True, required=False)
 
     class Meta:
         model = User
-        fields = ["email", "full_name", "organization", "password", "password_confirm"]
+        fields = ["full_name", "email", "phone", "employee_id", "designation_id"]
 
     def validate_email(self, value: str) -> str:
         normalized = value.strip().lower()
-        if User.objects.filter(email=normalized).exists():
+        if User.objects.filter(email__iexact=normalized).exists():
             raise serializers.ValidationError("A user with this email already exists.")
         return normalized
 
-    def validate(self, attrs):
-        if attrs["password"] != attrs["password_confirm"]:
-            raise serializers.ValidationError({"password_confirm": "Passwords do not match."})
-        validate_password(attrs["password"])
-        return attrs
+    def validate_employee_id(self, value: str) -> str:
+        return _unused_employee_id(value, None)
 
-    def create(self, validated_data):
-        validated_data.pop("password_confirm")
-        password = validated_data.pop("password")
-        # Force Employee without designation regardless of any extra payload fields
-        return User.objects.create_user(
-            email=validated_data["email"],
-            password=password,
-            full_name=validated_data.get("full_name", ""),
-            organization=validated_data.get("organization", ""),
-            role=UserRole.EMPLOYEE,
-        )
+
+def _unused_employee_id(value: str, user) -> str:
+    value = value.strip()
+    if value and User.objects.filter(employee_id__iexact=value).exclude(pk=getattr(user, "pk", None)).exists():
+        raise serializers.ValidationError("This employee ID is already in use.")
+    return value
 
 
 class FeroviaTokenObtainPairSerializer(TokenObtainPairSerializer):
@@ -142,6 +148,7 @@ class FeroviaTokenObtainPairSerializer(TokenObtainPairSerializer):
         token["email"] = user.email
         token["role"] = user.role
         token["full_name"] = user.full_name
+        token[TOKEN_VERSION_CLAIM] = user.token_version
         return token
 
     def validate(self, attrs):
@@ -150,6 +157,20 @@ class FeroviaTokenObtainPairSerializer(TokenObtainPairSerializer):
         data = super().validate(attrs)
         data["user"] = UserSerializer(self.user).data
         return data
+
+
+class FeroviaTokenRefreshSerializer(TokenRefreshSerializer):
+    """A refresh token from before a deactivation or password reset must not renew the session."""
+
+    def validate(self, attrs):
+        try:
+            token = RefreshToken(attrs["refresh"])
+        except TokenError as e:
+            raise InvalidToken(e.args[0]) from e
+        user = User.objects.filter(pk=token.get("user_id")).first()
+        if user is None or not user.is_active or not token_is_current(token, user):
+            raise InvalidToken("This session has ended. Please sign in again.")
+        return super().validate(attrs)
 
 
 class ProfileUpdateSerializer(serializers.ModelSerializer):
@@ -178,6 +199,8 @@ class ChangePasswordSerializer(serializers.Serializer):
     def validate(self, attrs):
         if attrs["new_password"] != attrs["new_password_confirm"]:
             raise serializers.ValidationError({"new_password_confirm": "New passwords do not match."})
+        if attrs["new_password"] == attrs["old_password"]:
+            raise serializers.ValidationError({"new_password": "Choose a password different from the current one."})
         validate_password(attrs["new_password"], self.context["request"].user)
         return attrs
 

@@ -5,7 +5,7 @@
   (function () {
     var base = location.pathname.split("/").slice(0, 2).join("/") + "/";
     var rest = location.pathname.slice(base.length).replace(/\/+$/, "");
-    var known = ["dashboard", "batches", "twin", "afie", "alerts", "profile", "login", "register"];
+    var known = ["dashboard", "batches", "twin", "afie", "alerts", "profile", "login", "set-password", "roles", "settings"];
     var first = rest.split("/")[0];
     location.replace(base + (known.indexOf(first) >= 0 ? "#/" + rest : "") + location.search);
   })();

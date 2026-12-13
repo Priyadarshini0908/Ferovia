@@ -13,7 +13,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -46,8 +50,7 @@ import com.ferovia.app.ui.theme.TextSecondary
 @Composable
 fun ProfileScreen(
     onLoggedOut: () -> Unit,
-    onEditOrganisms: () -> Unit = {},
-    onRoles: () -> Unit = {},
+    onSettings: () -> Unit = {},
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val session by viewModel.session.collectAsStateWithLifecycle()
@@ -104,7 +107,7 @@ fun ProfileScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column {
+            Column(Modifier.weight(1f)) {
                 Text(
                     text = "Profile",
                     style = MaterialTheme.typography.headlineMedium,
@@ -117,6 +120,11 @@ fun ProfileScreen(
                 )
             }
             FeroviaRoleBadge(role = session.title, tag = "profile_role_text")
+            if (com.ferovia.app.ui.RolePolicy.hasSettings(session.permissions)) {
+                IconButton(onSettings, Modifier.testTag("settings_gear_btn")) {
+                    Icon(Icons.Filled.Settings, contentDescription = "Settings", tint = TealPrimary)
+                }
+            }
         }
 
         if (uiState.error != null) {
@@ -255,58 +263,6 @@ fun ProfileScreen(
                         viewModel.changePassword(oldPassword, newPassword, confirmPassword)
                     },
                 )
-            }
-        }
-
-        if (com.ferovia.app.ui.RolePolicy.canManageUsers(session.permissions) && uiState.managedUsers.isNotEmpty()) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = NavySurface),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth().testTag("profile_admin_users_card"),
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(16.dp)) {
-                    Text(text = "Admin settings: users", style = MaterialTheme.typography.titleMedium)
-                    OutlinedButton({ onRoles() }, Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("profile_roles_btn")) {
-                        Text("Roles & permissions", color = TealPrimary)
-                    }
-                    uiState.managedUsers.forEachIndexed { idx, user ->
-                        var eid by remember(user.employeeId) { mutableStateOf(user.employeeId) }
-                        Column(Modifier.fillMaxWidth().testTag("profile_user_${idx}_card"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text(user.fullName.ifBlank { user.email }, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).testTag("profile_user_${idx}_name_text"))
-                                FeroviaRoleBadge(com.ferovia.app.ui.RolePolicy.title(user.designation, user.role), "profile_user_${idx}_role_badge")
-                            }
-                            Text(user.email, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                            Text("${com.ferovia.app.ui.RolePolicy.title(user.designation, user.role)} · ${user.department.ifBlank { "–" }} · ${user.phone.ifBlank { "–" }}", color = TextSecondary,
-                                style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("profile_user_${idx}_details_text"))
-                            Text("Joined ${shortDate(user.dateJoined, "–")} · last login ${shortDate(user.lastLogin, "Never")} · ${if (user.isActive) "active" else "inactive"}",
-                                color = TextSecondary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("profile_user_${idx}_login_text"))
-                            if (user.role != "admin") {
-                                com.ferovia.app.ui.components.FeroviaDropdown("Designation", user.designationId?.toString() ?: "",
-                                    listOf("" to "No designation") + uiState.designations.map { it.id.toString() to it.name },
-                                    "profile_user_${idx}_designation_dropdown", { viewModel.assignDesignation(user.id, it.toIntOrNull()) })
-                            }
-                            FeroviaTextField(eid, { eid = it }, "Employee ID", "profile_user_${idx}_employee_id_input")
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton({ viewModel.saveEmployeeId(user.id, eid) }, Modifier.defaultMinSize(minHeight = 48.dp).testTag("profile_user_${idx}_employee_id_save_btn")) {
-                                    Text("Save ID", color = TealPrimary)
-                                }
-                                if (session.isAdmin && user.id != session.userId) {
-                                    val nextRole = if (user.role == "admin") "employee" else "admin"
-                                    OutlinedButton(
-                                        onClick = { viewModel.updateUserRole(user.id, nextRole) },
-                                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp).testTag("profile_user_${idx}_role_btn"),
-                                    ) { Text(text = if (nextRole == "admin") "Make Admin" else "Make Employee", color = TealPrimary) }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if (com.ferovia.app.ui.RolePolicy.canEditOrganisms(session.permissions)) {
-            OutlinedButton({ onEditOrganisms() }, Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("profile_organisms_btn")) {
-                Text("Edit organism presets", color = TealPrimary)
             }
         }
 

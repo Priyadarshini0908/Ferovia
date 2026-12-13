@@ -13,7 +13,7 @@ class AuthInterceptor @Inject constructor(
     override fun intercept(chain: Interceptor.Chain): Response {
         val original = chain.request()
         val path = original.url.encodedPath
-        if (path.endsWith("/auth/login/") || path.endsWith("/auth/register/") || path.endsWith("/auth/refresh/")) {
+        if (path.endsWith("/auth/login/") || path.endsWith("/auth/refresh/")) {
             return chain.proceed(original)
         }
         val token = runBlocking { tokenDataStore.currentSession().accessToken }

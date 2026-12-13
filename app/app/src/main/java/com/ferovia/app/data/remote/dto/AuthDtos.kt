@@ -7,14 +7,6 @@ data class LoginRequest(
     val password: String,
 )
 
-data class RegisterRequest(
-    val email: String,
-    @SerializedName("full_name") val fullName: String,
-    val organization: String,
-    val password: String,
-    @SerializedName("password_confirm") val passwordConfirm: String,
-)
-
 data class RefreshRequest(
     val refresh: String,
 )
@@ -40,6 +32,9 @@ data class UserDto(
     val organization: String = "",
     val bio: String = "",
     @SerializedName("is_active") val isActive: Boolean = true,
+    @SerializedName("must_change_password") val mustChangePassword: Boolean = false,
+    /** Present only in the reply to "add employee" / "reset password"; never stored. */
+    @SerializedName("temporary_password") val temporaryPassword: String? = null,
     @SerializedName("date_joined") val dateJoined: String = "",
     @SerializedName("employee_id") val employeeId: String = "",
     val designation: String = "",
