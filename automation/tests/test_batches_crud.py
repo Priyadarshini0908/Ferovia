@@ -26,12 +26,12 @@ def test_newest_first(admin_app, temp_batch):
     assert page.item_codes()[0] == b["batch_code"]
 
 
-@pytest.mark.tc(id="TC_CRUD_003", module=M, name="Operator creates a batch through the UI", priority="P0", critical=True,
+@pytest.mark.tc(id="TC_CRUD_003", module=M, name="Process Engineer creates a batch through the UI", priority="P0", critical=True,
                 steps="Add -> fill -> Save", test_data="unique code", expected="Batch exists in backend")
-def test_create_ui(operator_app, api):
-    page = _open_batches(operator_app)
+def test_create_ui(engineer_app, api):
+    page = _open_batches(engineer_app)
     page.tap(page.ADD)
-    form = BatchFormPage(operator_app).wait_loaded()
+    form = BatchFormPage(engineer_app).wait_loaded()
     code = unique("UI")
     form.fill(code=code, name="UI Created", organism="Escherichia coli")
     form.save()

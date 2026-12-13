@@ -160,6 +160,19 @@ interface FeroviaApiService {
     @DELETE("api/batches/{id}/samples/{sid}/")
     suspend fun deleteSample(@Path("id") id: Int, @Path("sid") sid: Int): Response<Unit>
 
+    @POST("api/batches/{id}/samples/{sid}/verify/")
+    suspend fun verifySample(@Path("id") id: Int, @Path("sid") sid: Int): Response<SampleDto>
+
+    @GET("api/batches/{id}/readings/")
+    suspend fun readings(@Path("id") id: Int): Response<ReadingsResponse>
+
+    @POST("api/batches/{id}/readings/")
+    suspend fun addReading(@Path("id") id: Int, @Body body: ReadingRequest): Response<Unit>
+
+    @Multipart
+    @POST("api/batches/{id}/readings/import-csv/")
+    suspend fun importReadingsCsv(@Path("id") id: Int, @Part file: MultipartBody.Part): Response<Unit>
+
     @GET("api/batches/{id}/kpis/")
     suspend fun batchKpis(@Path("id") id: Int): Response<BatchKpiResponse>
 

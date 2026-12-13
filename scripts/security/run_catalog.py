@@ -109,7 +109,7 @@ def shared_batch():
         need("engineer")
         _shared["b"] = mkbatch().json()["id"]
         for t, x, s, p in [(0, .2, 20, 0), (6, 1, 14, .5), (12, 3, 6, 3), (24, 4, 1, 7)]:
-            call("POST", f"api/batches/{_shared['b']}/samples/", "engineer", json={"time_h": t, "biomass_g_l": x, "substrate_g_l": s, "product_g_l": p})
+            call("POST", f"api/batches/{_shared['b']}/samples/", "qc", json={"time_h": t, "biomass_g_l": x, "substrate_g_l": s, "product_g_l": p})
     return _shared["b"]
 
 
@@ -219,19 +219,24 @@ for p in PROT_GET:
          lambda p=p: (lambda r: ok(r.status_code in (401, 403), r.status_code))(call("GET", p)))
     for role in ACCOUNTS:
         exp = 200 if (p not in ADMIN_ONLY or role == "admin") else 403
+        if "digital-twin" in p and role in ("operator", "qc"):
+            exp = 403   # no simulator.run
         case("authz", f"{role} GET {p} -> {exp}", "Role-based access", f"GET /{p} as {role}", role, str(exp), "High",
              lambda p=p, role=role, exp=exp: (need(role), (lambda r: ok(r.status_code == exp, r.status_code))(call("GET", p, role)))[1])
 _DEV = {"current_temperature": 30, "target_temperature": 30, "current_ph": 5, "target_ph": 5, "dissolved_oxygen": 40}
 _CSV = {"files": {"file": ("a.csv", b"a,b\n1,2\n", "text/csv")}}
 # (label, method, path ({b} = a seeded test batch), request, accounts that must get 403)
 FORBIDDEN = [
-    ("create a batch", "POST", "api/batches/", {"json": {"batch_code": "CAT-AZ", "name": "x", "organism": "x"}}, ("qc",)),
-    ("import batches (CSV)", "POST", "api/batches/import-csv/", _CSV, ("qc",)),
+    ("create a batch", "POST", "api/batches/", {"json": {"batch_code": "CAT-AZ", "name": "x", "organism": "x"}}, ("operator", "qc")),
+    ("import batches (CSV)", "POST", "api/batches/import-csv/", _CSV, ("operator", "qc")),
     ("edit setpoints", "PATCH", "api/batches/{b}/", {"json": {"name": "hacked"}}, ("operator", "qc")),
-    ("complete a batch", "PATCH", "api/batches/{b}/", {"json": {"status": "completed"}}, ("operator",)),
+    ("complete a batch", "PATCH", "api/batches/{b}/", {"json": {"status": "completed"}}, ("operator", "qc")),
+    ("list simulator presets", "GET", "api/digital-twin/v2/presets/", {}, ("operator", "qc")),
+    ("download a report", "GET", "api/batches/{b}/report.pdf", {}, ("operator",)),
+    ("start a batch", "PATCH", "api/batches/{b}/", {"json": {"status": "active"}}, ("qc", "engineer")),
     ("delete a batch", "DELETE", "api/batches/{b}/", {}, ("operator", "qc", "engineer")),
-    ("add a sample", "POST", "api/batches/{b}/samples/", {"json": {"time_h": 1, "biomass_g_l": 1}}, ("operator",)),
-    ("add a reading", "POST", "api/batches/{b}/readings/", {"json": {"time_h": 1, "temperature_c": 30, "ph": 5, "do_pct": 50}}, ("qc",)),
+    ("add a sample", "POST", "api/batches/{b}/samples/", {"json": {"time_h": 1, "biomass_g_l": 1}}, ("operator", "engineer")),
+    ("add a reading", "POST", "api/batches/{b}/readings/", {"json": {"time_h": 1, "temperature_c": 30, "ph": 5, "do_pct": 50}}, ("qc", "engineer")),
     ("run AFIE", "POST", "api/afie/evaluate/", {"json": _DEV}, ("operator", "qc")),
     ("use AI recommendations", "POST", "api/ai/recommend/", {"json": _DEV}, ("operator", "qc")),
     ("list designations", "GET", "api/auth/designations/", {}, ("operator", "qc", "engineer")),
@@ -279,7 +284,7 @@ case("authz", "Non-existent object returns 404", "IDOR sanity", "GET /api/batche
      lambda: (need("admin"), (lambda r: ok(r.status_code == 404, r.status_code))(call("GET", "api/batches/99999999/", "admin")))[1])
 case("authz", "Anonymous cannot download a batch report", "Report is authenticated", "GET report.pdf no token", "-", "401", "High",
      lambda: (lambda r: ok(r.status_code in (401, 403), r.status_code))(call("GET", "api/batches/1/report.pdf")))
-for role in ACCOUNTS:
+for role in ("admin", "qc", "engineer"):
     case("authz", f"{role} can download the batch report", "Every seeded designation has report.generate", "GET report.pdf", role, "200 application/pdf", "Medium",
          lambda role=role: (need(role, "engineer"), (lambda r: ok(r.status_code == 200 and r.content[:5] == b"%PDF-", r.status_code))(call("GET", f"api/batches/{shared_batch()}/report.pdf", role)))[1])
 
@@ -299,7 +304,7 @@ for lbl in ["page=-1", "page=abc", "page_size=0", "page_size=abc", "page_size=10
 for lbl, kw in [("negative time", {"time_h": -1, "biomass_g_l": 1}), ("negative biomass", {"time_h": 1, "biomass_g_l": -1}), ("huge biomass", {"time_h": 1, "biomass_g_l": 99999}),
                 ("string time", {"time_h": "x", "biomass_g_l": 1}), ("no measurement", {"time_h": 1}), ("OD600 negative", {"time_h": 1, "od600": -2})]:
     case("input", f"Sample rejects {lbl}", "Sample validation", "POST /api/batches/<id>/samples/", lbl, "400", "Medium",
-         lambda kw=kw: (need("engineer"), (lambda r: ok(r.status_code == 400, r.status_code))(call("POST", f"api/batches/{shared_batch()}/samples/", "engineer", json=kw)))[1])
+         lambda kw=kw: (need("engineer"), (lambda r: ok(r.status_code == 400, r.status_code))(call("POST", f"api/batches/{shared_batch()}/samples/", "qc", json=kw)))[1])
 case("input", "Malformed JSON body rejected", "Parser hardening", "POST login with broken JSON", "{bad json", "400", "Low",
      lambda: (lambda r: ok(r.status_code in (400, 415), r.status_code))(call("POST", "api/auth/login/", headers={"Content-Type": "application/json"}, data="{bad json")))
 case("input", "Wrong content type rejected", "Parser hardening", "POST login as text/plain", "text", "415 or 400", "Low",
@@ -396,7 +401,7 @@ def samples_sorted():
 def cascade():
     need("engineer", "admin")
     b = mkbatch().json()["id"]
-    call("POST", f"api/batches/{b}/samples/", "engineer", json={"time_h": 1, "biomass_g_l": 1})
+    call("POST", f"api/batches/{b}/samples/", "qc", json={"time_h": 1, "biomass_g_l": 1})
     call("DELETE", f"api/batches/{b}/", "admin")
     return ok(call("GET", f"api/batches/{b}/samples/", "admin").status_code == 404, "gone")
 
@@ -424,7 +429,7 @@ def org_ranges():
 def org_edit(role):
     need(role, "admin")
     o = rl(call("GET", "api/organisms/", "admin").json())
-    return ok(call("PATCH", f"api/organisms/{o[0]['id']}/", role, json={"t_opt": 99}).status_code == 403, f"{role} PATCH")
+    return ok(call("PATCH", f"api/organisms/{o[0]['id']}/", role, json={"mu_max": 0.377}).status_code == 403, f"{role} PATCH")
 
 
 def no_invented_gain():
@@ -439,7 +444,7 @@ def mark_read_idem():
     a = rl(call("GET", "api/alerts/", "engineer").json())
     if not a:
         raise NotExec("no alert exists in the throwaway DB")
-    return ok(all(call("POST", f"api/alerts/{a[0]['id']}/mark-read/", "engineer").status_code < 500 for _ in range(2)), "no 5xx")
+    return ok(all(call("POST", f"api/alerts/{a[0]['id']}/mark-read/", "operator").status_code < 500 for _ in range(2)), "no 5xx")
 
 
 def unread_count():
@@ -461,10 +466,10 @@ case("logic", "KPI endpoint returns computed yield KPIs", "KPIs derived from sam
 case("logic", "Titre equals the latest product sample (7 g/L)", "KPI correctness", "GET kpis", "last product=7", "titre == 7", "High", titre_check)
 case("logic", "Samples are returned in time order", "Ordering", "GET samples", "4 samples", "ascending time_h", "Low", samples_sorted)
 case("logic", "OD600-only sample is flagged as estimated biomass", "Provenance of derived values", "POST sample od600=1", "od600", "estimated flag present", "Medium",
-     lambda: (need("engineer"), (lambda r: ok(r.status_code == 201 and "estimat" in r.text.lower(), r.status_code))(call("POST", f"api/batches/{shared_batch()}/samples/", "engineer", json={"time_h": 30, "od600": 1.0})))[1])
+     lambda: (need("engineer"), (lambda r: ok(r.status_code == 201 and "estimat" in r.text.lower(), r.status_code))(call("POST", f"api/batches/{shared_batch()}/samples/", "qc", json={"time_h": 30, "od600": 1.0})))[1])
 case("logic", "Duplicate batch code is rejected", "Uniqueness", "POST same code twice", "CAT-dup", "second 400", "Medium", dup_code)
 case("logic", "Samples for a missing batch return 404", "Referential integrity", "POST samples to batch 99999999", "-", "404", "Low",
-     lambda: (need("engineer"), (lambda r: ok(r.status_code == 404, r.status_code))(call("POST", "api/batches/99999999/samples/", "engineer", json={"time_h": 1, "biomass_g_l": 1})))[1])
+     lambda: (need("engineer"), (lambda r: ok(r.status_code == 404, r.status_code))(call("POST", "api/batches/99999999/samples/", "qc", json={"time_h": 1, "biomass_g_l": 1})))[1])
 case("logic", "Deleting a batch removes its samples (cascade)", "No orphan data", "create+sample+delete+GET samples", "-", "404 afterwards", "Medium", cascade)
 case("logic", "Completed-batch KPIs are readable", "Snapshot semantics", "complete a batch and read kpis", "status=completed", "200", "Medium", completed_kpis)
 case("logic", "Organism presets have consistent ranges", "Reference data integrity", "GET /api/organisms/", "-", "min<=opt<=max for T and pH", "Medium", org_ranges)
@@ -514,9 +519,9 @@ def sim_deterministic():
 
 
 def status_transitions():
-    need("engineer")
+    need("engineer", "operator")
     b = mkbatch().json()["id"]
-    codes = [call("PATCH", f"api/batches/{b}/", "engineer", json={"status": st}).status_code for st in ("active", "paused", "active", "completed")]
+    codes = [call("PATCH", f"api/batches/{b}/", "engineer" if st == "completed" else "operator", json={"status": st}).status_code for st in ("active", "paused", "active", "completed")]
     return ok(all(c == 200 for c in codes), codes)
 
 
@@ -595,10 +600,12 @@ for wid, desc in [("security.W004", "SECURE_HSTS_SECONDS"), ("security.W008", "S
 # ------------------------------------------------------------------ FUNCTIONAL API
 for role in ACCOUNTS:
     for p in ["api/health/", "api/batches/", "api/alerts/", "api/dashboard/summary/", "api/dashboard/analytics/", "api/organisms/", "api/glossary/", "api/afie/rules/", "api/digital-twin/v2/presets/", "api/auth/profile/", "api/alerts/unread-count/"]:
+        if "digital-twin" in p and role in ("operator", "qc"):
+            continue   # no simulator.run: the 403 is covered by the permission matrix below
         case("func", f"{role}: GET {p} returns JSON 200", "Endpoint contract", f"GET /{p}", role, "200 application/json", "Medium",
              lambda p=p, role=role: (need(role), (lambda r: ok(r.status_code == 200 and "json" in r.headers.get("content-type", ""), r.status_code))(call("GET", p, role)))[1])
 for lbl, kw in [("create minimal valid batch", {}), ("create fed-batch", {"mode": "fed-batch"}), ("create with substrate name", {"substrate_name": "glucose"}), ("create with notes", {"notes": "ok"}), ("create completed", {"status": "completed"}), ("create active", {"status": "active"})]:
-    case("func", f"Engineer: {lbl}", "Batch create", "POST /api/batches/", lbl, "201", "High", lambda kw=kw: (need("engineer"), (lambda r: ok(r.status_code == 201, r.status_code))(mkbatch(**kw)))[1])
+    case("func", f"Engineer: {lbl}", "Batch create", "POST /api/batches/", lbl, "201", "High", lambda kw=kw: (need("engineer"), (lambda r: ok(r.status_code == 201, r.status_code))(mkbatch("admin" if kw.get("status") == "active" else "engineer", **kw)))[1])
 case("func", "Engineer: retrieve batch", "Batch retrieve", "GET /api/batches/<id>/", "-", "200 with batch_code", "High",
      lambda: (need("engineer"), (lambda r: ok(r.status_code == 200 and "batch_code" in r.json(), r.status_code))(call("GET", f"api/batches/{shared_batch()}/", "engineer")))[1])
 
@@ -628,12 +635,12 @@ for q in ["search=CAT", "status=active", "organism=Saccharomyces", "page=1&page_
     case("func", f"List filter: {q}", "Query parameters", f"GET /api/batches/?{q}", q, "200", "Low", lambda q=q: (need("admin"), (lambda r: ok(r.status_code == 200, r.status_code))(call("GET", "api/batches/?" + q, "admin")))[1])
 for t, x, s, p in [(1, .1, 20, 0), (3, .2, 19, 0), (7, .6, 16, .2), (9, 1.4, 12, 1), (13, 3, 8, 2.5), (18, 4.5, 3, 5), (25, 5, 1, 6)]:   # times not used by shared_batch (duplicate time_h is rejected)
     case("func", f"Add sample t={t} h", "Sample create", "POST samples", f"t={t},X={x},S={s},P={p}", "201", "Medium",
-         lambda t=t, x=x, s=s, p=p: (need("engineer"), (lambda r: ok(r.status_code == 201, r.status_code))(call("POST", f"api/batches/{shared_batch()}/samples/", "engineer", json={"time_h": t, "biomass_g_l": x, "substrate_g_l": s, "product_g_l": p})))[1])
+         lambda t=t, x=x, s=s, p=p: (need("engineer"), (lambda r: ok(r.status_code == 201, r.status_code))(call("POST", f"api/batches/{shared_batch()}/samples/", "qc", json={"time_h": t, "biomass_g_l": x, "substrate_g_l": s, "product_g_l": p})))[1])
 for lbl, ep in [("readings list", "readings/"), ("samples list", "samples/"), ("kpis", "kpis/"), ("fits", "fits/"), ("golden-compare", "golden-compare/"), ("report.pdf", "report.pdf")]:
     case("func", f"Batch sub-resource: {lbl}", "Endpoint availability", f"GET /api/batches/<id>/{ep}", lbl, "never 5xx", "Medium",
          lambda ep=ep: (need("qc", "engineer"), (lambda r: ok(r.status_code < 500, r.status_code))(call("GET", f"api/batches/{shared_batch()}/{ep}", "qc")))[1])
 case("func", "Engineer: add online reading", "Readings create", "POST readings", "-", "200/201", "Medium",
-     lambda: (need("engineer"), (lambda r: ok(r.status_code in (200, 201), r.status_code))(call("POST", f"api/batches/{shared_batch()}/readings/", "engineer", json={"time_h": 1, "temperature_c": 30, "ph": 5, "do_pct": 40})))[1])
+     lambda: (need("engineer"), (lambda r: ok(r.status_code in (200, 201), r.status_code))(call("POST", f"api/batches/{shared_batch()}/readings/", "operator", json={"time_h": 1, "temperature_c": 30, "ph": 5, "do_pct": 40})))[1])
 
 
 def csv_import():
@@ -656,7 +663,7 @@ def afie_rules():
 
 def presets_n():
     need("qc")
-    d = call("GET", "api/digital-twin/v2/presets/", "qc").json()
+    d = call("GET", "api/digital-twin/v2/presets/", "engineer").json()
     return ok(len(d.get("presets", d.get("results", d)) if isinstance(d, dict) else d) >= 3, "presets")
 
 
@@ -726,7 +733,7 @@ for oid, oname in ORG_IDS:
     case("func", f"Organism preset detail: {oname}", "Preset retrieve", f"GET /api/organisms/{oid}/", oname, "200 with t_opt", "Low", lambda oid=oid: organism_detail(oid))
 for st in ("planned", "active", "paused", "completed", "aborted"):
     case("func", f"Engineer: create batch with status {st}", "Batch create per status", "POST /api/batches/", st, "201", "Low",
-         lambda st=st: (need("engineer"), (lambda r: ok(r.status_code == 201, r.status_code))(mkbatch(status=st)))[1])
+         lambda st=st: (need("engineer"), (lambda r: ok(r.status_code == 201, r.status_code))(mkbatch("admin" if st in ("active", "paused", "aborted") else "engineer", status=st)))[1])
 for ep in ("readings/", "samples/"):
     case("func", f"QC Analyst can list batch {ep}", "Read access to sub-resources", f"GET /api/batches/<id>/{ep}", "qc", "200", "Low",
          lambda ep=ep: (need("qc", "engineer"), (lambda r: ok(r.status_code == 200, r.status_code))(call("GET", f"api/batches/{shared_batch()}/{ep}", "qc")))[1])

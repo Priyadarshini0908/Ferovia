@@ -166,7 +166,7 @@ def test_level_never_downgrades_inside_one_episode():
 # ---------------- API ----------------
 @pytest.mark.django_db
 def test_api_evaluate_batch_and_auto_run_on_new_readings():
-    op, viewer = _client("engineer"), _client("qc")
+    op, viewer = _client("allround"), _client("qc")
     b = mk("API1")
     r = op.post(f"/api/batches/{b.id}/readings/", [{"time_h": 0, "temperature_c": 33, "ph": 5.5, "do_pct": 60}], format="json")
     assert r.status_code == 201

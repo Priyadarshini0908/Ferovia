@@ -52,3 +52,6 @@ backend/load-test.sqlite3
 load-tests/server.log
 dist/
 backend/smoke-local.sqlite3
+
+# written by each test run; a committed copy was uploaded with the CI artifacts as if it were a result
+Test Results/JSON/shards/*.json

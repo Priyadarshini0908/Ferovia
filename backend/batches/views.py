@@ -17,7 +17,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.permissions import check_code, requires
+from core.permissions import check_code, has_code, requires
 
 from . import science
 from .models import Batch, BatchStatus, KineticFit, Organism, Reading, ReadingSource, Sample
@@ -54,6 +54,19 @@ def _parse_filter_boundary(raw_value: str, end_of_day: bool = False) -> datetime
     raise ValidationError({"detail": f"Invalid date/datetime filter value: '{raw_value}'."})
 
 
+# "current value" fields of a batch are measurements: changing them by hand needs the permission that records them
+MEASURED_BY_READING = {"current_temperature", "current_ph", "dissolved_oxygen"}
+MEASURED_BY_SAMPLE = {"substrate_concentration", "biomass_concentration"}
+
+
+def _check_initial_status(user, status_value) -> None:
+    """A new batch is only planned; creating it already running or finished needs that permission too."""
+    if status_value == BatchStatus.COMPLETED:
+        check_code(user, "batch.complete")
+    elif status_value and status_value != BatchStatus.PLANNED:
+        check_code(user, "batch.operate")
+
+
 class BatchViewSet(viewsets.ModelViewSet):
     """CRUD viewset for fermentation batches with search, filters, and role permissions."""
 
@@ -61,7 +74,7 @@ class BatchViewSet(viewsets.ModelViewSet):
 
     def get_permissions(self):
         write = {"create": ("batch.create",), "destroy": ("batch.delete",)}.get(
-            self.action, ("batch.edit_setpoints", "batch.complete", "batch.reopen"))
+            self.action, ("batch.edit_setpoints", "batch.operate", "batch.complete", "batch.reopen"))
         return [IsAuthenticated(), requires(read="batch.view", any_of=write)()]
 
     def get_queryset(self):
@@ -106,12 +119,11 @@ class BatchViewSet(viewsets.ModelViewSet):
         return queryset
 
     def perform_create(self, serializer):
-        if serializer.validated_data.get("status") == BatchStatus.COMPLETED:
-            check_code(self.request.user, "batch.complete")
+        _check_initial_status(self.request.user, serializer.validated_data.get("status"))
         serializer.save(created_by=self.request.user)
 
     def perform_update(self, serializer):
-        """Each kind of change needs its own permission: complete, reopen, or edit (everything else)."""
+        """Each kind of change needs its own permission: operate, complete, reopen, measured values, or edit (everything else)."""
         batch, data = serializer.instance, serializer.validated_data
         old, new = batch.status, data.get("status", batch.status)
         if new != old:
@@ -120,8 +132,13 @@ class BatchViewSet(viewsets.ModelViewSet):
             elif old == BatchStatus.COMPLETED:
                 check_code(self.request.user, "batch.reopen")
             else:
-                check_code(self.request.user, "batch.edit_setpoints")
-        if any(getattr(batch, k) != v for k, v in data.items() if k != "status"):
+                check_code(self.request.user, "batch.operate")
+        changed = {k for k, v in data.items() if k != "status" and getattr(batch, k) != v}
+        if changed & MEASURED_BY_READING:
+            check_code(self.request.user, "reading.add")
+        if changed & MEASURED_BY_SAMPLE:
+            check_code(self.request.user, "sample.manage")
+        if changed - MEASURED_BY_READING - MEASURED_BY_SAMPLE:
             check_code(self.request.user, "batch.edit_setpoints")
         serializer.save()
 
@@ -225,24 +242,27 @@ class BatchCsvImportView(APIView):
 
         with transaction.atomic():
             for idx, row in enumerate(rows, start=2):
-                if str(row.get("status", "")).strip().lower() == BatchStatus.COMPLETED:
-                    check_code(request.user, "batch.complete")
+                _check_initial_status(request.user, str(row.get("status", "")).strip().lower())
                 imported_product = _float_or_zero(row.pop("product_yield", 0))
                 serializer = BatchSerializer(data=row)
                 if serializer.is_valid():
                     batch = serializer.save(created_by=request.user)
-                    batch.product_yield = imported_product
-                    batch.save(update_fields=["product_yield"])
+                    records_samples = has_code(request.user, "sample.manage")
+                    if records_samples:
+                        batch.product_yield = imported_product
+                        batch.save(update_fields=["product_yield"])
                     created_batches.append(batch)
-                    # the imported row's current values become the batch's first online reading and first sample
-                    Reading.objects.create(
-                        batch=batch, time_h=0.0, temperature_c=batch.current_temperature, ph=batch.current_ph,
-                        do_pct=batch.dissolved_oxygen, source=ReadingSource.CSV,
-                    )
-                    Sample.objects.create(
-                        batch=batch, time_h=0.0, biomass_g_l=batch.biomass_concentration, biomass_method="DCW",
-                        substrate_g_l=batch.substrate_concentration, product_g_l=imported_product, method_note="CSV batch import",
-                    )
+                    # the row's current values become the first reading / sample only for someone allowed to record those
+                    if has_code(request.user, "reading.add"):
+                        Reading.objects.create(
+                            batch=batch, time_h=0.0, temperature_c=batch.current_temperature, ph=batch.current_ph,
+                            do_pct=batch.dissolved_oxygen, source=ReadingSource.CSV,
+                        )
+                    if records_samples:
+                        Sample.objects.create(
+                            batch=batch, time_h=0.0, biomass_g_l=batch.biomass_concentration, biomass_method="DCW",
+                            substrate_g_l=batch.substrate_concentration, product_g_l=imported_product, method_note="CSV batch import",
+                        )
                 else:
                     row_errors.append({"row": idx, "errors": serializer.errors})
             if row_errors:
@@ -353,10 +373,13 @@ class BatchSamplesView(_SeriesView):
 
 
 class BatchSampleDetailView(APIView):
-    """Read (batch.view), edit or delete (sample.manage, enforced here on the server) one sample of a batch."""
+    """Read (batch.view), edit (sample.manage) or delete (sample.delete) one sample of a batch."""
 
-    permission_classes = [IsAuthenticated, requires(read="batch.view", write="sample.manage")]
     serializer_class = SampleSerializer
+
+    def get_permissions(self):
+        write = "sample.delete" if self.request.method == "DELETE" else "sample.manage"
+        return [IsAuthenticated(), requires(read="batch.view", write=write)()]
 
     def _get(self, pk, sid):
         batch = get_object_or_404(Batch, pk=pk)
@@ -389,6 +412,23 @@ class BatchSampleDetailView(APIView):
         sample.delete()
         _after_sample_change(batch)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class BatchSampleVerifyView(APIView):
+    """QC sign-off of one sample (qc.verify). It changes no measured value, so Completed batches can be signed off too."""
+
+    permission_classes = [IsAuthenticated, requires(write="qc.verify")]
+    serializer_class = SampleSerializer
+
+    def post(self, request, pk: int, sid: int):
+        with transaction.atomic():
+            sample = get_object_or_404(Sample.objects.select_for_update(), pk=sid, batch_id=pk)
+            if not sample.qc_verified:   # the first sign-off stands: verifying again changes nothing
+                sample.qc_verified_by = request.user
+                sample.qc_verified_by_name = request.user.full_name or request.user.email
+                sample.qc_verified_at = timezone.now()
+                sample.save(update_fields=["qc_verified_by", "qc_verified_by_name", "qc_verified_at", "updated_at"])
+        return Response(SampleSerializer(sample).data)
 
 
 class _SeriesCsvView(APIView):
@@ -441,8 +481,11 @@ class BatchSamplesCsvImportView(_SeriesCsvView):
     required = SAMPLE_CSV_COLUMNS
 
 
+ALERT_LIMIT_FIELDS = {"t_min", "t_max", "ph_min", "ph_max", "do_min", "do_alerts"}
+
+
 class OrganismViewSet(viewsets.ModelViewSet):
-    """Organism presets: everyone reads, organism.manage edits."""
+    """Organism presets: everyone reads, organism.manage edits; alert.thresholds edits only the alert limit fields."""
 
     queryset = Organism.objects.all()
     serializer_class = OrganismSerializer
@@ -450,7 +493,16 @@ class OrganismViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.request.method in ("GET", "HEAD", "OPTIONS"):
             return [IsAuthenticated()]
+        if self.request.method in ("PATCH", "PUT"):
+            return [IsAuthenticated(), requires(any_of=("organism.manage", "alert.thresholds"))()]
         return [IsAuthenticated(), requires(write="organism.manage")()]
+
+    def perform_update(self, serializer):
+        preset = serializer.instance
+        changed = {k for k, v in serializer.validated_data.items() if getattr(preset, k) != v}
+        if changed - ALERT_LIMIT_FIELDS:
+            check_code(self.request.user, "organism.manage")
+        serializer.save()
 
 
 class BatchFitsView(APIView):

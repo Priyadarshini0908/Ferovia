@@ -90,4 +90,4 @@ def test_switch_user(admin_app):
     LoginPage(admin_app).wait_loaded().login(*settings.creds("operator"))
     DashboardPage(admin_app).wait_loaded()
     nav.go("profile")
-    assert nav.wait_visible("profile_role_text").text.strip().upper() == "OPERATOR"
+    assert "PROCESS OPERATOR" in nav.wait_visible("profile_role_text").text.upper()

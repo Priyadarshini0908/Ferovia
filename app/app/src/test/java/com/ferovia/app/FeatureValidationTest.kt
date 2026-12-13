@@ -116,32 +116,40 @@ class SampleAndScienceFormTest {
 class RolePolicyTest {
     private val p = com.ferovia.app.ui.RolePolicy
     // the seeded designations (backend core/permission_codes.py)
-    private val operator = setOf("batch.view", "batch.create", "reading.add", "alert.acknowledge", "simulator.run", "report.generate", "device.view")
-    private val qc = setOf("batch.view", "sample.manage", "batch.complete", "alert.acknowledge", "simulator.run", "report.generate")
-    private val engineer = setOf("batch.view", "batch.create", "batch.edit_setpoints", "batch.complete", "batch.reopen", "reading.add", "sample.manage",
-        "alert.acknowledge", "simulator.run", "ai.recommend", "report.generate", "device.view")
-    private val admin = engineer + setOf("batch.delete", "device.manage", "organism.manage", "user.manage")
+    private val operator = setOf("batch.view", "batch.operate", "reading.add", "alert.acknowledge", "device.view")
+    private val qc = setOf("batch.view", "sample.manage", "qc.verify", "report.generate")
+    private val engineer = setOf("batch.view", "batch.create", "batch.edit_setpoints", "batch.complete", "simulator.run", "ai.recommend",
+        "report.generate", "device.view", "alert.thresholds")
+    private val admin = engineer + setOf("batch.operate", "reading.add", "alert.acknowledge", "sample.manage", "sample.delete", "qc.verify",
+        "batch.reopen", "batch.delete", "device.manage", "organism.manage", "user.manage")
 
-    @Test fun processOperator_createsBatches_butCannotEditCompleteDeleteOrTouchSamples() {
-        assertTrue(p.canCreateBatch(operator) && p.canUploadPhoto(operator) && p.canAcknowledge(operator) && p.canDownloadReport(operator))
-        assertTrue(!p.canEditBatch(operator) && !p.canDeleteBatch(operator) && !p.canComplete(operator, "active") && !p.canReopen(operator, "completed"))
-        assertTrue(!p.canChangeSamples(operator, "active") && !p.canUseAfieAndAi(operator) && !p.canManageUsers(operator) && !p.canEditOrganisms(operator))
-        assertTrue("nav_afie_tab" !in p.navTags(operator) && "nav_digital_twin_tab" in p.navTags(operator))
+    @Test fun processOperator_runsBatches_butCannotPlanSampleSimulateOrReport() {
+        assertTrue(p.canStart(operator, "planned") && p.canStart(operator, "paused") && p.canPause(operator, "active") && p.canAbort(operator, "active"))
+        assertTrue(!p.canStart(operator, "active") && !p.canAbort(operator, "completed") && !p.canAbort(operator, "aborted"))
+        assertTrue(p.canAddReadings(operator, "active") && !p.canAddReadings(operator, "completed") && p.canAcknowledge(operator))
+        assertTrue(!p.canCreateBatch(operator) && !p.canEditBatch(operator) && !p.canComplete(operator, "active") && !p.canDeleteBatch(operator))
+        assertTrue(!p.canChangeSamples(operator, "active") && !p.canDownloadReport(operator) && !p.canSimulate(operator) && !p.canUseAfieAndAi(operator))
+        assertEquals(listOf("nav_dashboard_tab", "nav_batches_tab", "nav_alerts_tab", "nav_profile_tab"), p.navTags(operator))
     }
 
-    @Test fun qcAnalyst_managesSamplesAndCompletes_butCannotCreateEditOrReopen() {
-        assertTrue(p.canChangeSamples(qc, "active") && p.canComplete(qc, "active") && p.canAcknowledge(qc) && p.canDownloadReport(qc))
-        assertTrue(!p.canChangeSamples(qc, "completed") && !p.canComplete(qc, "completed") && !p.canReopen(qc, "completed"))
-        assertTrue(!p.canCreateBatch(qc) && !p.canEditBatch(qc) && !p.canUploadPhoto(qc) && !p.canDeleteBatch(qc) && !p.canUseAfieAndAi(qc))
+    @Test fun qcAnalyst_checksSamples_butCannotRunPlanCompleteOrDelete() {
+        assertTrue(p.canChangeSamples(qc, "active") && p.canVerifySamples(qc) && p.canDownloadReport(qc))
+        assertTrue(!p.canChangeSamples(qc, "completed") && !p.canDeleteSamples(qc, "active") && !p.canComplete(qc, "active") && !p.canAcknowledge(qc))
+        assertTrue(!p.canCreateBatch(qc) && !p.canStart(qc, "planned") && !p.canAddReadings(qc, "active") && !p.canSimulate(qc) && !p.canUseAfieAndAi(qc))
+        assertTrue("nav_digital_twin_tab" !in p.navTags(qc) && "nav_afie_tab" !in p.navTags(qc))
     }
 
-    @Test fun processEngineer_hasAllButDeleteDevicesOrganismsUsers() {
-        assertTrue(p.canEditBatch(engineer) && p.canReopen(engineer, "completed") && p.canChangeSamples(engineer, "active") && p.canUseAfieAndAi(engineer))
-        assertTrue(!p.canDeleteBatch(engineer) && !p.canManageUsers(engineer) && !p.canEditOrganisms(engineer))
+    @Test fun processEngineer_plans_butCannotRunSampleReopenOrDelete() {
+        assertTrue(p.canCreateBatch(engineer) && p.canEditBatch(engineer) && p.canComplete(engineer, "active") && p.canUseAfieAndAi(engineer) && p.canSimulate(engineer))
+        assertTrue(!p.canStart(engineer, "planned") && !p.canPause(engineer, "active") && !p.canAbort(engineer, "active") && !p.canReopen(engineer, "completed"))
+        assertTrue(!p.canAddReadings(engineer, "active") && !p.canChangeSamples(engineer, "active") && !p.canAcknowledge(engineer) && !p.canDeleteBatch(engineer))
+        assertTrue(p.canEditOrganisms(engineer) && !p.canEditAllOrganismFields(engineer) && !p.canManageUsers(engineer))
+        assertEquals(setOf("current_temp", "current_ph", "do", "substrate", "biomass"), p.lockedFields(engineer))
     }
 
     @Test fun admin_hasEverything() {
-        assertTrue(p.canDeleteBatch(admin) && p.canManageUsers(admin) && p.canEditOrganisms(admin))
+        assertTrue(p.canDeleteBatch(admin) && p.canManageUsers(admin) && p.canEditAllOrganismFields(admin) && p.canDeleteSamples(admin, "active"))
+        assertTrue(p.lockedFields(admin).isEmpty())
         assertEquals(6, p.navTags(admin).size)
     }
 
@@ -153,53 +161,14 @@ class RolePolicyTest {
         assertEquals(listOf("nav_dashboard_tab", "nav_batches_tab", "nav_alerts_tab", "nav_profile_tab"), p.navTags(none))
     }
 
-    @Test fun completedStatusChoice_needsThePermission_andBadgeShowsDesignation() {
-        val all = listOf("planned", "active", "completed")
-        assertTrue("completed" !in p.formStatuses(all, operator, "active"))
-        assertTrue("completed" in p.formStatuses(all, engineer, "active") && "completed" in p.formStatuses(all, operator, "completed"))
+    @Test fun statusChoices_followPermissions_andBadgeShowsDesignation() {
+        val all = listOf("planned", "active", "paused", "completed", "aborted")
+        assertEquals(listOf("planned", "completed"), p.formStatuses(all, engineer, ""))   // creating a finished batch needs batch.complete
+        assertEquals(listOf("active", "completed"), p.formStatuses(all, engineer, "active"))
+        assertEquals(listOf("completed"), p.formStatuses(all, engineer, "completed"))
+        assertEquals(all, p.formStatuses(all, admin, "active"))
         assertEquals("QC Analyst", p.title("QC Analyst", "employee"))
         assertEquals("Admin", p.title("", "admin"))
         assertEquals("No designation yet", p.title("", "employee"))
-    }
-}
-
-class SampleEditTest {
-    @Test fun editJson_sendsExplicitNullsSoFieldsCanBeCleared() {
-        val req = com.ferovia.app.ui.screens.batches.validateSample(mapOf("time_h" to "6", "od600" to "0.8", "substrate_g_l" to "12")) as com.ferovia.app.ui.screens.batches.SampleResult.Ok
-        val j = com.ferovia.app.ui.screens.batches.sampleEditJson(req.request)
-        assertTrue(j.contains("\"biomass_g_l\":null") && j.contains("\"od600\":0.8") && j.contains("\"product_g_l\":null") && j.contains("\"biomass_method\":\"OD600\""))
-        assertTrue(j.contains("\"time_h\":6.0"))
-    }
-
-    @Test fun biomassTakesPriorityOverOd600() {
-        val ok = com.ferovia.app.ui.screens.batches.validateSample(mapOf("time_h" to "2", "biomass_g_l" to "1.5", "od600" to "9")) as com.ferovia.app.ui.screens.batches.SampleResult.Ok
-        assertEquals("DCW", ok.request.biomassMethod)
-        assertEquals(1.5, ok.request.biomassGL!!, 1e-9)
-    }
-}
-
-class ReportDownloadTest {
-    @Test fun url_isBatchReportPdfRoute() {
-        assertEquals("https://x.onrender.com/api/batches/7/report.pdf", com.ferovia.app.ui.screens.batches.reportUrl("https://x.onrender.com/", 7))
-        assertEquals("http://10.0.2.2:8000/api/batches/1/report.pdf", com.ferovia.app.ui.screens.batches.reportUrl("http://10.0.2.2:8000", 1))
-    }
-
-    @Test fun request_carriesBearerTokenAndAcceptsPdf() {
-        val r = com.ferovia.app.ui.screens.batches.buildReportRequest("https://x.onrender.com/api/batches/7/report.pdf", "tok123")
-        assertEquals("Bearer tok123", r.header("Authorization"))   // the DownloadManager request had no header: HTTP 401
-        assertEquals("*/*", r.header("Accept"))   // "application/pdf" makes DRF answer HTTP 406
-        assertEquals("GET", r.method)
-        assertEquals("https://x.onrender.com/api/batches/7/report.pdf", r.url.toString())
-    }
-
-    @Test fun fileName_isSanitised() {
-        assertEquals("Ferovia_FERM-2026-001_report.pdf", com.ferovia.app.ui.screens.batches.reportFileName("FERM-2026-001"))
-        assertEquals("Ferovia_A_b_x_.._y_report.pdf", com.ferovia.app.ui.screens.batches.reportFileName("A<b>&\"x\"/../y"))
-        assertEquals("Ferovia_batch_report.pdf", com.ferovia.app.ui.screens.batches.reportFileName("   "))
-    }
-
-    @Test fun downloadButton_followsReportPermission() {
-        assertTrue(com.ferovia.app.ui.RolePolicy.canDownloadReport(setOf("report.generate")))
-        assertTrue(!com.ferovia.app.ui.RolePolicy.canDownloadReport(setOf("batch.view")))
     }
 }

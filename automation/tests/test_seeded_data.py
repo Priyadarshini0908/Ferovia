@@ -63,15 +63,16 @@ def test_filter_rows_have_status(admin_app, api, status):
 
 
 @pytest.mark.parametrize("tab", [
-    case(f"TC_AUTHZ_{18 + i:03d}", "Authorization", f"QC Analyst: {t} tab opens (AFIE hidden)", t, priority="P1",
+    case(f"TC_AUTHZ_{18 + i:03d}", "Authorization", f"QC Analyst: {t} tab opens (Simulator and AFIE hidden)", t, priority="P1",
          expected="Title visible; no error banner")
     for i, t in enumerate(TABS)
 ])
 def test_qc_tabs(qc_app, tab):
     nav = NavBar(qc_app)
-    if tab == "afie":                       # no ai.recommend: the tab is not offered
+    hidden = {"afie": "nav_afie_tab", "twin": "nav_digital_twin_tab"}   # no ai.recommend / simulator.run
+    if tab in hidden:
         nav.go("alerts")
-        assert not nav.exists("nav_afie_tab")
+        assert not nav.exists(hidden[tab])
         return
     nav.go(tab)
     assert not nav.exists(f"{tab}_error_banner")

@@ -5,11 +5,13 @@ import pytest
 from helpers import *
 
 # control -> demo accounts that must see it (everyone else must not)
-LIST_CONTROLS = {"batches_add_btn": {"admin", "operator", "engineer"}, "batches_import_csv_btn": {"admin", "operator", "engineer"}}
+LIST_CONTROLS = {"batches_add_btn": {"admin", "engineer"}, "batches_import_csv_btn": {"admin", "engineer"}}
 DETAIL_CONTROLS = {"batch_detail_edit_btn": {"admin", "engineer"}, "batch_detail_delete_btn": {"admin"},
-                   "batch_detail_complete_btn": {"admin", "qc", "engineer"}, "batch_detail_sample_add_btn": {"admin", "qc", "engineer"},
-                   "batch_detail_upload_photo_btn": {"admin", "operator", "engineer"}, "batch_detail_report_btn": set(ROLES)}
-SETTINGS_CONTROLS = {"profile_organisms_btn": {"admin"}, "profile_admin_users_card": {"admin"}, "profile_roles_btn": {"admin"}}
+                   "batch_detail_complete_btn": {"admin", "engineer"}, "batch_detail_sample_add_btn": {"admin", "qc"},
+                   "batch_detail_upload_photo_btn": {"admin", "engineer"}, "batch_detail_report_btn": {"admin", "qc", "engineer"},
+                   "batch_detail_simulate_btn": {"admin", "engineer"}, "batch_detail_pause_btn": {"admin", "operator"},
+                   "batch_detail_abort_btn": {"admin", "operator"}, "batch_detail_reading_add_btn": {"admin", "operator"}}
+SETTINGS_CONTROLS = {"profile_organisms_btn": {"admin", "engineer"}, "profile_admin_users_card": {"admin"}, "profile_roles_btn": {"admin"}}
 
 
 def _check(d, role, tid, allowed):
@@ -46,8 +48,8 @@ def test_batch_detail_controls(fresh, open_batch, role, tid):
 @pytest.mark.parametrize("role", ROLES)
 @pytest.mark.parametrize("tid", SETTINGS_CONTROLS)
 def test_admin_settings_controls(fresh, role, tid):
-    go(fresh, "settings", role)   # non-admins are sent back to their profile
-    assert has(fresh, "settings_title_text" if role == "admin" else "profile_title_text", 40)
+    go(fresh, "settings", role)   # accounts with nothing to set are sent back to their profile
+    assert has(fresh, "settings_title_text" if role in ("admin", "engineer") else "profile_title_text", 40)
     _check(fresh, role, tid, SETTINGS_CONTROLS[tid])
 
 
@@ -95,4 +97,8 @@ def test_admin_add_employee_form(fresh):
 @pytest.mark.parametrize("role", [r for r in ROLES if r != "admin"])
 def test_non_admin_cannot_add_employee(fresh, role):
     go(fresh, "profile", role); assert has(fresh, "profile_title_text", 40)
-    assert absent(fresh, "settings_gear_btn", 1.5) and absent(fresh, "profile_add_employee_btn", 0)
+    if role == "engineer":   # has the gear for alert thresholds, but no user management inside
+        click(fresh, "settings_gear_btn"); assert has(fresh, "profile_organisms_btn", 40)
+    else:
+        assert absent(fresh, "settings_gear_btn", 1.5)
+    assert absent(fresh, "profile_add_employee_btn", 0)

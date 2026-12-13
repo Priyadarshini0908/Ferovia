@@ -212,6 +212,14 @@ def _recommendation(batch):
     })
 
 
+def _qc_cell(sample, style):
+    """"✔ QC verified" with who and when (ZapfDingbats "4" is the tick; the base fonts have no ✔), else a dash."""
+    if not sample.qc_verified:
+        return "–"
+    when = sample.qc_verified_at.strftime("%Y-%m-%d %H:%M UTC")
+    return Paragraph(f'<font name="ZapfDingbats">4</font> QC verified<br/>{escape(sample.qc_verified_by_name)}, {when}', style)
+
+
 def _table(rows, widths, header=True, zebra=True):
     t = Table(rows, colWidths=widths, repeatRows=1 if header else 0)
     style = [("FONT", (0, 0), (-1, -1), "Helvetica", 8.5), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("GRID", (0, 0), (-1, -1), 0.25, colors.lightgrey),
@@ -282,10 +290,10 @@ def build_report(batch, user) -> bytes:
     else:
         story.append(P("No samples recorded. " + escape(sim_note), body))
     if samples:
-        rows = [["t (h)", "Biomass X (g/L)", "Substrate S (g/L)", "Product P (g/L)", "OD600 (AU)"]]
+        rows = [["t (h)", "Biomass X (g/L)", "Substrate S (g/L)", "Product P (g/L)", "OD600 (AU)", "QC"]]
         for s in samples:
-            rows.append([f"{s.time_h:g}", _fmt(s.biomass_value) + (" (est.)" if s.biomass_estimated else ""), _fmt(s.substrate_g_l), _fmt(s.product_g_l), _fmt(s.od600)])
-        story.append(Spacer(1, 4)); story.append(_table(rows, [25 * mm, 40 * mm, 40 * mm, 40 * mm, 35 * mm]))
+            rows.append([f"{s.time_h:g}", _fmt(s.biomass_value) + (" (est.)" if s.biomass_estimated else ""), _fmt(s.substrate_g_l), _fmt(s.product_g_l), _fmt(s.od600), _qc_cell(s, note)])
+        story.append(Spacer(1, 4)); story.append(_table(rows, [18 * mm, 32 * mm, 30 * mm, 30 * mm, 22 * mm, 48 * mm]))
         if any(s.biomass_estimated for s in samples):
             story.append(P("est. = estimated from OD600 × gDCW/OD of the organism (not a dry-cell-weight measurement).", note))
 

@@ -27,12 +27,14 @@ async function session(role) {
 }
 
 // which controls each account must see (true) or not (false) on a batch detail page
-const DETAIL = ["batch_detail_edit_btn", "batch_detail_upload_photo_btn", "batch_detail_delete_btn", "batch_detail_complete_btn", "batch_detail_sample_form", "batch_detail_report_btn", "batch_detail_simulate_btn"];
+const DETAIL = ["batch_detail_edit_btn", "batch_detail_upload_photo_btn", "batch_detail_delete_btn", "batch_detail_complete_btn", "batch_detail_sample_form", "batch_detail_report_btn", "batch_detail_simulate_btn",
+  "batch_detail_pause_btn", "batch_detail_abort_btn", "batch_detail_reading_form", "batch_detail_sample_0_verify_btn", "batch_detail_sample_0_delete_btn"];
+const Y = true, N = false;
 const WANT = {
-  qc: { title: "QC Analyst", detail: [false, false, false, true, true, true, true], add: false, afie: false, sim: true, users: false, organisms: false },
-  operator: { title: "Process Operator", detail: [false, true, false, false, false, true, true], add: true, afie: false, sim: true, users: false, organisms: false },
-  engineer: { title: "Process Engineer", detail: [true, true, false, true, true, true, true], add: true, afie: true, sim: true, users: false, organisms: false },
-  admin: { title: "Admin", detail: [true, true, true, true, true, true, true], add: true, afie: true, sim: true, users: true, organisms: true },
+  qc: { title: "QC Analyst", detail: [N, N, N, N, Y, Y, N, N, N, N, Y, N], add: N, afie: N, sim: N, users: N, organisms: N },
+  operator: { title: "Process Operator", detail: [N, N, N, N, N, N, N, Y, Y, Y, N, N], add: N, afie: N, sim: N, users: N, organisms: N },
+  engineer: { title: "Process Engineer", detail: [Y, Y, N, Y, N, Y, Y, N, N, N, N, N], add: Y, afie: Y, sim: Y, users: N, organisms: Y },
+  admin: { title: "Admin", detail: [Y, Y, Y, Y, Y, Y, Y, Y, Y, Y, Y, Y], add: Y, afie: Y, sim: Y, users: Y, organisms: Y },
 };
 
 (async () => {
@@ -42,6 +44,8 @@ const WANT = {
   const code = "UIR-" + Date.now().toString(36);
   const bid = (await (await fetch(API + "api/batches/", { method: "POST", headers: adminHdr, body: JSON.stringify({ batch_code: code, name: "ui roles", organism: "Saccharomyces cerevisiae", status: "active", volume_liters: 5, substrate_name: "glucose" }) })).json()).id;
   check("admin created the test batch", !!bid);
+  const sample = await fetch(API + `api/batches/${bid}/samples/`, { method: "POST", headers: adminHdr, body: JSON.stringify({ time_h: 1, biomass_g_l: 2 }) });
+  check("admin added a sample", sample.status === 201);
 
   for (const role of ["qc", "operator", "engineer", "admin"]) {
     const want = WANT[role], s = await session(role);
@@ -62,24 +66,51 @@ const WANT = {
     check(`${role}: "What you can do" in plain words`, caps.length > 3 && caps.every((c) => !/[a-z]+\.[a-z_]+/.test(c)), caps.join(" | "));
     check(`${role}: delete listed only for Admin`, caps.includes("Delete batches") === (role === "admin"));
     check(`${role}: designation is read-only`, s.$("profile_designation_input").disabled);
-    check(`${role}: Settings gear ${want.users}`, !!s.$("settings_gear_btn") === want.users);
-    if (want.users) { s.click("settings_gear_btn"); await s.until(() => s.$("profile_admin_users_card") && s.$("profile_user_1_role_btn")); }
+    const gear = want.users || want.organisms;
+    check(`${role}: Settings gear ${gear}`, !!s.$("settings_gear_btn") === gear);
+    if (gear) { s.click("settings_gear_btn"); await s.until(() => (want.users ? s.$("profile_admin_users_card") && s.$("profile_user_1_role_btn") : s.$("profile_organisms_btn"))); }
     check(`${role}: users card ${want.users}`, !!s.$("profile_admin_users_card") === want.users);
     check(`${role}: organisms button ${want.organisms}`, !!s.$("profile_organisms_btn") === want.organisms);
-    if (!want.users) { s.w.location.hash = "#/settings"; await s.until(() => /#\/profile/.test(s.w.location.hash)); check(`${role}: settings screen blocked`, /#\/profile/.test(s.w.location.hash) && !s.$("profile_admin_users_card")); }
+    if (!gear) { s.w.location.hash = "#/settings"; await s.until(() => /#\/profile/.test(s.w.location.hash)); check(`${role}: settings screen blocked`, /#\/profile/.test(s.w.location.hash) && !s.$("profile_admin_users_card")); }
     if (!want.users) { s.w.location.hash = "#/roles"; await s.until(() => /#\/profile/.test(s.w.location.hash)); check(`${role}: roles screen blocked`, /#\/profile/.test(s.w.location.hash)); }
 
+    if (!want.sim) { s.w.location.hash = "#/twin"; await s.until(() => /dashboard/.test(s.w.location.hash)); check(`${role}: simulator deep link redirects`, /#\/dashboard/.test(s.w.location.hash)); }
+    if (!want.add) { s.w.location.hash = "#/batches/new"; await s.until(() => /#\/batches$/.test(s.w.location.hash)); check(`${role}: new-batch deep link redirects`, /#\/batches$/.test(s.w.location.hash)); }
+
     if (role === "qc") {
-      s.w.location.hash = `#/batches/${bid}`; await s.until(() => s.$("batch_detail_complete_btn"));
-      s.click("batch_detail_complete_btn");
-      check("qc: Mark completed works, samples lock, no reopen", await s.until(() => s.$("batch_detail_samples_locked_text") && !s.$("batch_detail_complete_btn") && !s.$("batch_detail_reopen_btn")));
-      await fetch(API + `api/batches/${bid}/`, { method: "PATCH", headers: adminHdr, body: JSON.stringify({ status: "active" }) });   // open again for the next accounts
+      s.w.location.hash = `#/batches/${bid}`; await s.until(() => s.$("batch_detail_sample_0_verify_btn"));
+      s.click("batch_detail_sample_0_verify_btn");
+      check("qc: verifying shows the badge", await s.until(() => s.$("batch_detail_sample_0_verified_badge") && !s.$("batch_detail_sample_0_verify_btn")));
+      check("qc: badge text", s.$("batch_detail_sample_0_verified_badge").textContent === "✔ QC verified");
+      s.click("batch_detail_sample_0_edit_btn"); s.set("batch_detail_sample_biomass_g_l_input", "3"); s.click("batch_detail_sample_add_btn");
+      check("qc: editing a verified sample clears the badge", await s.until(() => s.$("batch_detail_sample_0_verify_btn") && !s.$("batch_detail_sample_0_verified_badge")));
     }
     if (role === "engineer") {
       s.w.location.hash = `#/batches/${bid}`; await s.until(() => s.$("batch_detail_complete_btn"));
-      s.click("batch_detail_complete_btn"); await s.until(() => s.$("batch_detail_reopen_btn"));
-      s.click("batch_detail_reopen_btn");
-      check("engineer: Reopen works", await s.until(() => s.$("batch_detail_complete_btn") && s.$("batch_detail_sample_form")));
+      s.click("batch_detail_complete_btn");
+      check("engineer: Mark completed works, no reopen", await s.until(() => !s.$("batch_detail_complete_btn") && s.$("batch_detail_kpi_panel") && !s.$("batch_detail_reopen_btn")));
+      await fetch(API + `api/batches/${bid}/`, { method: "PATCH", headers: adminHdr, body: JSON.stringify({ status: "active" }) });   // open again for the next accounts
+      s.w.location.hash = "#/organisms";
+      await s.until(() => s.$("organisms_item_0_t_min_input"));
+      check("engineer: only the alert limits are editable", !!s.$("organisms_item_0_t_min_input") && !s.$("organisms_item_0_t_min_input").readOnly && s.$("organisms_item_0_t_opt_input").readOnly);
+      s.click("organisms_item_0_save_btn");
+      check("engineer: can save the alert limits", await s.until(() => s.$("organisms_saved_text")));
+    }
+    if (role === "operator") {
+      s.w.location.hash = `#/batches/${bid}`; await s.until(() => s.$("batch_detail_pause_btn"));
+      s.click("batch_detail_pause_btn");
+      check("operator: Pause works and offers Resume", await s.until(() => s.$("batch_detail_start_btn") && !s.$("batch_detail_pause_btn")));
+      s.click("batch_detail_start_btn");
+      check("operator: Resume works", await s.until(() => s.$("batch_detail_pause_btn")));
+      s.click("batch_detail_reading_add_btn");
+      check("operator: empty reading rejected", await s.until(() => s.$("batch_detail_reading_error_banner")));
+      for (const [k, v] of Object.entries({ time_h: "2", temperature_c: "30", ph: "5.5", do_pct: "45" })) s.set(`batch_detail_reading_${k}_input`, v);
+      const before = s.$("batch_detail_readings_count_text").textContent;
+      s.click("batch_detail_reading_add_btn");
+      check("operator: reading saved", await s.until(() => s.$("batch_detail_readings_count_text") && s.$("batch_detail_readings_count_text").textContent !== before));
+      s.click("batch_detail_abort_btn");
+      check("operator: Abort asks first", !!s.$("batch_detail_abort_dialog"));
+      s.click("batch_detail_abort_cancel_btn");
     }
     if (role === "operator") {
       s.w.location.hash = "#/profile"; await s.until(() => s.$("profile_summary_card"));

@@ -138,6 +138,7 @@ fun BatchDetailScreen(
     LivePoll { vm.load() }
     val ctx = LocalContext.current
     var confirm by remember { mutableStateOf(false) }
+    var confirmAbort by remember { mutableStateOf(false) }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         uri?.let { u -> readUri(ctx, u)?.let { (n, m, b) -> vm.uploadPhoto(n, m, b) } }
     }
@@ -179,8 +180,22 @@ fun BatchDetailScreen(
                 Text("Download report (PDF)", color = TealPrimary)
             }
         }
-        BatchScienceSection(b, s, session.can("sample.manage"), vm)
         val p = session.permissions
+        if (com.ferovia.app.ui.RolePolicy.canStart(p, b.status)) {
+            FeroviaPrimaryButton(if (b.status.equals("paused", true)) "Resume" else "Start", "batch_detail_start_btn", { vm.setStatus("active") })
+        }
+        if (com.ferovia.app.ui.RolePolicy.canPause(p, b.status)) {
+            OutlinedButton({ vm.setStatus("paused") }, Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("batch_detail_pause_btn")) {
+                Text("Pause", color = TealPrimary)
+            }
+        }
+        if (com.ferovia.app.ui.RolePolicy.canAbort(p, b.status)) {
+            OutlinedButton({ confirmAbort = true }, Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("batch_detail_abort_btn")) {
+                Text("Abort", color = StatusCritical)
+            }
+        }
+        if (com.ferovia.app.ui.RolePolicy.canAddReadings(p, b.status)) ReadingsSection(s, vm)
+        BatchScienceSection(b, s, p, vm)
         if (com.ferovia.app.ui.RolePolicy.canEditBatch(p)) FeroviaPrimaryButton("Edit", "batch_detail_edit_btn", { onEdit(b.id) })
         if (com.ferovia.app.ui.RolePolicy.canUploadPhoto(p)) {
             OutlinedButton({ photoPicker.launch("image/*") }, Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("batch_detail_upload_photo_btn")) {
@@ -202,6 +217,16 @@ fun BatchDetailScreen(
                 Text("Delete", color = StatusCritical)
             }
         }
+    }
+    if (confirmAbort) {
+        AlertDialog(
+            onDismissRequest = { confirmAbort = false },
+            modifier = Modifier.testTag("batch_detail_abort_dialog"),
+            title = { Text("Abort batch?") },
+            text = { Text("The batch is marked as aborted.") },
+            confirmButton = { TextButton({ confirmAbort = false; vm.setStatus("aborted") }, Modifier.testTag("batch_detail_abort_confirm_btn")) { Text("Abort batch", color = StatusCritical) } },
+            dismissButton = { TextButton({ confirmAbort = false }, Modifier.testTag("batch_detail_abort_cancel_btn")) { Text("Cancel") } },
+        )
     }
     if (confirm) {
         AlertDialog(
@@ -275,7 +300,8 @@ fun BatchFormScreen(onBack: () -> Unit, onSaved: () -> Unit, vm: BatchFormViewMo
             .map { it to it.replaceFirstChar(Char::uppercase) }, "batch_form_status_dropdown", { status = it })
         FeroviaTextField(substrateName, { substrateName = it }, "Substrate (name, e.g. glucose)", "batch_form_substrate_name_input")
         FeroviaDropdown("Mode (only batch is modelled)", mode, BATCH_MODES, "batch_form_mode_dropdown", { mode = it })
-        BATCH_NUM_FIELDS.forEach { f ->
+        val locked = if (vm.editId == null) emptySet() else com.ferovia.app.ui.RolePolicy.lockedFields(me.permissions)
+        BATCH_NUM_FIELDS.filter { it.key !in locked }.forEach { f ->
             FeroviaTextField(nums[f.key] ?: "", { nums[f.key] = it }, f.label, "batch_form_${f.key}_input", keyboardType = KeyboardType.Decimal)
         }
         BATCH_SCI_FIELDS.forEach { f ->
@@ -298,7 +324,10 @@ private fun f3(v: Double?, nd: Int = 3) = if (v == null) "–" else "%.${nd}f".f
 
 /** Phase, KPI panel (with units and the "check data" flag), samples table + add form, and open alerts of one batch. */
 @Composable
-private fun BatchScienceSection(b: BatchDto, s: BatchDetailState, canWriteRole: Boolean, vm: BatchDetailViewModel) {
+private fun BatchScienceSection(b: BatchDto, s: BatchDetailState, perms: Set<String>, vm: BatchDetailViewModel) {
+    val canWriteRole = com.ferovia.app.ui.RolePolicy.SAMPLE_MANAGE in perms
+    val canDelete = com.ferovia.app.ui.RolePolicy.canDeleteSamples(perms, b.status)
+    val canVerify = com.ferovia.app.ui.RolePolicy.canVerifySamples(perms)
     val locked = b.status.equals("completed", ignoreCase = true)   // completed batches: samples locked until reopened
     val canWrite = canWriteRole && !locked
     val k = s.kpis
@@ -336,7 +365,6 @@ private fun BatchScienceSection(b: BatchDto, s: BatchDetailState, canWriteRole: 
     else Column(Modifier.fillMaxWidth().testTag("batch_detail_samples_table")) {
         Row(Modifier.fillMaxWidth()) {
             listOf("t (h)", "X (g/L)", "S (g/L)", "P (g/L)").forEach { Text(it, Modifier.weight(1f), color = TextMuted, style = MaterialTheme.typography.labelMedium) }
-            if (canWrite) Spacer(Modifier.weight(1.6f))
         }
         s.samples.forEachIndexed { i, r ->
             Row(Modifier.fillMaxWidth().testTag("batch_detail_sample_${i}_row")) {
@@ -344,12 +372,15 @@ private fun BatchScienceSection(b: BatchDto, s: BatchDetailState, canWriteRole: 
                 Text(f3(r.biomassValue) + if (r.biomassEstimated) " est." else "", Modifier.weight(1f), color = TextPrimary)
                 Text(f3(r.substrateGL), Modifier.weight(1f), color = TextPrimary)
                 Text(f3(r.productGL), Modifier.weight(1f), color = TextPrimary)
-                if (canWrite) Row(Modifier.weight(1.6f)) {
-                    TextButton({ editing = r; vals.clear(); SAMPLE_FIELDS.forEach { f -> sampleValue(r, f.key)?.let { vals[f.key] = it.toString() } } },
-                        Modifier.testTag("batch_detail_sample_${i}_edit_btn")) { Text("Edit", color = TealPrimary) }
-                    TextButton({ if (confirmDelete == r.id) { confirmDelete = null; vm.deleteSample(r.id) } else confirmDelete = r.id },
-                        Modifier.testTag("batch_detail_sample_${i}_delete_btn")) { Text(if (confirmDelete == r.id) "Really delete?" else "Delete", color = StatusCritical) }
-                }
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                if (r.qcVerified) Text("✔ QC verified", color = StatusSuccess, modifier = Modifier.weight(1f).testTag("batch_detail_sample_${i}_verified_badge"))
+                else Spacer(Modifier.weight(1f))
+                if (canVerify && !r.qcVerified) TextButton({ vm.verifySample(r.id) }, Modifier.testTag("batch_detail_sample_${i}_verify_btn")) { Text("Verify", color = TealPrimary) }
+                if (canWrite) TextButton({ editing = r; vals.clear(); SAMPLE_FIELDS.forEach { f -> sampleValue(r, f.key)?.let { vals[f.key] = it.toString() } } },
+                    Modifier.testTag("batch_detail_sample_${i}_edit_btn")) { Text("Edit", color = TealPrimary) }
+                if (canDelete) TextButton({ if (confirmDelete == r.id) { confirmDelete = null; vm.deleteSample(r.id) } else confirmDelete = r.id },
+                    Modifier.testTag("batch_detail_sample_${i}_delete_btn")) { Text(if (confirmDelete == r.id) "Really delete?" else "Delete", color = StatusCritical) }
             }
         }
         if (s.samples.any { it.biomassEstimated }) LegendText("est. = estimated from OD600 × gDCW/OD of the organism", tag = "batch_detail_samples_note_text")
@@ -397,4 +428,50 @@ private fun BatchScienceSection(b: BatchDto, s: BatchDetailState, canWriteRole: 
 /** Current value of one sample form field, used to fill the form when editing. */
 fun sampleValue(r: SampleDto, key: String): Double? = when (key) {
     "time_h" -> r.timeH; "biomass_g_l" -> r.biomassGL; "od600" -> r.od600; "substrate_g_l" -> r.substrateGL; "product_g_l" -> r.productGL; else -> null
+}
+
+private val READING_FIELDS = listOf("time_h" to "Time (h)", "temperature_c" to "Temperature (°C)", "ph" to "pH", "do_pct" to "Dissolved oxygen (%)")
+
+/** Probe readings (temperature, pH, DO), typed in or imported from CSV by whoever runs the batch. */
+@Composable
+private fun ReadingsSection(s: BatchDetailState, vm: BatchDetailViewModel) {
+    val ctx = LocalContext.current
+    val vals = remember { mutableStateMapOf<String, String>() }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        uri?.let { u -> readUri(ctx, u)?.let { (n, _, b) -> vm.importReadings(n, b) } }
+    }
+    LaunchedEffect(s.readingAdded) { vals.clear() }
+    SectionTitle("Readings", "batch_detail_readings_title_text")
+    LegendText("${s.readingCount} reading(s) recorded", tag = "batch_detail_readings_count_text")
+    Column(Modifier.fillMaxWidth().testTag("batch_detail_reading_form"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        READING_FIELDS.forEach { (key, label) ->
+            FeroviaTextField(vals[key] ?: "", { vals[key] = it }, label, "batch_detail_reading_${key}_input", keyboardType = KeyboardType.Decimal)
+        }
+        s.readingError?.let { FeroviaErrorBanner(it, "batch_detail_reading_error_banner") }
+        FeroviaPrimaryButton("Add reading", "batch_detail_reading_add_btn", {
+            when (val r = validateReading(vals)) {
+                is ReadingResult.Ok -> vm.addReading(r.request)
+                is ReadingResult.Invalid -> vm.readingFail(r.message)
+            }
+        }, loading = s.readingSaving)
+        OutlinedButton({ picker.launch("text/*") }, Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("batch_detail_reading_import_btn")) { Text("Import CSV", color = TealPrimary) }
+    }
+}
+
+sealed interface ReadingResult {
+    data class Ok(val request: com.ferovia.app.data.remote.dto.ReadingRequest) : ReadingResult
+    data class Invalid(val message: String) : ReadingResult
+}
+
+/** Same ranges as the server. */
+fun validateReading(values: Map<String, String>): ReadingResult {
+    val ranges = mapOf("time_h" to 0.0..5000.0, "temperature_c" to -10.0..120.0, "ph" to 0.0..14.0, "do_pct" to 0.0..100.0)
+    val out = mutableMapOf<String, Double>()
+    for ((key, label) in READING_FIELDS) {
+        val v = values[key]?.trim()?.toDoubleOrNull()
+        val range = ranges.getValue(key)
+        if (v == null || v !in range) return ReadingResult.Invalid("$label must be a number between ${range.start.toInt()} and ${range.endInclusive.toInt()}.")
+        out[key] = v
+    }
+    return ReadingResult.Ok(com.ferovia.app.data.remote.dto.ReadingRequest(out.getValue("time_h"), out.getValue("temperature_c"), out.getValue("ph"), out.getValue("do_pct")))
 }

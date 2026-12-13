@@ -16,13 +16,8 @@ pytestmark = pytest.mark.django_db
 KINDS = ["admin", "engineer", "operator", "qc", "plain"]
 
 
-def test_seeded_designations_match_the_specification():
-    assert set(SEED_DESIGNATIONS["Process Operator"]) == {"batch.view", "batch.create", "reading.add", "alert.acknowledge", "simulator.run", "report.generate", "device.view"}
-    assert set(SEED_DESIGNATIONS["QC Analyst"]) == {"batch.view", "sample.manage", "batch.complete", "alert.acknowledge", "simulator.run", "report.generate"}
-    assert set(ALL_CODES) - set(SEED_DESIGNATIONS["Process Engineer"]) == {"batch.delete", "device.manage", "organism.manage", "user.manage"}
-    assert len(ALL_CODES) == 16
-    for name, codes in SEED_DESIGNATIONS.items():          # the data migration created exactly these
-        assert set(Designation.objects.get(name=name).permissions) == set(codes)
+def test_an_employee_without_a_designation_may_only_view():
+    assert NO_DESIGNATION_CODES == ["batch.view"]   # the designation matrix itself is checked in test_role_matrix.py
 
 
 def _user(kind):
@@ -63,7 +58,7 @@ ACTIONS = {
     "view kpis": ("batch.view", lambda c: c.get(_url("batch-kpis", _batch().id))),
     "create batch": ("batch.create", lambda c: c.post(_url("batch-list"), NEW, format="json")),
     "edit setpoints": ("batch.edit_setpoints", lambda c: c.patch(_url("batch-detail", _batch().id), {"target_ph": 6.0}, format="json")),
-    "pause batch": ("batch.edit_setpoints", lambda c: c.patch(_url("batch-detail", _batch().id), {"status": "paused"}, format="json")),
+    "pause batch": ("batch.operate", lambda c: c.patch(_url("batch-detail", _batch().id), {"status": "paused"}, format="json")),
     "complete batch": ("batch.complete", lambda c: c.patch(_url("batch-detail", _batch().id), {"status": "completed"}, format="json")),
     "reopen batch": ("batch.reopen", lambda c: c.patch(_url("batch-detail", _batch(status=BatchStatus.COMPLETED).id), {"status": "active"}, format="json")),
     "delete batch": ("batch.delete", lambda c: c.delete(_url("batch-detail", _batch().id))),
@@ -71,7 +66,8 @@ ACTIONS = {
     "import readings csv": ("reading.add", lambda c: c.post(_url("batch-readings-import", _batch().id), _csv("time_h,temperature_c,ph,do_pct\n2,30,5,40\n"), format="multipart")),
     "add sample": ("sample.manage", lambda c: c.post(_url("batch-samples", _batch().id), {"time_h": 2, "biomass_g_l": 1}, format="json")),
     "edit sample": ("sample.manage", lambda c: (lambda b: c.patch(_url("batch-sample-detail", b.id, _sample(b).id), {"biomass_g_l": 2}, format="json"))(_batch())),
-    "delete sample": ("sample.manage", lambda c: (lambda b: c.delete(_url("batch-sample-detail", b.id, _sample(b).id)))(_batch())),
+    "delete sample": ("sample.delete", lambda c: (lambda b: c.delete(_url("batch-sample-detail", b.id, _sample(b).id)))(_batch())),
+    "verify sample": ("qc.verify", lambda c: (lambda b: c.post(_url("batch-sample-verify", b.id, _sample(b).id)))(_batch())),
     "import samples csv": ("sample.manage", lambda c: c.post(_url("batch-samples-import", _batch().id), _csv("time_h,biomass_g_l\n3,1\n"), format="multipart")),
     "acknowledge alert": ("alert.acknowledge", lambda c: c.post(_url("alert-mark-read", Alert.objects.create(severity="warning", category="system", title="t", message="m").id))),
     "run simulator": ("simulator.run", lambda c: c.get(_url("digital-twin-v2-presets"))),
@@ -105,10 +101,12 @@ def test_creating_an_already_completed_batch_also_needs_complete():
     assert c.post(reverse("batch-list"), {**NEW, "status": "completed"}, format="json").status_code == 201
 
 
-def test_qc_may_complete_but_not_change_anything_else_in_the_same_request():
+def test_completing_does_not_allow_changing_anything_else_in_the_same_request():
     b = _batch()
     c = APIClient(); c.force_authenticate(_user("qc"))
-    assert c.patch(reverse("batch-detail", args=[b.id]), {"status": "completed", "target_ph": 6}, format="json").status_code == 403
+    assert c.patch(reverse("batch-detail", args=[b.id]), {"status": "completed"}, format="json").status_code == 403   # QC no longer completes
+    c.force_authenticate(_user("operator"))
+    assert c.patch(reverse("batch-detail", args=[b.id]), {"status": "paused", "target_ph": 6}, format="json").status_code == 403
     b.refresh_from_db()
     assert b.status == BatchStatus.ACTIVE and b.target_ph == 5
 

@@ -114,12 +114,12 @@ def test_invalid_inputs(admin_app, label, params, fragment):
     assert not p.exists("twin_final_x_card")
 
 
-@pytest.mark.tc(id="TC_TWIN_030", module=M, name="QC Analyst can run the simulation", priority="P1", critical=True,
-                expected="Result cards visible for QC Analyst")
+@pytest.mark.tc(id="TC_TWIN_030", module=M, name="QC Analyst has no Simulator tab", priority="P1", critical=True,
+                expected="nav_digital_twin_tab absent")
 def test_qc_can_simulate(qc_app):
-    p = _open(qc_app)
-    p.run()
-    _wait_result(p)
+    nav = NavBar(qc_app)
+    nav.go("alerts")
+    assert not nav.exists("nav_digital_twin_tab")
 
 
 @pytest.mark.tc(id="TC_TWIN_031", module=M, name="Biomass grows: final X exceeds initial X0 for default run", priority="P1",

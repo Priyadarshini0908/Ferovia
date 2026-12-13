@@ -218,7 +218,7 @@ fun FeroviaNavHost(
                 else LaunchedEffect(Unit) { navController.navigate(Route.Dashboard.path) { popUpTo(Route.Dashboard.path) { inclusive = true } } }
             }
             composable(Route.Organisms.path) {
-                if (com.ferovia.app.ui.RolePolicy.canEditOrganisms(session.permissions)) com.ferovia.app.ui.screens.organisms.OrganismsScreen(onBack = { navController.popBackStack() })
+                if (com.ferovia.app.ui.RolePolicy.canEditOrganisms(session.permissions)) com.ferovia.app.ui.screens.organisms.OrganismsScreen(editAll = com.ferovia.app.ui.RolePolicy.canEditAllOrganismFields(session.permissions), onBack = { navController.popBackStack() })
                 else LaunchedEffect(Unit) { navController.popBackStack() }
             }
             composable(Route.Roles.path) {

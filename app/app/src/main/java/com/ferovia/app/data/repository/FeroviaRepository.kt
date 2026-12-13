@@ -119,6 +119,20 @@ class FeroviaRepository @Inject constructor(
     suspend fun myBatches() = call("Failed to load your batches.") { api.myBatches() }
     suspend fun samples(id: Int) = call("Failed to load samples.") { api.samples(id) }
     suspend fun addSample(id: Int, b: SampleRequest) = call("Failed to add sample.") { api.addSample(id, b) }
+    suspend fun verifySample(id: Int, sid: Int) = call("Failed to verify the sample.") { api.verifySample(id, sid) }
+    suspend fun readings(id: Int) = call("Failed to load readings.") { api.readings(id) }
+    suspend fun addReading(id: Int, r: com.ferovia.app.data.remote.dto.ReadingRequest): ApiResult<Unit> = noBody("Failed to add the reading.") { api.addReading(id, r) }
+    suspend fun importReadingsCsv(id: Int, name: String, bytes: ByteArray): ApiResult<Unit> = noBody("CSV import failed.") {
+        api.importReadingsCsv(id, MultipartBody.Part.createFormData("file", name, bytes.toRequestBody("text/csv".toMediaTypeOrNull())))
+    }
+
+    private suspend fun noBody(message: String, request: suspend () -> retrofit2.Response<Unit>): ApiResult<Unit> = try {
+        val resp = request()
+        if (resp.isSuccessful) ApiResult.Success(Unit) else ApiResult.Error(AuthRepository.parseError(resp, message), resp.code())
+    } catch (e: IOException) {
+        ApiResult.Error("Network unavailable. Check your connection and retry.")
+    }
+
     suspend fun batchKpis(id: Int) = call("Failed to load KPIs.") { api.batchKpis(id) }
     suspend fun batchAlerts(id: Int) = call("Failed to load alerts.") { api.batchAlerts(id) }
 

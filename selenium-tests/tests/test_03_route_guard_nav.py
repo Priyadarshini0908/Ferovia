@@ -22,8 +22,18 @@ def test_signed_out_user_sees_no_app_nav(fresh, route):
 
 
 @pytest.mark.critical
+@pytest.mark.parametrize("role", ["admin", "engineer"])
+def test_simulator_page_for_privileged_roles(fresh, role):
+    go(fresh, "twin", role); assert has(fresh, TITLES["twin"], 40)
+
+
+@pytest.mark.parametrize("role", ["operator", "qc"])
+def test_without_simulator_permission_cannot_open_it(fresh, role):
+    go(fresh, "twin", role); assert has(fresh, "dashboard_title_text", 40) and "twin" not in hash_now(fresh)
+
+
 @pytest.mark.parametrize("role", ROLES)
-@pytest.mark.parametrize("route", ["dashboard", "batches", "twin", "alerts", "profile"])
+@pytest.mark.parametrize("route", ["dashboard", "batches", "alerts", "profile"])
 def test_route_renders_for_every_role(fresh, role, route):
     go(fresh, route, role); assert has(fresh, TITLES[route], 40)
 
@@ -38,7 +48,7 @@ def test_without_ai_permission_cannot_open_afie(fresh, role):
     go(fresh, "afie", role); assert has(fresh, "dashboard_title_text", 40) and "afie" not in hash_now(fresh)
 
 
-@pytest.mark.parametrize("role,tab,expected", [(r, t, not (r in ("operator", "qc") and t == "afie")) for r in ROLES for t in TABS])
+@pytest.mark.parametrize("role,tab,expected", [(r, t, not (r in ("operator", "qc") and t in ("afie", "twin"))) for r in ROLES for t in TABS])
 def test_nav_tab_visibility_by_role(fresh, role, tab, expected):
     go(fresh, "dashboard", role); assert has(fresh, "nav_dashboard_tab", 40)
     assert bool(fresh.find_elements(By.CSS_SELECTOR, f'[data-testid="{TABS[tab]}"]')) is expected
@@ -53,8 +63,8 @@ def test_unknown_route_falls_back_to_dashboard(fresh):
     go(fresh, "no-such-route-xyz", "admin"); assert has(fresh, "dashboard_title_text", 40)
 
 
-@pytest.mark.parametrize("role", ["operator", "qc", "engineer"])
-def test_organisms_admin_only(fresh, role):
+@pytest.mark.parametrize("role", ["operator", "qc"])
+def test_organisms_needs_permission(fresh, role):
     go(fresh, "organisms", role); assert has(fresh, "profile_title_text", 40)
 
 
@@ -62,11 +72,12 @@ def test_organisms_admin_allowed(fresh):
     go(fresh, "organisms", "admin"); assert has(fresh, "organisms_title_text", 40)
 
 
-def test_qc_cannot_open_new_batch_form(fresh):
-    go(fresh, "batches/new", "qc"); assert has(fresh, "batches_title_text", 40) and absent(fresh, "batch_form_title_text", 1)
+@pytest.mark.parametrize("role", ["operator", "qc"])
+def test_without_create_permission_cannot_open_new_batch_form(fresh, role):
+    go(fresh, "batches/new", role); assert has(fresh, "batches_title_text", 40) and absent(fresh, "batch_form_title_text", 1)
 
 
-@pytest.mark.parametrize("role", ["admin", "operator", "engineer"])
+@pytest.mark.parametrize("role", ["admin", "engineer"])
 def test_writer_can_open_new_batch_form(fresh, role):
     go(fresh, "batches/new", role); assert has(fresh, "batch_form_title_text", 40)
 

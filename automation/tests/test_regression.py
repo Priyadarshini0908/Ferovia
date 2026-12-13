@@ -1,6 +1,7 @@
 """P0 cross-module regression flows (marker: regression)."""
 import pytest
 
+from automation.config import settings
 from automation.pages.screens import BatchDetailPage, BatchFormPage, BatchesPage, DashboardPage, LoginPage, NavBar, TwinPage
 from automation.utils.tc import unique
 
@@ -78,18 +79,19 @@ def test_dashboard_list_agree(admin_app, api):
     assert BatchesPage(admin_app).wait_loaded().count() == total
 
 
-@pytest.mark.tc(id="TC_REG_P0_006", module=M, name="Digital Twin run works for QC Analyst and operator", priority="P0", critical=True,
-                expected="Result cards for both roles")
+@pytest.mark.tc(id="TC_REG_P0_006", module=M, name="Digital Twin run works for Process Engineer; Operator has no tab", priority="P0", critical=True,
+                expected="Result cards for engineer, no Simulator tab for operator")
 def test_twin_roles(login_as):
-    for role in ("qc", "operator"):
-        app = login_as(role)
-        NavBar(app).go("twin")
-        p = TwinPage(app)
-        p.run()
-        p.wait_visible("twin_final_x_card", 30)
-        NavBar(app).go("profile")
-        app.find_element("id", "profile_logout_btn").click()
-        LoginPage(app).wait_loaded()
+    app = login_as("engineer")
+    NavBar(app).go("twin")
+    p = TwinPage(app)
+    p.run()
+    p.wait_visible("twin_final_x_card", 30)
+    NavBar(app).go("profile")
+    NavBar(app).tap("profile_logout_btn")
+    LoginPage(app).wait_loaded().login(*settings.creds("operator"))
+    DashboardPage(app).wait_loaded()
+    assert not NavBar(app).exists("nav_digital_twin_tab")
 
 
 @pytest.mark.tc(id="TC_REG_P0_007", module=M, name="Permissions are also enforced by the backend (QC create)", priority="P0", critical=True,

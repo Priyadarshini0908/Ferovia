@@ -92,6 +92,10 @@ data class BatchDetailState(
     val sampleError: String? = null,
     val sampleSaving: Boolean = false,
     val sampleAdded: Int = 0,
+    val readingCount: Int = 0,
+    val readingError: String? = null,
+    val readingSaving: Boolean = false,
+    val readingAdded: Int = 0,
     val reportMessage: String? = null,
     val reportError: String? = null,
     val reportBusy: Boolean = false,
@@ -126,7 +130,28 @@ class BatchDetailViewModel @Inject constructor(
         (repo.samples(id) as? ApiResult.Success)?.let { r -> _s.update { it.copy(samples = r.data.results) } }
         (repo.batchKpis(id) as? ApiResult.Success)?.let { r -> _s.update { it.copy(kpis = r.data.kpis) } }
         (repo.batchAlerts(id) as? ApiResult.Success)?.let { r -> _s.update { it.copy(openAlerts = r.data.results) } }
+        (repo.readings(id) as? ApiResult.Success)?.let { r -> _s.update { it.copy(readingCount = r.data.count) } }
     }
+
+    fun verifySample(sid: Int) { viewModelScope.launch {
+        _s.update { it.copy(sampleError = null) }
+        when (val r = repo.verifySample(id, sid)) {
+            is ApiResult.Success -> load()
+            is ApiResult.Error -> _s.update { it.copy(sampleError = r.message) }
+        }
+    } }
+
+    fun addReading(req: com.ferovia.app.data.remote.dto.ReadingRequest) { saveReadings { repo.addReading(id, req) } }
+    fun importReadings(name: String, bytes: ByteArray) { saveReadings { repo.importReadingsCsv(id, name, bytes) } }
+    fun readingFail(message: String) = _s.update { it.copy(readingError = message) }
+
+    private fun saveReadings(request: suspend () -> ApiResult<Unit>) { viewModelScope.launch {
+        _s.update { it.copy(readingSaving = true, readingError = null) }
+        when (val r = request()) {
+            is ApiResult.Success -> { _s.update { it.copy(readingSaving = false, readingAdded = it.readingAdded + 1) }; load() }
+            is ApiResult.Error -> _s.update { it.copy(readingSaving = false, readingError = r.message) }
+        }
+    } }
 
     /**
      * Generates the report through the app's authenticated OkHttp client (JWT interceptor + refresh authenticator, 75 s read timeout
@@ -185,7 +210,7 @@ class BatchDetailViewModel @Inject constructor(
 
     fun sampleFail(message: String) = _s.update { it.copy(sampleError = message) }
 
-    /** Complete (batch.complete) or reopen (batch.reopen); the server checks the same permission. */
+    /** Start/pause/abort (batch.operate), complete (batch.complete) or reopen (batch.reopen); the server checks the same permission. */
     fun setStatus(status: String) { viewModelScope.launch {
         when (val r = repo.setBatchStatus(id, status)) {
             is ApiResult.Success -> load()

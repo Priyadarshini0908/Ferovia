@@ -37,8 +37,10 @@ on:
   schedule:
     - cron: "0 2 * * *" # nightly
 
+# Every push / nightly / manual run gets its own group, so GitHub never cancels a queued or running one.
+# Only a newer commit on the same pull request replaces the older run.
 concurrency:
-  group: android-e2e-${{ github.ref }}
+  group: android-e2e-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -83,22 +85,14 @@ jobs:
 
   # -------------------------------------------------------------------- e2e
   e2e:
-    name: E2E shard ${{ matrix.shard }}
+    name: E2E shard ${{ matrix.shard }} of 8
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - shard: auth-session
-            paths: "automation/tests/test_authentication.py automation/tests/test_registration.py automation/tests/test_authorization.py automation/tests/test_session.py automation/tests/test_profile.py"
-          - shard: navigation-data
-            paths: "automation/tests/test_navigation.py automation/tests/test_dashboard.py automation/tests/test_batches_crud.py automation/tests/test_seeded_data.py"
-          - shard: forms-search-intel
-            paths: "automation/tests/test_input_validation.py automation/tests/test_search_filters.py automation/tests/test_digital_twin.py automation/tests/test_afie.py"
-          - shard: ux-resilience
-            paths: "automation/tests/test_alerts.py automation/tests/test_accessibility.py automation/tests/test_responsive.py automation/tests/test_performance_smoke.py automation/tests/test_offline.py automation/tests/test_file_upload.py automation/tests/test_error_handling.py automation/tests/test_regression.py"
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - name: 1 Checkout
         uses: actions/checkout@v7
@@ -146,7 +140,7 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-api34-x86_64-pixel6-v1
+          key: avd-api34-x86_64-pixel6-4c4g-v2
       - name: Create AVD + snapshot (cache miss only)
         if: steps.avd-cache.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@v2
@@ -155,6 +149,8 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          cores: 4
+          ram-size: 4096M
           force-avd-creation: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: false
@@ -172,11 +168,13 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          cores: 4
+          ram-size: 4096M
           force-avd-creation: false
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot-save -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: bash scripts/ci/run_shard.sh "${{ matrix.shard }}" "${{ matrix.paths }}"
+          script: bash scripts/ci/run_shard.sh "${{ matrix.shard }}" 8
       - name: 14 Collect backend logs
         if: always()
         run: |
@@ -199,14 +197,11 @@ jobs:
     if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    concurrency:
-      group: gh-pages-publish
-      cancel-in-progress: false
     permissions:
       contents: write
     env:
       APK_VERSION: ${{ needs.build.outputs.apk_version }}
-      SHARDS: auth-session,navigation-data,forms-search-intel,ux-resilience
+      SHARDS: shard-1,shard-2,shard-3,shard-4,shard-5,shard-6,shard-7,shard-8
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -254,8 +249,14 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          python scripts/ci/build_pages.py --site site --results "Test Results" --run "${{ github.run_number }}" --base-url "$PAGES_BASE_URL"
-          cd site && git add -A && git commit -m "Reports for build ${{ github.run_number }}" && git push origin HEAD:gh-pages
+          # other workflows publish to gh-pages too: on a rejected push, take their commit and rebuild on top of it
+          for attempt in 1 2 3 4 5; do
+            python scripts/ci/build_pages.py --site site --results "Test Results" --run "${{ github.run_number }}" --base-url "$PAGES_BASE_URL"
+            (cd site && git add -A && git commit -qm "Reports for build ${{ github.run_number }}" && git push -q origin HEAD:gh-pages) && exit 0
+            echo "push attempt $attempt failed; retrying"; sleep $((attempt * 10))
+            (cd site && git fetch -q origin gh-pages && git reset -q --hard FETCH_HEAD)
+          done
+          exit 1
       - name: Enforce pass/fail gate
         run: |
           python - <<'PY'

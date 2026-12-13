@@ -26,7 +26,7 @@ def intel_users(db):
             email="i_operator@test.local",
             password="StrongPassword!123",
             full_name="Intel Operator",
-            **account("engineer"),
+            **account("allround"),
         ),
         "admin": User.objects.create_user(
             email="i_admin@test.local",
@@ -38,7 +38,7 @@ def intel_users(db):
             email="i_viewer@test.local",
             password="StrongPassword!123",
             full_name="Intel Viewer",
-            **account("qc"),
+            **account("allround"),
         ),
     }
 
@@ -100,7 +100,8 @@ def test_digital_twin_rejects_invalid_dt(api_client, intel_users):
 
 @pytest.mark.django_db
 def test_afie_rules_and_evaluate_with_rbac(api_client, intel_users, test_batch):
-    api_client.force_authenticate(user=intel_users["viewer"])
+    no_ai = User.objects.create_user(email="i_qc@test.local", password="StrongPassword!123", full_name="QC", **account("qc"))
+    api_client.force_authenticate(user=no_ai)
     rules_resp = api_client.get(reverse("afie-rules"))
     assert rules_resp.status_code == status.HTTP_200_OK
     assert len(rules_resp.data["rules"]) == 4
@@ -235,7 +236,8 @@ def test_openapi_schema_and_docs_endpoints(api_client):
 @pytest.mark.django_db
 def test_ai_recommend_rbac_viewer_403_operator_admin_200(api_client, intel_users, test_batch, settings):
     settings.ANTHROPIC_API_KEY = ""
-    api_client.force_authenticate(user=intel_users["viewer"])
+    no_ai = User.objects.create_user(email="i_qc@test.local", password="StrongPassword!123", full_name="QC", **account("qc"))
+    api_client.force_authenticate(user=no_ai)
     assert api_client.post(reverse("ai-recommend"), {"batch_id": test_batch.id}, format="json").status_code == status.HTTP_403_FORBIDDEN
     for who in ("operator", "admin"):
         api_client.force_authenticate(user=intel_users[who])

@@ -3,30 +3,36 @@
 PERMISSIONS = {
     "batch.view": "View the dashboard, batches, samples, KPIs and alerts",
     "batch.create": "Create batches (also CSV import and photos)",
-    "batch.edit_setpoints": "Edit batch details and setpoints, start, pause or abort",
+    "batch.edit_setpoints": "Edit batch details and setpoints",
+    "batch.operate": "Start, pause and abort batches",
     "batch.complete": "Mark a batch Completed",
     "batch.reopen": "Reopen a Completed batch",
     "batch.delete": "Delete batches",
     "reading.add": "Add sensor readings (manual and CSV)",
-    "sample.manage": "Add, edit and delete samples",
+    "sample.manage": "Add and edit lab results (samples)",
+    "sample.delete": "Delete samples",
+    "qc.verify": "Mark lab results QC verified",
     "alert.acknowledge": "Acknowledge alerts",
     "simulator.run": "Run the Kinetic Simulator",
     "ai.recommend": "Run AFIE evaluations and AI recommendations",
     "report.generate": "Download batch reports (PDF)",
     "device.view": "View devices",
     "device.manage": "Manage devices",
+    "alert.thresholds": "Edit alert thresholds (organism temperature, pH and DO limits)",
     "organism.manage": "Edit organism presets",
     "user.manage": "Manage users and their designations",
 }
 ALL_CODES = list(PERMISSIONS)
 
-# An Employee without a designation (a fresh self-registration) may only look.
+# An Employee without a designation may only look.
 NO_DESIGNATION_CODES = ["batch.view"]
 
+# Segregation of duties: the Engineer plans, the Operator runs, QC checks. seed_demo re-applies these on every deploy.
 SEED_DESIGNATIONS = {
-    "Process Operator": ["batch.view", "batch.create", "reading.add", "alert.acknowledge", "simulator.run", "report.generate", "device.view"],
-    "QC Analyst": ["batch.view", "sample.manage", "batch.complete", "alert.acknowledge", "simulator.run", "report.generate"],
-    "Process Engineer": [c for c in ALL_CODES if c not in ("batch.delete", "device.manage", "organism.manage", "user.manage")],
+    "Process Operator": ["batch.view", "batch.operate", "reading.add", "alert.acknowledge", "device.view"],
+    "QC Analyst": ["batch.view", "sample.manage", "qc.verify", "report.generate"],
+    "Process Engineer": ["batch.view", "batch.create", "batch.edit_setpoints", "batch.complete", "simulator.run", "ai.recommend",
+                         "report.generate", "device.view", "alert.thresholds"],
 }
 
 

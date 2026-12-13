@@ -33,6 +33,12 @@ def pytest_configure(config):
     config.addinivalue_line("markers", "tc(...): test-case metadata")
 
 
+def shard_items(items, index: int, total: int):
+    """Deal the sorted test ids round-robin, so every collected test is in exactly one shard (no hand-kept file lists)."""
+    mine = {it.nodeid for n, it in enumerate(sorted(items, key=lambda i: i.nodeid)) if n % total == index - 1}
+    return [it for it in items if it.nodeid in mine], [it for it in items if it.nodeid not in mine]
+
+
 def pytest_collection_modifyitems(config, items):
     ids = {}
     for it in items:
@@ -42,6 +48,11 @@ def pytest_collection_modifyitems(config, items):
         if meta["id"] in ids:
             raise pytest.UsageError(f"Duplicate test-case id {meta['id']}: {it.nodeid} and {ids[meta['id']]}")
         ids[meta["id"]] = it.nodeid
+    total = int(os.getenv("SHARD_TOTAL", "0") or 0)
+    if total > 1:
+        keep, drop = shard_items(items, int(os.environ["SHARD_INDEX"]), total)
+        items[:] = keep
+        config.hook.pytest_deselected(items=drop)
 
 
 def pytest_collection_finish(session):
@@ -98,18 +109,24 @@ def pytest_runtest_logreport(report):
     elif report.outcome == "failed":
         reason = report.longreprtext[-3000:]
     if report.when == "setup" and report.outcome == "failed":
-        status = "Blocked"  # fixture/setup failure => could not execute the test body
+        reason = "Setup failed (sign-in or app start):\n" + reason   # still a failure: it is shown and counted as one
     _results[report.nodeid] = {
         **meta, "nodeid": report.nodeid, "status": status, "duration_s": round(report.duration, 3),
         "reason": reason, "screenshot": props.get("screenshot", ""), "reruns": 0,
         "metrics": {k[7:]: v for k, v in props.items() if k.startswith("metric:")},
         "worker": getattr(report, "node", None) and getattr(report.node, "gateway", None) and report.node.gateway.id or "main",
     }
+    if not os.getenv("PYTEST_XDIST_WORKER"):
+        _write_results(1)   # after every test, so a shard that is stopped or times out keeps what it really ran
 
 
 def pytest_sessionfinish(session, exitstatus):
     if hasattr(session.config, "workerinput"):  # xdist worker; controller writes
         return
+    _write_results(exitstatus)
+
+
+def _write_results(exitstatus):
     for nid, r in _results.items():
         r["reruns"] = _reruns.get(nid, 0)
     out = settings.RESULTS_DIR / "JSON" / "shards"
@@ -121,4 +138,6 @@ def pytest_sessionfinish(session, exitstatus):
         "exit_status": int(exitstatus),
         "results": list(_results.values()),
     }
-    (out / f"{settings.SHARD_NAME}.json").write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp = out / f"{settings.SHARD_NAME}.json.tmp"
+    tmp.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, out / f"{settings.SHARD_NAME}.json")

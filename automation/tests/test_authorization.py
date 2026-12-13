@@ -21,7 +21,7 @@ def test_role_badge(login_as, role, expected):
 
 @pytest.mark.parametrize("role,can_add", [
     case("TC_AUTHZ_004", M, "Admin sees Add batch button", "admin", True, priority="P0", critical=True),
-    case("TC_AUTHZ_005", M, "Operator sees Add batch button", "operator", True, priority="P0", critical=True),
+    case("TC_AUTHZ_005", M, "Operator does NOT see Add batch button", "operator", False, priority="P0", critical=True),
     case("TC_AUTHZ_006", M, "QC Analyst does NOT see Add batch button", "qc", False, priority="P0", critical=True),
     case("TC_AUTHZ_031", M, "Engineer sees Add batch button", "engineer", True, priority="P0", critical=True),
 ])
@@ -34,7 +34,7 @@ def test_add_button_by_role(login_as, role, can_add):
 
 @pytest.mark.parametrize("role,can_import", [
     case("TC_AUTHZ_007", M, "Admin sees CSV import", "admin", True, priority="P1"),
-    case("TC_AUTHZ_008", M, "Operator sees CSV import", "operator", True, priority="P1"),
+    case("TC_AUTHZ_008", M, "Operator does NOT see CSV import", "operator", False, priority="P1"),
     case("TC_AUTHZ_009", M, "QC Analyst does NOT see CSV import", "qc", False, priority="P1"),
 ])
 def test_import_by_role(login_as, role, can_import):
@@ -46,7 +46,7 @@ def test_import_by_role(login_as, role, can_import):
 
 @pytest.mark.parametrize("role,edit,delete,upload", [
     case("TC_AUTHZ_010", M, "Admin sees Edit, Delete and Upload", "admin", True, True, True, priority="P0", critical=True),
-    case("TC_AUTHZ_011", M, "Operator sees Upload but no Edit/Delete", "operator", False, False, True, priority="P0", critical=True),
+    case("TC_AUTHZ_011", M, "Operator sees no Edit/Delete/Upload", "operator", False, False, False, priority="P0", critical=True),
     case("TC_AUTHZ_012", M, "QC Analyst sees no Edit/Delete/Upload", "qc", False, False, False, priority="P0", critical=True),
     case("TC_AUTHZ_032", M, "Engineer sees Edit and Upload but no Delete", "engineer", True, False, True, priority="P0", critical=True),
 ])
@@ -59,20 +59,20 @@ def test_detail_actions_by_role(login_as, role, edit, delete, upload):
         assert d.is_visible(tag, 3) is expected, tag
 
 
-@pytest.mark.parametrize("role,sees_admin", [
-    case("TC_AUTHZ_013", M, "Admin sees user-management card", "admin", True, priority="P0", critical=True),
-    case("TC_AUTHZ_014", M, "Operator does not see user-management", "operator", False, priority="P0", critical=True),
-    case("TC_AUTHZ_015", M, "QC Analyst does not see user-management", "qc", False, priority="P0", critical=True),
-    case("TC_AUTHZ_033", M, "Engineer does not see user-management", "engineer", False, priority="P0", critical=True),
+@pytest.mark.parametrize("role,sees_admin,gear", [
+    case("TC_AUTHZ_013", M, "Admin sees user-management card", "admin", True, True, priority="P0", critical=True),
+    case("TC_AUTHZ_014", M, "Operator does not see user-management", "operator", False, False, priority="P0", critical=True),
+    case("TC_AUTHZ_015", M, "QC Analyst does not see user-management", "qc", False, False, priority="P0", critical=True),
+    case("TC_AUTHZ_033", M, "Engineer does not see user-management", "engineer", False, True, priority="P0", critical=True),
 ])
-def test_admin_card_by_role(login_as, role, sees_admin):
+def test_admin_card_by_role(login_as, role, sees_admin, gear):
     app = login_as(role)
     nav = NavBar(app)
     nav.go("profile")
-    assert nav.is_visible("settings_gear_btn", 8) is sees_admin
-    if sees_admin:
+    assert nav.is_visible("settings_gear_btn", 8) is gear   # engineers get the gear for alert thresholds only
+    if gear:
         nav.tap("settings_gear_btn")
-        assert nav.is_visible("profile_admin_users_card", 15)
+        assert nav.is_visible("profile_admin_users_card", 15 if sees_admin else 3) is sees_admin
 
 
 @pytest.mark.tc(id="TC_AUTHZ_016", module=M, name="QC Analyst has no AFIE tab (no ai.recommend)", priority="P0", critical=True,

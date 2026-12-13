@@ -8,7 +8,7 @@ M = "File Upload"
 
 @pytest.mark.parametrize("role,visible", [
     case("TC_UPLD_001", M, "Admin sees Upload photo on detail", "admin", True, priority="P1"),
-    case("TC_UPLD_002", M, "Operator sees Upload photo on detail", "operator", True, priority="P1"),
+    case("TC_UPLD_002", M, "Operator cannot see Upload photo", "operator", False, priority="P1"),
     case("TC_UPLD_003", M, "QC Analyst cannot see Upload photo", "qc", False, priority="P0", critical=True),
 ])
 def test_upload_button_by_role(login_as, role, visible):

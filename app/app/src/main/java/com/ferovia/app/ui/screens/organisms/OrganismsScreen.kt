@@ -42,10 +42,12 @@ val ORG_FIELDS = listOf(
     OrgField("m", "m (g/g/h)") { it.m }, OrgField("b", "b (g/g/h)") { it.b }, OrgField("lag_lambda", "Lag λ (h)") { it.lagLambda },
 )
 
+val ALERT_LIMIT_KEYS = setOf("t_min", "t_max", "ph_min", "ph_max", "do_min")
+
 /** Parses the edit form; null + message when a value is not a number. */
-fun parseOrganismEdit(values: Map<String, String>): Pair<Map<String, Any>?, String?> {
+fun parseOrganismEdit(values: Map<String, String>, fields: List<OrgField> = ORG_FIELDS): Pair<Map<String, Any>?, String?> {
     val out = mutableMapOf<String, Any>()
-    for (f in ORG_FIELDS) {
+    for (f in fields) {
         out[f.key] = values[f.key]?.trim()?.toDoubleOrNull() ?: return null to "${f.label} must be a number."
     }
     return out to null
@@ -79,21 +81,22 @@ class OrganismsViewModel @Inject constructor(private val repo: FeroviaRepository
 }
 
 @Composable
-fun OrganismsScreen(onBack: () -> Unit, vm: OrganismsViewModel = hiltViewModel()) {
+fun OrganismsScreen(onBack: () -> Unit, editAll: Boolean = true, vm: OrganismsViewModel = hiltViewModel()) {
+    val fields = if (editAll) ORG_FIELDS else ORG_FIELDS.filter { it.key in ALERT_LIMIT_KEYS }
     val s by vm.state.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().background(NavyBackground).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onBack, Modifier.defaultMinSize(minHeight = 48.dp).testTag("organisms_back_btn")) { Text("Back", color = TealPrimary) }
         Text("Organism presets", color = TealPrimary, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.testTag("organisms_title_text"))
-        LegendText("Typical textbook values used as defaults and alert limits. Edit them for your strain (Admin only).", tag = "organisms_note_text")
+        LegendText("Typical textbook values used as defaults and alert limits. Edit them for your strain.", tag = "organisms_note_text")
         LoadState(s.loading, s.error, "organisms") { vm.load() }
         s.saved?.let { Text(it, color = StatusSuccess, modifier = Modifier.testTag("organisms_saved_text")) }
         s.items.forEachIndexed { i, o ->
             val vals = remember(o) { mutableStateMapOf<String, String>().apply { ORG_FIELDS.forEach { f -> put(f.key, f.get(o).toString()) } } }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(NavySurface).padding(12.dp).testTag("organisms_item_${i}_card"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(o.name, color = TextPrimary, style = MaterialTheme.typography.titleSmall)
-                ORG_FIELDS.forEach { f -> FeroviaTextField(vals[f.key] ?: "", { vals[f.key] = it }, f.label, "organisms_item_${i}_${f.key}_input", keyboardType = KeyboardType.Decimal) }
+                fields.forEach { f -> FeroviaTextField(vals[f.key] ?: "", { vals[f.key] = it }, f.label, "organisms_item_${i}_${f.key}_input", keyboardType = KeyboardType.Decimal) }
                 FeroviaPrimaryButton("Save", "organisms_item_${i}_save_btn", {
-                    val (body, err) = parseOrganismEdit(vals)
+                    val (body, err) = parseOrganismEdit(vals, fields)
                     if (body == null) vm.fail(err ?: "Invalid input.") else vm.save(o, body)
                 })
             }

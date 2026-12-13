@@ -39,12 +39,17 @@ def test_non_admin_cannot_change_roles(role):
     assert api("PATCH", f"api/auth/users/{users[0]['id']}/", role, json={"role": "admin"}).status_code in (403, 404)
 
 
-def test_qc_cannot_create_batch():
-    assert api("POST", "api/batches/", "qc", json={"batch_code": "SELTEST-V", "name": "x", "organism": "x"}).status_code == 403
+@pytest.mark.parametrize("role", ["operator", "qc"])
+def test_only_planners_create_batches(role):
+    assert api("POST", "api/batches/", role, json={"batch_code": "SELTEST-V", "name": "x", "organism": "x"}).status_code == 403
 
 
-@pytest.mark.parametrize("role", ROLES)
-def test_report_pdf_download_all_roles(role):
+def test_operator_cannot_download_reports():
+    assert api("GET", "api/batches/1/report.pdf", "operator").status_code == 403
+
+
+@pytest.mark.parametrize("role", ["admin", "qc", "engineer"])
+def test_report_pdf_download(role):
     b = api("GET", "api/batches/?page_size=1", role).json()["results"]
     if not b: pytest.skip("no batch")
     r = api("GET", f"api/batches/{b[0]['id']}/report.pdf", role)

@@ -27,22 +27,26 @@ Browser client (same backend, same navy theme): https://priyadarshini0908.github
 
 ## Accounts and permissions
 
-There are two account types: **Admin** and **Employee**. An Admin has every permission. An Employee has the permissions of their **designation**; with no designation they can only view batches. Admins edit designations under *Admin settings -> Roles & permissions* and assign them in the Users list. The server checks the permission code on every request (403 otherwise); the apps show only the controls the signed-in user's codes allow. There is no Viewer role.
+There are two account types: **Admin** and **Employee**. An Admin has every permission. An Employee has the permissions of their **designation**; with no designation they can only view batches. The three standard designations are reset to the table below on every deploy (`seed_demo`); custom designations are left alone. Admins edit designations under *Admin settings -> Roles & permissions* and assign them in the Users list. The server checks the permission code on every request (403 otherwise); the apps show only the controls the signed-in user's codes allow. There is no Viewer role.
 
 | Permission | What it allows | Admin | Process Operator | QC Analyst | Process Engineer |
 |---|---|---|---|---|---|
 | `batch.view` | View the dashboard, batches, samples, KPIs and alerts | yes | yes | yes | yes |
-| `batch.create` | Create batches (also CSV import and photos) | yes | yes | - | yes |
-| `batch.edit_setpoints` | Edit batch details and setpoints, start, pause or abort | yes | - | - | yes |
-| `batch.complete` | Mark a batch Completed | yes | - | yes | yes |
-| `batch.reopen` | Reopen a Completed batch | yes | - | - | yes |
+| `batch.create` | Create batches (also CSV import) | yes | - | - | yes |
+| `batch.edit_setpoints` | Edit batch details and setpoints | yes | - | - | yes |
+| `batch.operate` | Start, pause and abort batches | yes | yes | - | - |
+| `batch.complete` | Mark a batch Completed | yes | - | - | yes |
+| `batch.reopen` | Reopen a Completed batch | yes | - | - | - |
 | `batch.delete` | Delete batches | yes | - | - | - |
-| `reading.add` | Add sensor readings (manual and CSV) | yes | yes | - | yes |
-| `sample.manage` | Add, edit and delete samples | yes | - | yes | yes |
-| `alert.acknowledge` | Acknowledge alerts | yes | yes | yes | yes |
-| `simulator.run` | Run the Kinetic Simulator | yes | yes | yes | yes |
+| `reading.add` | Add sensor readings (manual and CSV) | yes | yes | - | - |
+| `sample.manage` | Add and edit lab results (samples) | yes | - | yes | - |
+| `sample.delete` | Delete samples | yes | - | - | - |
+| `qc.verify` | Mark a sample *QC verified* (who and when are stored; editing the sample clears it) | yes | - | yes | - |
+| `alert.acknowledge` | Acknowledge alerts | yes | yes | - | - |
+| `alert.thresholds` | Edit the temperature, pH and DO alert limits of organism presets | yes | - | - | yes |
+| `simulator.run` | Run the Kinetic Simulator | yes | - | - | yes |
 | `ai.recommend` | Run AFIE evaluations and AI recommendations | yes | - | - | yes |
-| `report.generate` | Download batch reports (PDF) | yes | yes | yes | yes |
+| `report.generate` | Download batch reports (PDF) | yes | - | yes | yes |
 | `device.view` | View devices | yes | yes | - | yes |
 | `device.manage` | Manage devices | yes | - | - | - |
 | `organism.manage` | Edit organism presets | yes | - | - | - |

@@ -34,7 +34,7 @@ def role_users(db):
             email="b_operator@test.local",
             password="StrongPassword!123",
             full_name="Batch Operator",
-            **account("engineer"),
+            **account("allround"),
         ),
         "viewer": User.objects.create_user(
             email="b_viewer@test.local",

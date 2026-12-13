@@ -157,8 +157,6 @@ fun ProfileScreen(
                 Text("Designation (set by an Admin): ${me?.designation?.ifBlank { "–" } ?: "–"}", color = TextSecondary, modifier = Modifier.testTag("profile_designation_text"))
                 Text("Department: ${me?.department?.ifBlank { "–" } ?: "–"}", color = TextSecondary, modifier = Modifier.testTag("profile_department_text"))
                 Text("Batches created: ${me?.batchesCreated ?: 0}", color = TextSecondary, modifier = Modifier.testTag("profile_batches_created_text"))
-                Text("Samples added and alerts acknowledged are not counted: they carry no author yet (needs the audit log).",
-                    color = TextSecondary, style = MaterialTheme.typography.bodySmall)
             }
         }
 

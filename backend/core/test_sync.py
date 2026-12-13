@@ -39,7 +39,7 @@ def admin(db):
 
 @pytest.fixture
 def operator(db):
-    return _client("op@sync.test", "engineer")
+    return _client("op@sync.test", "allround")
 
 
 def token(c):

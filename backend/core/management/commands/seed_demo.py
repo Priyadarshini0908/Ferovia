@@ -185,8 +185,9 @@ class Command(BaseCommand):
                     "Set SEED_ADMIN_PASSWORD, SEED_OPERATOR_PASSWORD, and SEED_VIEWER_PASSWORD."
                 )
 
-        # created once; later runs keep whatever permissions an Admin has set
-        designations = {name: Designation.objects.get_or_create(name=name, defaults={"permissions": codes})[0]
+        # every run (so every deploy) puts the three standard roles back to the segregation-of-duties matrix;
+        # designations an Admin created are never touched
+        designations = {name: Designation.objects.update_or_create(name=name, defaults={"permissions": list(codes)})[0]
                         for name, codes in SEED_DESIGNATIONS.items()}
 
         seeded_users = {}

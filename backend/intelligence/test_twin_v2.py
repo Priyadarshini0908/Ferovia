@@ -172,7 +172,7 @@ def _clear():
 
 @pytest.fixture
 def viewer(db):
-    return _client("viewer@twin2.test", "qc")
+    return _client("viewer@twin2.test", "engineer")
 
 
 @pytest.mark.django_db

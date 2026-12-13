@@ -41,7 +41,7 @@ def users(db):
         email="operator@test.local",
         password="StrongPassword!123",
         full_name="Operator User",
-        **account("engineer"),
+        **account("allround"),
     )
     viewer = User.objects.create_user(
         email="viewer@test.local",
@@ -70,7 +70,7 @@ def test_login_returns_jwt_and_user_info(api_client, users):
     assert "access" in resp.data
     assert "refresh" in resp.data
     assert resp.data["user"]["role"] == UserRole.EMPLOYEE
-    assert resp.data["user"]["designation"] == "Process Engineer"
+    assert resp.data["user"]["designation"] == "Test All-round"
 
 
 @pytest.mark.django_db

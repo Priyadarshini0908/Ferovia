@@ -359,7 +359,19 @@ data class SampleDto(
     @SerializedName("od600") val od600: Double? = null,
     @SerializedName("substrate_g_l") val substrateGL: Double? = null,
     @SerializedName("product_g_l") val productGL: Double? = null,
+    @SerializedName("qc_verified") val qcVerified: Boolean = false,
+    @SerializedName("qc_verified_by") val qcVerifiedBy: String? = null,
+    @SerializedName("qc_verified_at") val qcVerifiedAt: String? = null,
 )
+
+data class ReadingRequest(
+    @SerializedName("time_h") val timeH: Double,
+    @SerializedName("temperature_c") val temperatureC: Double,
+    val ph: Double,
+    @SerializedName("do_pct") val doPct: Double,
+)
+
+data class ReadingsResponse(val count: Int = 0)
 
 data class SamplesResponse(
     val count: Int = 0,

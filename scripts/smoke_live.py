@@ -35,12 +35,12 @@ if missing:
     sys.exit(f"Set FEROVIA_<ACCOUNT>_PASSWORD for: {', '.join(missing)}")
 # the seeded designations (backend/core/permission_codes.py)
 EXPECTED = {
-    "operator": {"batch.view", "batch.create", "reading.add", "alert.acknowledge", "simulator.run", "report.generate", "device.view"},
-    "qc": {"batch.view", "sample.manage", "batch.complete", "alert.acknowledge", "simulator.run", "report.generate"},
-    "engineer": {"batch.view", "batch.create", "batch.edit_setpoints", "batch.complete", "batch.reopen", "reading.add", "sample.manage",
-                 "alert.acknowledge", "simulator.run", "ai.recommend", "report.generate", "device.view"},
+    "operator": {"batch.view", "batch.operate", "reading.add", "alert.acknowledge", "device.view"},
+    "qc": {"batch.view", "sample.manage", "qc.verify", "report.generate"},
+    "engineer": {"batch.view", "batch.create", "batch.edit_setpoints", "batch.complete", "simulator.run", "ai.recommend", "report.generate",
+                 "device.view", "alert.thresholds"},
 }
-EXPECTED["admin"] = EXPECTED["engineer"] | {"batch.delete", "device.manage", "organism.manage", "user.manage"}
+EXPECTED["admin"] = EXPECTED["engineer"] | EXPECTED["operator"] | EXPECTED["qc"] | {"batch.reopen", "batch.delete", "sample.delete", "device.manage", "organism.manage", "user.manage"}
 
 results = []
 S = requests.Session()
@@ -146,7 +146,7 @@ def main():
     if args.roles and r and by_name:
         uid = users["operator"]["id"]
         check("designation change operator->QC Analyst (admin)", "PATCH", f"api/auth/users/{uid}/", A, json={"designation_id": by_name.get("QC Analyst")})
-        check("new designation applies at once (create 403)", "POST", "api/batches/", O, expect=(403,), json={**BATCH, "batch_code": f"SM-R-{STAMP}"})
+        check("new designation applies at once (add reading 403)", "POST", "api/batches/999999/readings/", O, expect=(403,), json={})
         check("designation restore", "PATCH", f"api/auth/users/{uid}/", A, json={"designation_id": by_name.get("Process Operator")})
     else:
         rec("designation round-trip (skipped: pass --roles; avoided on shared demo)", True)
@@ -173,8 +173,8 @@ def main():
         rec("6 organism presets seeded", {"Saccharomyces cerevisiae", "Escherichia coli", "Bacillus subtilis", "Penicillium chrysogenum", "Aspergillus niger", "Lactobacillus"} <= names, sorted(names))
         y = next((o for o in rows if o["name"] == "Saccharomyces cerevisiae"), {})
         rec("yeast preset: theoretical Yp/s 0.511 g/g, DO alerts off", y.get("theoretical_yps") == 0.511 and y.get("do_alerts") is False, y)
-        check("organism edit forbidden for QC (403)", "PATCH", f"api/organisms/{y.get('id', 0)}/", Q, expect=(403,), json={"mu_max": 0.4})
-        check("organism edit forbidden for engineer (403)", "PATCH", f"api/organisms/{y.get('id', 0)}/", E, expect=(403,), json={"mu_max": 0.4})
+        check("organism edit forbidden for QC (403)", "PATCH", f"api/organisms/{y.get('id', 0)}/", Q, expect=(403,), json={"mu_max": 0.377})
+        check("organism edit forbidden for engineer (403)", "PATCH", f"api/organisms/{y.get('id', 0)}/", E, expect=(403,), json={"mu_max": 0.377})
 
     # ---- scientific analytics (readings-based) ----
     r = check("dashboard analytics (QC)", "GET", "api/dashboard/analytics/", Q)
@@ -195,14 +195,17 @@ def main():
     r = check("batches list (QC)", "GET", "api/batches/", Q)
     before = r.json()["count"] if r else 0
     check("batch create forbidden for QC (403)", "POST", "api/batches/", Q, expect=(403,), json={**BATCH, "batch_code": f"SM-V-{STAMP}"})
-    check("batch create invalid -> 400", "POST", "api/batches/", O, expect=(400,), json={**BATCH, "batch_code": "", "volume_liters": -5})
+    check("batch create forbidden for Process Operator (403)", "POST", "api/batches/", O, expect=(403,), json={**BATCH, "batch_code": f"SM-O-{STAMP}"})
+    check("batch create invalid -> 400", "POST", "api/batches/", E, expect=(400,), json={**BATCH, "batch_code": "", "volume_liters": -5})
     code = f"SMOKE-{STAMP}"
-    r = check("batch create (operator)", "POST", "api/batches/", O, expect=(201,), json={**BATCH, "batch_code": code})
+    r = check("batch create (engineer)", "POST", "api/batches/", E, expect=(201,), json={**BATCH, "status": "planned", "batch_code": code})
     bid = r.json()["id"] if r else None
     if bid:
         created.append(bid)
         r = check("batch appears for admin (cross-client visibility)", "GET", f"api/batches/{bid}/", A)
-        check("batch duplicate code -> 400", "POST", "api/batches/", O, expect=(400,), json={**BATCH, "batch_code": code})
+        check("batch duplicate code -> 400", "POST", "api/batches/", E, expect=(400,), json={**BATCH, "status": "planned", "batch_code": code})
+        check("start forbidden for Process Engineer (403)", "PATCH", f"api/batches/{bid}/", E, expect=(403,), json={"status": "active"})
+        check("batch start (operator)", "PATCH", f"api/batches/{bid}/", O, json={"status": "active"})
         rd = {"time_h": 0, "temperature_c": 30.0, "ph": 5.0, "do_pct": 60, "agitation_rpm": 300}
         sm1 = {"time_h": 0, "od600": 1.0, "substrate_g_l": 50, "product_g_l": 0.0}
         sm2 = {"time_h": 10, "od600": 11, "substrate_g_l": 30, "product_g_l": 8}
@@ -228,7 +231,10 @@ def main():
         check("readings CSV import (operator)", "POST", f"api/batches/{bid}/readings/import-csv/", O, expect=(201,), files={"file": ("r.csv", csv_body.encode(), "text/csv")})
         check("readings CSV bad column -> 400", "POST", f"api/batches/{bid}/readings/import-csv/", O, expect=(400,), files={"file": ("r.csv", b"time_h,temperature_c\n1,2\n", "text/csv")})
         check("batch edit forbidden for Process Operator (403)", "PUT", f"api/batches/{bid}/", O, expect=(403,), json={**BATCH, "batch_code": code, "name": "nope"})
-        check("batch update PUT (engineer)", "PUT", f"api/batches/{bid}/", E, json={**BATCH, "batch_code": code, "name": "Smoke renamed", "status": "paused"})
+        now = call("GET", f"api/batches/{bid}/", E)[0].json()   # readings changed the current values: an engineer must send them back unchanged
+        keep = {k: now[k] for k in ("status", "current_temperature", "current_ph", "dissolved_oxygen", "substrate_concentration", "biomass_concentration")}
+        check("batch update PUT (engineer)", "PUT", f"api/batches/{bid}/", E, json={**BATCH, **keep, "batch_code": code, "name": "Smoke renamed"})
+        check("batch pause (operator)", "PATCH", f"api/batches/{bid}/", O, json={"status": "paused"})
         r = check("batch update visible", "GET", f"api/batches/{bid}/", Q)
         rec("batch rename+status persisted", bool(r) and r.json()["name"] == "Smoke renamed" and r.json()["status"] == "paused")
         check("search by code", "GET", f"api/batches/?search={code}", Q)
@@ -241,17 +247,17 @@ def main():
         check("filter invalid status -> 400", "GET", "api/batches/?status=bogus", Q, expect=(400,))
         check("pagination page=1", "GET", "api/batches/?page=1", Q)
         check("photo upload forbidden for QC (403)", "POST", f"api/batches/{bid}/upload-photo/", Q, expect=(403,), files={"photo": ("p.png", png_bytes(), "image/png")})
-        r = check("photo upload (operator)", "POST", f"api/batches/{bid}/upload-photo/", O, files={"photo": ("p.png", png_bytes(), "image/png")})
+        r = check("photo upload (engineer)", "POST", f"api/batches/{bid}/upload-photo/", E, files={"photo": ("p.png", png_bytes(), "image/png")})
         rec("photo_url returned", bool(r) and bool(r.json().get("photo_url")))
-        check("photo upload rejects non-image (400)", "POST", f"api/batches/{bid}/upload-photo/", O, expect=(400,), files={"photo": ("p.png", b"not an image", "image/png")})
+        check("photo upload rejects non-image (400)", "POST", f"api/batches/{bid}/upload-photo/", E, expect=(400,), files={"photo": ("p.png", b"not an image", "image/png")})
         csv_code = f"SMCSV-{STAMP}"
         csv_body = f"batch_code,name,organism\n{csv_code},Smoke CSV,Saccharomyces cerevisiae\n"
-        r = check("csv import (operator)", "POST", "api/batches/import-csv/", O, expect=(201,), files={"file": ("smoke.csv", csv_body.encode(), "text/csv")})
+        r = check("csv import (engineer)", "POST", "api/batches/import-csv/", E, expect=(201,), files={"file": ("smoke.csv", csv_body.encode(), "text/csv")})
         if r:
             for b in r.json().get("batches", []):
                 created.append(b["id"])
             rec("csv created_count == 1", r.json()["created_count"] == 1)
-        check("csv import missing columns -> 400", "POST", "api/batches/import-csv/", O, expect=(400,), files={"file": ("bad.csv", b"a,b\n1,2\n", "text/csv")})
+        check("csv import missing columns -> 400", "POST", "api/batches/import-csv/", E, expect=(400,), files={"file": ("bad.csv", b"a,b\n1,2\n", "text/csv")})
         r = check("dashboard after create reflects +", "GET", "api/dashboard/summary/", A)
         r = check("batches count after create", "GET", "api/batches/", A)
         rec("count increased by created batches", bool(r) and r.json()["count"] >= before + 1, r.json()["count"] if r else None)
@@ -259,46 +265,56 @@ def main():
     if bid:
         extra = {"time_h": 20, "biomass_g_l": 5}
         check("complete forbidden for Process Operator (403)", "PATCH", f"api/batches/{bid}/", O, expect=(403,), json={"status": "completed"})
-        check("batch complete (QC)", "PATCH", f"api/batches/{bid}/", Q, json={"status": "completed"})
+        check("complete forbidden for QC (403)", "PATCH", f"api/batches/{bid}/", Q, expect=(403,), json={"status": "completed"})
+        rows = call("GET", f"api/batches/{bid}/samples/", Q)[0]
+        sid = rows.json()["results"][0]["id"] if rows is not None and rows.status_code == 200 and rows.json()["results"] else 0
+        check("sample verify forbidden for Process Operator (403)", "POST", f"api/batches/{bid}/samples/{sid}/verify/", O, expect=(403,))
+        r = check("sample QC verified (QC)", "POST", f"api/batches/{bid}/samples/{sid}/verify/", Q)
+        rec("verification stores who and when", bool(r) and r.json()["qc_verified"] and r.json()["qc_verified_by"] and r.json()["qc_verified_at"], r.json() if r else None)
+        r = check("editing a verified sample (QC)", "PATCH", f"api/batches/{bid}/samples/{sid}/", Q, json={"substrate_g_l": 49})
+        rec("edit clears the verification", bool(r) and r.json()["qc_verified"] is False, r.json() if r else None)
+        check("sample delete forbidden for QC (403)", "DELETE", f"api/batches/{bid}/samples/{sid}/", Q, expect=(403,))
+        check("batch complete (engineer)", "PATCH", f"api/batches/{bid}/", E, json={"status": "completed"})
         check("samples locked on a completed batch (400)", "POST", f"api/batches/{bid}/samples/", Q, expect=(400,), json=extra)
-        check("reopen forbidden for QC (403)", "PATCH", f"api/batches/{bid}/", Q, expect=(403,), json={"status": "active"})
-        check("batch reopen (engineer)", "PATCH", f"api/batches/{bid}/", E, json={"status": "active"})
+        check("reopen forbidden for engineer (403)", "PATCH", f"api/batches/{bid}/", E, expect=(403,), json={"status": "active"})
+        check("batch reopen (admin)", "PATCH", f"api/batches/{bid}/", A, json={"status": "active"})
         check("batch delete forbidden for engineer (403)", "DELETE", f"api/batches/{bid}/", E, expect=(403,))
         check("batch report (QC)", "GET", f"api/batches/{bid}/report.pdf", Q, timeout=120)
 
+    check("simulator forbidden for QC (403)", "POST", "api/digital-twin/v2/simulate/", Q, expect=(403,), json={"preset": "yeast_ethanol_batch"})
     # ---- digital twin ----
     sim = {"mu_max": 0.45, "ks": 2.5, "y_xs": 0.5, "y_px": 0.35, "x0": 1, "s0": 25, "p0": 0, "duration_hours": 24, "dt": 0.5}
-    r = check("twin simulate", "POST", "api/digital-twin/simulate/", Q, json=sim)
+    r = check("twin simulate", "POST", "api/digital-twin/simulate/", E, json=sim)
     if r:
         d = r.json()
         rec("twin series + summary", all(k in d for k in ("time_hours", "biomass_X", "substrate_S", "product_P", "summary")) and d["summary"]["points"] > 10, list(d))
-    check("twin invalid -> 400", "POST", "api/digital-twin/simulate/", Q, expect=(400,), json={**sim, "mu_max": 99})
+    check("twin invalid -> 400", "POST", "api/digital-twin/simulate/", E, expect=(400,), json={**sim, "mu_max": 99})
 
     # ---- kinetic simulator (batch mode; /v2/ path kept for compatibility) ----
-    r = check("simulator presets", "GET", "api/digital-twin/v2/presets/", Q)
+    r = check("simulator presets", "GET", "api/digital-twin/v2/presets/", E)
     keys = [p["key"] for p in r.json()["presets"]] if r else []
     rec("3 batch presets (yeast, E. coli, Penicillium)", len(keys) == 3 and not any("fed" in k for k in keys), keys)
     for key in keys:
-        r = check(f"simulator preset {key}", "POST", "api/digital-twin/v2/simulate/", Q, json={"preset": key})
+        r = check(f"simulator preset {key}", "POST", "api/digital-twin/v2/simulate/", E, json={"preset": key})
         if r:
             d = r.json()
             rec(f"simulator {key}: physical (S>=0, X>0, titre>0)", min(d["substrate_S"]) >= 0 and min(d["biomass_X"]) > 0 and d["summary"]["titre"] > 0, d["summary"])
-    r = check("simulator yeast preset", "POST", "api/digital-twin/v2/simulate/", Q, json={"preset": "yeast_ethanol_batch"})
+    r = check("simulator yeast preset", "POST", "api/digital-twin/v2/simulate/", E, json={"preset": "yeast_ethanol_batch"})
     if r:
         rec("yeast Yp/s below the Gay-Lussac maximum 0.511 g/g", 0.3 < r.json()["summary"]["yp_s"] <= 0.511, r.json()["summary"]["yp_s"])
-    check("simulator invalid cardinals -> 400", "POST", "api/digital-twin/v2/simulate/", Q, expect=(400,), json={"t_min": 40, "t_opt": 30})
-    check("simulator fed-batch model rejected -> 400", "POST", "api/digital-twin/v2/simulate/", Q, expect=(400,), json={"model": "fed-batch"})
-    r = check("what-if (S0 x2)", "POST", "api/digital-twin/v2/whatif/", Q, json={"model": "base", "mu_opt": 0.45, "ks": 2.5, "y_xs": 0.5, "alpha": 0.35, "x0": 1, "s0": 25, "duration_hours": 24, "dt": 0.25, "whatif": {"s0": 50}})
+    check("simulator invalid cardinals -> 400", "POST", "api/digital-twin/v2/simulate/", E, expect=(400,), json={"t_min": 40, "t_opt": 30})
+    check("simulator fed-batch model rejected -> 400", "POST", "api/digital-twin/v2/simulate/", E, expect=(400,), json={"model": "fed-batch"})
+    r = check("what-if (S0 x2)", "POST", "api/digital-twin/v2/whatif/", E, json={"model": "base", "mu_opt": 0.45, "ks": 2.5, "y_xs": 0.5, "alpha": 0.35, "x0": 1, "s0": 25, "duration_hours": 24, "dt": 0.25, "whatif": {"s0": 50}})
     if r:
         d = r.json()
         rec("what-if doubles titre and delays 95 % substrate use", 90 < d["delta"]["titre_pct"] < 110 and d["delta"]["time_to_95pct_substrate_h"] > 0, d["delta"])
-    check("what-if without a change -> 400", "POST", "api/digital-twin/v2/whatif/", Q, expect=(400,), json={"whatif": {}})
-    check("simulator unknown preset -> 400", "POST", "api/digital-twin/v2/simulate/", Q, expect=(400,), json={"preset": "nope"})
+    check("what-if without a change -> 400", "POST", "api/digital-twin/v2/whatif/", E, expect=(400,), json={"whatif": {}})
+    check("simulator unknown preset -> 400", "POST", "api/digital-twin/v2/simulate/", E, expect=(400,), json={"preset": "nope"})
     # measured overlay: use a batch that has readings (seeded demo batches do)
     rb = check("batches with readings (search FERM-2026-001)", "GET", "api/batches/?search=FERM-2026-001", Q)
     seeded = rb.json()["results"][0]["id"] if rb and rb.json()["results"] else None
     if seeded:
-        r = check("simulator from batch readings", "POST", "api/digital-twin/v2/simulate/", Q, json={"batch_id": seeded, "model": "extended", "mu_opt": 0.4, "ks": 1.0, "y_xs": 0.1, "alpha": 4.2})
+        r = check("simulator from batch readings", "POST", "api/digital-twin/v2/simulate/", E, json={"batch_id": seeded, "model": "extended", "mu_opt": 0.4, "ks": 1.0, "y_xs": 0.1, "alpha": 4.2})
         if r:
             d = r.json()
             rec("simulator uses recorded readings + reports RMSE", d["inputs_source"] == "readings" and d["measured"] and d["fit"]["n_points"] > 5, d["fit"])
@@ -336,7 +352,8 @@ def main():
     fresh = [a for a in (r.json()["results"] if r else []) if not a["is_read"]]
     if fresh:
         aid = fresh[0]["id"]
-        r = check("alert mark-read (QC)", "POST", f"api/alerts/{aid}/mark-read/", Q)
+        check("mark-read forbidden for QC (403)", "POST", f"api/alerts/{aid}/mark-read/", Q, expect=(403,))
+        r = check("alert mark-read (operator)", "POST", f"api/alerts/{aid}/mark-read/", O)
         rec("alert is_read true", bool(r) and r.json()["is_read"] is True)
         r = check("unread-count after mark-read", "GET", "api/alerts/unread-count/", Q)
         rec("unread count is a number", bool(r) and isinstance(r.json()["unread_count"], int))

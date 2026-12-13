@@ -73,7 +73,7 @@ def test_csv_import_creates_batches_via_file_upload(fresh):
     p = os.path.join(tempfile.mkdtemp(), "batches.csv")
     open(p, "w").write("batch_code,name,organism,status,volume_liters,current_temperature,target_temperature,current_ph,target_ph,dissolved_oxygen,substrate_concentration,biomass_concentration,product_yield,notes\n"
                        f"{code},CSV batch,Saccharomyces cerevisiae,planned,5,30,30,5,5,40,20,1,0,from selenium\n")
-    go(fresh, "batches", "operator"); assert has(fresh, "batches_import_csv_btn", 40)
+    go(fresh, "batches", "engineer"); assert has(fresh, "batches_import_csv_btn", 40)
     fresh.find_element(By.CSS_SELECTOR, 'input[type=file]').send_keys(p)
     assert wait(fresh, 40).until(lambda d: "Imported" in text(d) or "mported" in text(d))
     assert api("GET", "api/batches/?search=" + code, "admin").json()["count"] >= 1
@@ -81,12 +81,12 @@ def test_csv_import_creates_batches_via_file_upload(fresh):
 
 def test_csv_import_rejects_invalid_file(fresh):
     p = os.path.join(tempfile.mkdtemp(), "bad.csv"); open(p, "w").write("this,is,not\nthe,right,columns\n")
-    go(fresh, "batches", "operator"); fresh.find_element(By.CSS_SELECTOR, 'input[type=file]').send_keys(p)
+    go(fresh, "batches", "engineer"); fresh.find_element(By.CSS_SELECTOR, 'input[type=file]').send_keys(p)
     assert wait(fresh, 40).until(lambda d: has(d, "batches_message_text", 1)) 
 
 
 def test_csv_import_api_rejects_non_csv():
-    r = api("POST", "api/batches/import-csv/", "operator", files={"file": ("x.txt", b"\x00\x01binary", "text/plain")})
+    r = api("POST", "api/batches/import-csv/", "engineer", files={"file": ("x.txt", b"\x00\x01binary", "text/plain")})
     assert r.status_code in (400, 415)
 
 
@@ -95,9 +95,9 @@ def test_csv_import_forbidden_for_qc():
 
 
 def test_photo_upload_button_on_detail(fresh):
-    _open_detail(fresh, "operator"); assert has(fresh, "batch_detail_upload_photo_btn", 20)
+    _open_detail(fresh, "engineer"); assert has(fresh, "batch_detail_upload_photo_btn", 20)
 
 
 def test_photo_upload_rejects_non_image_api():
     b = _api_create()
-    r = api("POST", f"api/batches/{b['id']}/upload-photo/", "operator", files={"photo": ("a.txt", b"not an image", "text/plain")}); assert r.status_code in (400, 404, 415)
+    r = api("POST", f"api/batches/{b['id']}/upload-photo/", "engineer", files={"photo": ("a.txt", b"not an image", "text/plain")}); assert r.status_code in (400, 404, 415)

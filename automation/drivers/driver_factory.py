@@ -30,4 +30,7 @@ def create_driver():
     opts.set_capability("appium:adbExecTimeout", 60000)
     drv = webdriver.Remote(settings.APPIUM_URL, options=opts)
     drv.implicitly_wait(0)  # explicit waits only
+    # Compose exposes testTag as a bare resource-id ("login_title_text"). UiAutomator2 otherwise rewrites every id
+    # locator to "com.ferovia.app:id/<tag>", which never matches anything in this app.
+    drv.update_settings({"disableIdLocatorAutocompletion": True})
     return drv

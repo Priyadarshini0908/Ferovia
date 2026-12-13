@@ -27,7 +27,7 @@ def _fill_required(d, code, name="Selenium batch", organism="Saccharomyces cerev
     type_into(d, "batch_form_code_input", code); type_into(d, "batch_form_name_input", name); type_into(d, "batch_form_organism_input", organism); type_into(d, "batch_form_substrate_name_input", "glucose")
 
 
-def _api_create(role="operator", **kw):
+def _api_create(role="engineer", **kw):
     body = {"batch_code": PFX + uuid.uuid4().hex[:8], "name": "Selenium API batch", "organism": "Saccharomyces cerevisiae", "status": "planned",
             "volume_liters": 5, "current_temperature": 30, "target_temperature": 30, "current_ph": 5, "target_ph": 5, "dissolved_oxygen": 40,
             "substrate_concentration": 20, "biomass_concentration": 1, "product_yield": 0, "s0_g_l": 20, "x0_g_l": 0.2}; body.update(kw)
@@ -37,7 +37,7 @@ def _api_create(role="operator", **kw):
 
 
 @pytest.mark.critical
-@pytest.mark.parametrize("role", ["admin", "operator"])
+@pytest.mark.parametrize("role", ["admin", "engineer"])
 def test_create_batch_via_ui(fresh, role):
     go(fresh, "batches/new", role); assert has(fresh, "batch_form_title_text", 40)
     code = PFX + uuid.uuid4().hex[:8]; _fill_required(fresh, code); click(fresh, "batch_form_save_btn")
@@ -48,7 +48,7 @@ def test_create_batch_via_ui(fresh, role):
 
 @pytest.mark.parametrize("missing", ["code", "name", "organism"])
 def test_form_requires_core_fields(fresh, missing):
-    go(fresh, "batches/new", "operator"); assert has(fresh, "batch_form_title_text", 40)
+    go(fresh, "batches/new", "engineer"); assert has(fresh, "batch_form_title_text", 40)
     vals = {"code": PFX + "X", "name": "n", "organism": "o"}; vals[missing] = ""
     for k, tid in (("code", "batch_form_code_input"), ("name", "batch_form_name_input"), ("organism", "batch_form_organism_input")): type_into(fresh, tid, vals[k])
     click(fresh, "batch_form_save_btn"); assert has(fresh, "batch_form_error_banner", 10)
@@ -60,7 +60,7 @@ NUM_IDS = ["batch_form_volume_input", "batch_form_temp_input", "batch_form_ph_in
 @pytest.mark.parametrize("bad", ["abc", "-5", "999999", ""])
 @pytest.mark.parametrize("field", ["s0", "x0"])
 def test_science_fields_reject_bad_numbers(fresh, field, bad):
-    go(fresh, "batches/new", "operator"); assert has(fresh, "batch_form_title_text", 40)
+    go(fresh, "batches/new", "engineer"); assert has(fresh, "batch_form_title_text", 40)
     _fill_required(fresh, PFX + "BAD")
     ids = [e.get_attribute("data-testid") for e in fresh.find_elements(By.CSS_SELECTOR, "input[data-testid]")]
     tid = next((i for i in ids if field in i.lower() and "input" in i), None)
@@ -70,13 +70,13 @@ def test_science_fields_reject_bad_numbers(fresh, field, bad):
 
 def test_blank_substrate_name_gives_a_clear_server_error(fresh):
     """Known defect (documented): the server requires substrate_name but the form does not mark it required; the error must at least be shown."""
-    go(fresh, "batches/new", "operator"); assert has(fresh, "batch_form_title_text", 40)
+    go(fresh, "batches/new", "engineer"); assert has(fresh, "batch_form_title_text", 40)
     type_into(fresh, "batch_form_code_input", PFX + uuid.uuid4().hex[:8]); type_into(fresh, "batch_form_name_input", "n"); type_into(fresh, "batch_form_organism_input", "o")
     click(fresh, "batch_form_save_btn"); assert has(fresh, "batch_form_error_banner", 30) and "substrate" in find(fresh, "batch_form_error_banner").text.lower()
 
 
 def test_organism_preset_fills_setpoints(fresh):
-    go(fresh, "batches/new", "operator"); assert has(fresh, "batch_form_organism_dropdown", 40)
+    go(fresh, "batches/new", "engineer"); assert has(fresh, "batch_form_organism_dropdown", 40)
     from selenium.webdriver.support.ui import Select
     sel = Select(find(fresh, "batch_form_organism_dropdown"))
     if len(sel.options) < 2: pytest.skip("no organism presets")
@@ -85,12 +85,12 @@ def test_organism_preset_fills_setpoints(fresh):
 
 
 def test_preset_dropdown_lists_multiple_organisms(fresh):
-    go(fresh, "batches/new", "operator"); assert has(fresh, "batch_form_organism_dropdown", 40)
+    go(fresh, "batches/new", "engineer"); assert has(fresh, "batch_form_organism_dropdown", 40)
     assert len(find(fresh, "batch_form_organism_dropdown").find_elements(By.TAG_NAME, "option")) >= 3
 
 
 def test_cancel_returns_to_list(fresh):
-    go(fresh, "batches", "operator"); click(fresh, "batches_add_btn"); assert has(fresh, "batch_form_cancel_btn", 30)
+    go(fresh, "batches", "engineer"); click(fresh, "batches_add_btn"); assert has(fresh, "batch_form_cancel_btn", 30)
     click(fresh, "batch_form_cancel_btn"); assert has(fresh, "batches_title_text", 30)
 
 
@@ -159,7 +159,7 @@ def test_detail_unknown_batch_shows_error_not_blank(fresh):
 
 def test_duplicate_batch_code_rejected_by_api():
     b = _api_create()
-    r = api("POST", "api/batches/", "operator", json={"batch_code": b["batch_code"], "name": "dup", "organism": "x", "volume_liters": 1})
+    r = api("POST", "api/batches/", "engineer", json={"batch_code": b["batch_code"], "name": "dup", "organism": "x", "volume_liters": 1})
     assert r.status_code == 400
 
 
@@ -168,4 +168,4 @@ def test_api_rejects_out_of_range_values(field, value):
     body = {"batch_code": PFX + uuid.uuid4().hex[:8], "name": "bad", "organism": "x", "volume_liters": 5, "current_temperature": 30, "target_temperature": 30,
             "current_ph": 5, "target_ph": 5, "dissolved_oxygen": 40, "substrate_concentration": 1, "biomass_concentration": 1, "product_yield": 0}
     body[field] = value
-    assert api("POST", "api/batches/", "operator", json=body).status_code == 400
+    assert api("POST", "api/batches/", "engineer", json=body).status_code == 400

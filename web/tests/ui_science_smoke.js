@@ -1,10 +1,10 @@
 "use strict";
 /* jsdom smoke test of the science screens (batch form, samples/KPIs/alerts on the detail page, simulator "Use this batch").
-   Usage: NODE_PATH=<dir with jsdom> API=http://127.0.0.1:8000/ OPERATOR_PASSWORD=... node web/tests/ui_science_smoke.js
+   Usage: NODE_PATH=<dir with jsdom> API=http://127.0.0.1:8000/ ADMIN_PASSWORD=... node web/tests/ui_science_smoke.js
    Creates one batch (SMOKE-UI-xxxx) and deletes it again. Real browser rendering is NOT covered. */
 const fs = require("fs"), path = require("path"), { JSDOM } = require("jsdom");
-const API = process.env.API || "http://127.0.0.1:8000/", PASS = process.env.OPERATOR_PASSWORD, EMAIL = process.env.OPERATOR_EMAIL || "engineer@ferovia.local";
-if (!PASS) { console.error("Set OPERATOR_PASSWORD"); process.exit(2); }
+const API = process.env.API || "http://127.0.0.1:8000/", PASS = process.env.ADMIN_PASSWORD, EMAIL = process.env.ADMIN_EMAIL || "admin@ferovia.local";   // this screen walk needs create + samples + simulator: roles are covered by ui_roles_smoke.js
+if (!PASS) { console.error("Set ADMIN_PASSWORD"); process.exit(2); }
 const dir = path.join(__dirname, "..");
 let ok = 0, bad = 0;
 const check = (name, cond, extra) => { if (cond) ok++; else { bad++; console.log("FAIL:", name, extra || ""); } };

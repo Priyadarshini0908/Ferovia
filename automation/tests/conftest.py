@@ -47,15 +47,33 @@ def _reset_app(drv):
     drv.activate_app(settings.APP_PACKAGE)
 
 
+# If the app cannot even be brought to its login screen several times in a row, every later test would fail the same way
+# after a long wait. Stop the shard instead: the tests not run are reported as not executed, never as passed.
+MAX_STARTUP_FAILURES = 4
+_startup_failures = 0
+
+
 @pytest.fixture
-def fresh_app(driver):
+def fresh_app(driver, logs_dir):
     """App with cleared storage, on the login screen."""
     try:
         driver.orientation = "PORTRAIT"
     except Exception:
         pass
-    _reset_app(driver)
-    LoginPage(driver).wait_loaded()
+    global _startup_failures
+    try:
+        _reset_app(driver)
+        LoginPage(driver).wait_loaded()
+    except Exception:
+        _startup_failures += 1
+        if _startup_failures >= MAX_STARTUP_FAILURES:
+            try:
+                (logs_dir / f"page_source_{settings.SHARD_NAME}.xml").write_text(driver.page_source, encoding="utf-8")
+            except Exception:
+                pass
+            pytest.exit(f"The login screen did not appear {_startup_failures} times in a row; stopping this shard.", returncode=3)
+        raise
+    _startup_failures = 0
     return driver
 
 

@@ -259,6 +259,13 @@ class Sample(models.Model):
     method_note = models.CharField(max_length=200, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    # QC sign-off: who and when. The name is kept as text so the record survives if the account is deleted.
+    qc_verified_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, editable=False, on_delete=models.SET_NULL, related_name="+")
+    qc_verified_by_name = models.CharField(max_length=254, blank=True, editable=False)
+    qc_verified_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+    # changing any of these invalidates a QC sign-off
+    MEASURED_FIELDS = ("time_h", "biomass_g_l", "biomass_method", "od600", "substrate_g_l", "product_g_l", "method_note")
 
     class Meta:
         ordering = ["time_h", "id"]
@@ -266,6 +273,18 @@ class Sample(models.Model):
 
     def __str__(self) -> str:
         return f"{self.batch.batch_code} sample @ {self.time_h} h"
+
+    def save(self, *args, **kwargs):
+        """Done here (not in a view) so that every way of editing a sample clears its verification."""
+        if self.pk and self.qc_verified_at:
+            old = type(self).objects.filter(pk=self.pk).values(*self.MEASURED_FIELDS).first()
+            if old and any(old[f] != getattr(self, f) for f in self.MEASURED_FIELDS):
+                self.qc_verified_by, self.qc_verified_by_name, self.qc_verified_at = None, "", None
+        super().save(*args, **kwargs)
+
+    @property
+    def qc_verified(self) -> bool:
+        return self.qc_verified_at is not None
 
     def gdcw_per_od(self) -> float:
         org = self.batch.organism_ref

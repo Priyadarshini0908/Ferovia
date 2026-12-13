@@ -13,6 +13,11 @@ object RolePolicy {
     const val BATCH_DELETE = "batch.delete"
     const val SAMPLE_MANAGE = "sample.manage"
     const val ALERT_ACK = "alert.acknowledge"
+    const val BATCH_OPERATE = "batch.operate"
+    const val READING_ADD = "reading.add"
+    const val SAMPLE_DELETE = "sample.delete"
+    const val QC_VERIFY = "qc.verify"
+    const val ALERT_THRESHOLDS = "alert.thresholds"
     const val SIMULATOR = "simulator.run"
     const val AI = "ai.recommend"
     const val REPORT = "report.generate"
@@ -37,17 +42,36 @@ object RolePolicy {
     fun canReopen(perms: Set<String>, status: String) = BATCH_REOPEN in perms && status.equals("completed", true)
     /** Completed batches are locked for samples whatever the permissions. */
     fun canChangeSamples(perms: Set<String>, status: String) = SAMPLE_MANAGE in perms && !status.equals("completed", true)
+    fun canDeleteSamples(perms: Set<String>, status: String) = SAMPLE_DELETE in perms && !status.equals("completed", true)
+    /** QC sign-off does not change data, so it is also allowed on a completed batch. */
+    fun canVerifySamples(perms: Set<String>) = QC_VERIFY in perms
+    fun canAddReadings(perms: Set<String>, status: String) = READING_ADD in perms && !status.equals("completed", true)
+    fun canStart(perms: Set<String>, status: String) = BATCH_OPERATE in perms && status.lowercase() in setOf("planned", "paused")
+    fun canPause(perms: Set<String>, status: String) = BATCH_OPERATE in perms && status.equals("active", true)
+    fun canAbort(perms: Set<String>, status: String) = BATCH_OPERATE in perms && status.lowercase() in setOf("planned", "active", "paused")
+    /** Batch form inputs that are measurements: on an existing batch only who records them may change them. */
+    fun lockedFields(perms: Set<String>): Set<String> =
+        (if (READING_ADD in perms) emptySet() else setOf("current_temp", "current_ph", "do")) +
+            (if (SAMPLE_MANAGE in perms) emptySet() else setOf("substrate", "biomass"))
     fun canAcknowledge(perms: Set<String>) = ALERT_ACK in perms
     fun canDownloadReport(perms: Set<String>) = REPORT in perms
     fun canSimulate(perms: Set<String>) = SIMULATOR in perms
     fun canUseAfieAndAi(perms: Set<String>) = AI in perms
-    fun canEditOrganisms(perms: Set<String>) = ORGANISMS in perms
+    fun canEditAllOrganismFields(perms: Set<String>) = ORGANISMS in perms
+    /** Presets screen: everything with organism.manage, only the alert limits with alert.thresholds. */
+    fun canEditOrganisms(perms: Set<String>) = ORGANISMS in perms || ALERT_THRESHOLDS in perms
     fun canManageUsers(perms: Set<String>) = USERS in perms
     fun hasSettings(perms: Set<String>) = canManageUsers(perms) || canEditOrganisms(perms)
 
-    /** Form status choices: "completed" only with batch.complete (or when the batch already is completed). */
-    fun formStatuses(all: List<String>, perms: Set<String>, current: String) =
-        all.filter { it != "completed" || current == "completed" || BATCH_COMPLETE in perms }
+    /** Form status choices: the current one plus the changes these permissions allow ("" = new batch). */
+    fun formStatuses(all: List<String>, perms: Set<String>, current: String) = all.filter { to ->
+        when {
+            to == current -> true
+            to == "completed" -> BATCH_COMPLETE in perms
+            current == "completed" -> BATCH_REOPEN in perms
+            else -> (current.isEmpty() && to == "planned") || BATCH_OPERATE in perms
+        }
+    }
 
     /** "Signed in as <name> · <title>" */
     fun title(designation: String, role: String) = designation.ifBlank { if (role == "admin") "Admin" else "No designation yet" }
