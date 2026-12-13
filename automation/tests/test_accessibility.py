@@ -1,6 +1,6 @@
 import pytest
 
-from automation.pages.screens import BatchesPage, DashboardPage, LoginPage, NavBar
+from automation.pages.screens import BatchesPage, DashboardPage, LoginPage, NavBar, ProfilePage
 from automation.utils.tc import case
 
 M = "Accessibility"
@@ -8,7 +8,8 @@ MIN_DP = 48
 
 
 def _dp(app, tag):
-    el = LoginPage(app).wait_visible(tag)
+    page = ProfilePage(app) if tag.startswith("profile_") else LoginPage(app)   # profile forms need expanding
+    el = page.wait_visible(tag)
     r = el.rect
     density = app.get_display_density() / 160.0
     return r["width"] / density, r["height"] / density

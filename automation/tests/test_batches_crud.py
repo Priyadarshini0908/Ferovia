@@ -118,7 +118,7 @@ def test_edit_name(engineer_app, api, temp_batch):
     form = BatchFormPage(engineer_app).wait_loaded()
     form.fill(name="Renamed By UI")
     form.save()
-    page.wait_visible("batches_title_text")
+    d.wait_loaded()   # back on the batch detail
     assert api.get_batch(b["id"]).json()["name"] == "Renamed By UI"
 
 
@@ -149,7 +149,7 @@ def test_edit_status(admin_app, api, temp_batch):
     form = BatchFormPage(admin_app).wait_loaded()
     form.set_status("paused")
     form.save()
-    page.wait_visible("batches_title_text")
+    d.wait_loaded()   # back on the batch detail
     assert api.get_batch(b["id"]).json()["status"] == "paused"
 
 

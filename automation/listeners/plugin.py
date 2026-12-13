@@ -48,6 +48,14 @@ def pytest_collection_modifyitems(config, items):
         if meta["id"] in ids:
             raise pytest.UsageError(f"Duplicate test-case id {meta['id']}: {it.nodeid} and {ids[meta['id']]}")
         ids[meta["id"]] = it.nodeid
+    wanted = {t for t in os.getenv("TEST_IDS", "").replace(",", " ").split() if t}
+    if wanted:
+        unknown = wanted - set(ids)
+        if unknown:
+            raise pytest.UsageError(f"Unknown test-case id(s): {', '.join(sorted(unknown))}")
+        keep = [it for it in items if tc_meta(it)["id"] in wanted]
+        config.hook.pytest_deselected(items=[it for it in items if it not in keep])
+        items[:] = keep
     total = int(os.getenv("SHARD_TOTAL", "0") or 0)
     if total > 1:
         keep, drop = shard_items(items, int(os.environ["SHARD_INDEX"]), total)

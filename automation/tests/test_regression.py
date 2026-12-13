@@ -29,11 +29,10 @@ def test_batch_lifecycle(admin_app, api):
     f = BatchFormPage(admin_app).wait_loaded()
     f.fill(name="Lifecycle Edited")
     f.save()
-    page.wait_visible("batches_title_text")
+    d = BatchDetailPage(admin_app).wait_loaded()   # editing returns to the batch detail
     res = api.list_batches(search=code)
     assert res["results"][0]["name"] == "Lifecycle Edited"
-    page.open_first()
-    BatchDetailPage(admin_app).wait_loaded().delete_confirm()
+    d.delete_confirm()
     page.wait_visible("batches_title_text")
     assert api.list_batches(search=code)["count"] == 0
 

@@ -257,3 +257,16 @@ class ProfilePage(BasePage):
     CHANGE_PW = "profile_change_password_btn"
     LOGOUT = "profile_logout_btn"
     ADMIN_CARD = "profile_admin_users_card"
+    # both forms are collapsed until their button is tapped
+    FORMS = {"profile_edit_toggle_btn": ("profile_fullname_input", "profile_org_input", "profile_bio_input", "profile_save_btn"),
+             "profile_password_toggle_btn": ("profile_old_password_input", "profile_new_password_input",
+                                             "profile_confirm_password_input", "profile_change_password_btn")}
+
+    def scroll_to(self, tag) -> bool:
+        if super().scroll_to(tag):
+            return True
+        for toggle, fields in self.FORMS.items():
+            if tag in fields and super().scroll_to(toggle):
+                self._shown(toggle).click()
+                return super().scroll_to(tag)
+        return False

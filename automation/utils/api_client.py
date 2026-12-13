@@ -1,4 +1,5 @@
 """Thin backend client used for test setup/teardown (keeps UI tests fast and independent)."""
+import time
 import uuid
 
 import requests
@@ -10,13 +11,18 @@ class ApiClient:
     def __init__(self, role: str = "admin", base_url: str | None = None):
         self.base = (base_url or settings.API_BASE_URL).rstrip("/")
         self.role = role
-        email, password = settings.creds(role)
+        self._login()
+
+    def _login(self):
+        email, password = settings.creds(self.role)
         r = requests.post(f"{self.base}/api/auth/login/", json={"email": email, "password": password}, timeout=15)
         r.raise_for_status()
-        self.token = r.json()["access"]
+        self.token, self._at = r.json()["access"], time.monotonic()
 
     @property
     def h(self):
+        if time.monotonic() - self._at > 20 * 60:   # the access token lasts 30 minutes, a shard runs longer
+            self._login()
         return {"Authorization": f"Bearer {self.token}"}
 
     def create_employee(self, designation: str | None = None) -> dict:

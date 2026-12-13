@@ -221,7 +221,7 @@ fun BatchDetailScreen(
     if (confirmAbort) {
         AlertDialog(
             onDismissRequest = { confirmAbort = false },
-            modifier = Modifier.testTag("batch_detail_abort_dialog"),
+            modifier = Modifier.exposeTestTags().testTag("batch_detail_abort_dialog"),
             title = { Text("Abort batch?") },
             text = { Text("The batch is marked as aborted.") },
             confirmButton = { TextButton({ confirmAbort = false; vm.setStatus("aborted") }, Modifier.testTag("batch_detail_abort_confirm_btn")) { Text("Abort batch", color = StatusCritical) } },
@@ -231,7 +231,7 @@ fun BatchDetailScreen(
     if (confirm) {
         AlertDialog(
             onDismissRequest = { confirm = false },
-            modifier = Modifier.testTag("batch_detail_delete_dialog"),
+            modifier = Modifier.exposeTestTags().testTag("batch_detail_delete_dialog"),
             title = { Text("Delete batch?") },
             text = { Text("This cannot be undone.") },
             confirmButton = { TextButton({ confirm = false; vm.delete() }, Modifier.testTag("batch_detail_delete_confirm_btn")) { Text("Delete", color = StatusCritical) } },

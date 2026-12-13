@@ -25,6 +25,7 @@ import com.patrykandpatrick.vico.core.chart.column.ColumnChart
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ferovia.app.ui.theme.*
@@ -117,6 +118,10 @@ fun LoadState(loading: Boolean, error: String?, tagPrefix: String, onRetry: () -
     }
 }
 
+/** A popup or dialog is its own window and does not inherit the root's testTagsAsResourceId. */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+fun Modifier.exposeTestTags() = semantics { testTagsAsResourceId = true }
+
 @Composable
 fun FeroviaDropdown(
     label: String,
@@ -134,7 +139,7 @@ fun FeroviaDropdown(
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp).testTag(tag),
         ) { Text("$label: $shown", color = TextPrimary) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.exposeTestTags()) {
             options.forEach { (value, display) ->
                 DropdownMenuItem(
                     text = { Text(display) },

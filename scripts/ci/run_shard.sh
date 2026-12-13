@@ -51,6 +51,8 @@ timeout --signal=INT --kill-after=120 "${PYTEST_BUDGET:-35m}" python -m pytest -
   -o junit_family=xunit2 --junitxml="$RESULTS_DIR/JSON/junit-$SHARD.xml"
 rc=$?
 echo "pytest exit status: $rc"
+# a partial re-run can leave a shard with nothing to do (pytest exit status 5)
+[ "$rc" = 5 ] && [ -n "${TEST_IDS:-}" ] && rc=0
 adb logcat -d -t 20000 > "$RESULTS_DIR/Logs/logcat-$SHARD.txt" 2>&1 || true
 # failed or unfinished tests make the shard red; the report job still publishes whatever ran
 exit $rc
