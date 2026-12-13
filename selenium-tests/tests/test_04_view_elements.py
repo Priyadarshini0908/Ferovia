@@ -16,7 +16,7 @@ PROFILE = ["profile_title_text", "profile_summary_card", "profile_name_text", "p
            "profile_confirm_password_input", "profile_change_password_btn", "profile_logout_btn"]
 
 CASES = [(r, "dashboard", t) for r in ROLES for t in DASH] + [(r, "batches", t) for r in ROLES for t in BATCHES] + \
-        [(r, "twin", t) for r in ROLES for t in TWIN] + [(r, "afie", t) for r in ("admin", "operator") for t in AFIE] + \
+        [(r, "twin", t) for r in ROLES for t in TWIN] + [(r, "afie", t) for r in ("admin", "engineer") for t in AFIE] + \
         [(r, "alerts", t) for r in ROLES for t in ALERTS] + [(r, "profile", t) for r in ROLES for t in PROFILE]
 
 

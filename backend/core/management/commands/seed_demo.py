@@ -8,7 +8,8 @@ from django.utils import timezone
 
 from batches import seed_series
 from batches.models import Batch, BatchStatus, Reading, Sample
-from core.models import User, UserRole
+from core.models import Designation, User, UserRole
+from core.permission_codes import SEED_DESIGNATIONS
 from intelligence.afie import evaluate_telemetry
 from intelligence.models import Alert
 
@@ -154,74 +155,59 @@ SAMPLE_BATCHES = [
 
 
 # Fictional demo details (555 phone numbers are reserved for fiction); not real people.
-DEMO_PROFILES = {
-    UserRole.ADMIN: {"employee_id": "FRV-0001", "designation": "Lab Manager", "department": "Bioprocess Operations", "phone": "+1 555 010 0101"},
-    UserRole.OPERATOR: {"employee_id": "FRV-0102", "designation": "Process Operator", "department": "Fermentation Suite", "phone": "+1 555 010 0102"},
-    UserRole.VIEWER: {"employee_id": "FRV-0203", "designation": "QA Analyst", "department": "Quality Assurance", "phone": "+1 555 010 0103"},
-}
+# key, email env (default), password env, name, account type, designation, profile
+DEMO_USERS = [
+    ("admin", ("SEED_ADMIN_EMAIL", "admin@ferovia.local"), "SEED_ADMIN_PASSWORD", "Ferovia Admin", UserRole.ADMIN, None,
+     {"employee_id": "FRV-0001", "department": "Bioprocess Operations", "phone": "+1 555 010 0101"}),
+    ("operator", ("SEED_OPERATOR_EMAIL", "operator@ferovia.local"), "SEED_OPERATOR_PASSWORD", "Ferovia Lead Operator", UserRole.EMPLOYEE,
+     "Process Operator", {"employee_id": "FRV-0102", "department": "Fermentation Suite", "phone": "+1 555 010 0102"}),
+    # reuses SEED_VIEWER_PASSWORD so the secrets that already exist keep working
+    ("qc", ("SEED_QC_EMAIL", "qc@ferovia.local"), "SEED_VIEWER_PASSWORD", "Ferovia QC Analyst", UserRole.EMPLOYEE,
+     "QC Analyst", {"employee_id": "FRV-0203", "department": "Quality Assurance", "phone": "+1 555 010 0103"}),
+    ("engineer", ("SEED_ENGINEER_EMAIL", "engineer@ferovia.local"), "SEED_OPERATOR_PASSWORD", "Ferovia Process Engineer", UserRole.EMPLOYEE,
+     "Process Engineer", {"employee_id": "FRV-0304", "department": "Process Development", "phone": "+1 555 010 0104"}),
+]
 
 
 class Command(BaseCommand):
-    help = "Seed Admin, Operator, and Viewer users (from env) plus sample fermentation batches."
+    help = "Seed the demo accounts (passwords from env), designations and sample fermentation batches."
 
     def handle(self, *args, **options):
         user_specs = [
-            (
-                os.environ.get("SEED_ADMIN_EMAIL", "admin@ferovia.local"),
-                os.environ.get("SEED_ADMIN_PASSWORD", ""),
-                "Ferovia Admin",
-                UserRole.ADMIN,
-                True,
-            ),
-            (
-                os.environ.get("SEED_OPERATOR_EMAIL", "operator@ferovia.local"),
-                os.environ.get("SEED_OPERATOR_PASSWORD", ""),
-                "Ferovia Lead Operator",
-                UserRole.OPERATOR,
-                False,
-            ),
-            (
-                os.environ.get("SEED_VIEWER_EMAIL", "viewer@ferovia.local"),
-                os.environ.get("SEED_VIEWER_PASSWORD", ""),
-                "Ferovia QA Viewer",
-                UserRole.VIEWER,
-                False,
-            ),
+            (os.environ.get(env_name, default), os.environ.get(pw_env, ""), name, role, designation, profile, key)
+            for key, (env_name, default), pw_env, name, role, designation, profile in DEMO_USERS
         ]
 
-        for email, password, _, _, _ in user_specs:
+        for email, password, *_ in user_specs:
             if not password:
                 raise CommandError(
                     f"Missing password env variable for seeded user '{email}'. "
                     "Set SEED_ADMIN_PASSWORD, SEED_OPERATOR_PASSWORD, and SEED_VIEWER_PASSWORD."
                 )
 
+        # created once; later runs keep whatever permissions an Admin has set
+        designations = {name: Designation.objects.get_or_create(name=name, defaults={"permissions": codes})[0]
+                        for name, codes in SEED_DESIGNATIONS.items()}
+
         seeded_users = {}
-        for email, password, full_name, role, is_staff in user_specs:
+        for email, password, full_name, role, designation, profile, key in user_specs:
             normalized_email = email.strip().lower()
-            user, created = User.objects.get_or_create(
-                email=normalized_email,
-                defaults={
-                    "full_name": full_name,
-                    "role": role,
-                    "organization": "Ferovia Bioprocess Lab",
-                    "is_staff": is_staff,
-                    "is_superuser": is_staff,
-                },
-            )
+            is_staff = role == UserRole.ADMIN
+            user, created = User.objects.get_or_create(email=normalized_email, defaults={"organization": "Ferovia Bioprocess Lab"})
             user.full_name = full_name
-            for k, v in DEMO_PROFILES[role].items():
+            for k, v in profile.items():
                 setattr(user, k, v)
             user.role = role
+            user.designation = designations.get(designation)
             user.is_staff = is_staff
             user.is_superuser = is_staff
             user.set_password(password)
             user.save()
-            seeded_users[role] = user
+            seeded_users[key] = user
             action = "Created" if created else "Updated"
-            self.stdout.write(self.style.SUCCESS(f"{action} {role} user: {normalized_email}"))
+            self.stdout.write(self.style.SUCCESS(f"{action} {designation or role} user: {normalized_email}"))
 
-        operator_user = seeded_users[UserRole.OPERATOR]
+        operator_user = seeded_users["operator"]
         now = timezone.now()
         created_batches = 0
         updated_batches = 0

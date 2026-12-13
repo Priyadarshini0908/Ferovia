@@ -1,67 +1,47 @@
-"""Role-based permission classes for Ferovia API."""
+"""Permission-code checks for the API. Admins hold every code; Employees hold their designation's codes."""
 
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 
-from .models import UserRole
+from .permission_codes import PERMISSIONS
+
+
+def has_code(user, code: str) -> bool:
+    return bool(user and user.is_authenticated and code in user.permission_codes)
+
+
+def check_code(user, code: str) -> None:
+    if not has_code(user, code):
+        raise PermissionDenied(f"You do not have permission: {PERMISSIONS[code]} ({code}).")
+
+
+def requires(read: str | None = None, write: str | None = None, *, any_of: tuple = ()):
+    """Permission class: `read` code for safe methods, `write` code (or any of `any_of`) for the rest."""
+
+    class _HasPermissionCode(BasePermission):
+        message = "You do not have permission to do this."
+
+        def has_permission(self, request, view) -> bool:
+            user = request.user
+            if not (user and user.is_authenticated):
+                return False
+            if request.method in SAFE_METHODS:
+                return read is None or has_code(user, read)
+            codes = any_of or ((write,) if write else ())
+            if not codes:
+                return False
+            ok = any(has_code(user, c) for c in codes)
+            if not ok:
+                self.message = f"You do not have permission: {' or '.join(codes)}."
+            return ok
+
+    return _HasPermissionCode
 
 
 class IsAdminRole(BasePermission):
-    """Allow access only to authenticated Admin users."""
+    """Admin account type only (used where a permission code must not be enough, e.g. editing permissions)."""
 
-    message = "Admin role required."
-
-    def has_permission(self, request, view) -> bool:
-        return bool(
-            request.user
-            and request.user.is_authenticated
-            and request.user.role == UserRole.ADMIN
-        )
-
-
-class IsOperatorOrAdmin(BasePermission):
-    """Allow access only to authenticated Operator or Admin users."""
-
-    message = "Operator or Admin role required."
+    message = "Admin account required."
 
     def has_permission(self, request, view) -> bool:
-        return bool(
-            request.user
-            and request.user.is_authenticated
-            and request.user.role in (UserRole.ADMIN, UserRole.OPERATOR)
-        )
-
-
-class IsOperatorOrAdminForWrite(BasePermission):
-    """Allow read-only access to all authenticated users, writes to Operator/Admin only."""
-
-    message = "Read-only viewers cannot modify resources."
-
-    def has_permission(self, request, view) -> bool:
-        if not (request.user and request.user.is_authenticated):
-            return False
-        if request.method in SAFE_METHODS:
-            return True
-        return request.user.role in (UserRole.ADMIN, UserRole.OPERATOR)
-
-
-# What each role may do, in plain words. This list drives the "What you can do" section of the profile in both apps and
-# mirrors the permission classes above (IsAdminRole, IsOperatorOrAdmin, IsOperatorOrAdminForWrite).
-ROLE_CAPABILITIES = {
-    UserRole.VIEWER: [
-        "View dashboard, batches, samples, KPIs and alerts (read-only)",
-        "Run the Kinetic Simulator",
-        "Edit your own name, phone, designation and department",
-    ],
-    UserRole.OPERATOR: [
-        "Everything a Viewer can do",
-        "Create, edit and delete batches; upload photos and import CSV",
-        "Add samples and readings",
-        "Acknowledge (mark read) alerts",
-        "Run AFIE evaluations and AI recommendations",
-    ],
-    UserRole.ADMIN: [
-        "Everything an Operator can do",
-        "Manage users: view details, change roles and activation, set employee IDs",
-        "Edit organism presets",
-    ],
-}
+        return bool(request.user and request.user.is_authenticated and request.user.is_admin_role)

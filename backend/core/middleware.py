@@ -14,6 +14,9 @@ CSP_HTML = (
     f"connect-src 'self'; form-action 'self'; {_COMMON}"
 )
 
+# HTML error pages (404, 401, ...): own stylesheets only, no inline style.
+CSP_HTML_ERROR = CSP_HTML.replace(" 'unsafe-inline'", "")
+
 # Swagger UI / ReDoc pages load their bundles from jsDelivr; still no inline script.
 CSP_DOCS = (
     "default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; "
@@ -36,7 +39,10 @@ class SecurityHeadersMiddleware:
         response = self.get_response(request)
         path = request.path_info
         if response.get("Content-Type", "").startswith("text/html"):
-            csp = CSP_DOCS if path.startswith(("/api/docs/", "/api/redoc/")) else CSP_HTML
+            if response.status_code >= 400:
+                csp = CSP_HTML_ERROR
+            else:
+                csp = CSP_DOCS if path.startswith(("/api/docs/", "/api/redoc/")) else CSP_HTML
         else:
             csp = CSP_API
         response.headers.setdefault("Content-Security-Policy", csp)

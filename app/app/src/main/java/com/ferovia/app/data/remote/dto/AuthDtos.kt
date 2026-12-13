@@ -36,13 +36,15 @@ data class UserDto(
     val id: Int,
     val email: String,
     @SerializedName("full_name") val fullName: String = "",
-    val role: String = "viewer",
+    val role: String = "employee",
     val organization: String = "",
     val bio: String = "",
     @SerializedName("is_active") val isActive: Boolean = true,
     @SerializedName("date_joined") val dateJoined: String = "",
     @SerializedName("employee_id") val employeeId: String = "",
     val designation: String = "",
+    @SerializedName("designation_id") val designationId: Int? = null,
+    val permissions: List<String> = emptyList(),
     val department: String = "",
     val phone: String = "",
     @SerializedName("last_login") val lastLogin: String? = null,
@@ -76,6 +78,16 @@ data class AdminUserUpdateRequest(
     @SerializedName("is_active") val isActive: Boolean? = null,
     @SerializedName("employee_id") val employeeId: String? = null,
 )
+
+data class DesignationDto(
+    val id: Int = 0,
+    val name: String = "",
+    val permissions: List<String> = emptyList(),
+)
+
+data class PermissionDto(val code: String = "", val label: String = "")
+
+data class PermissionListResponse(val results: List<PermissionDto> = emptyList())
 
 data class PaginatedResponse<T>(
     val count: Int,

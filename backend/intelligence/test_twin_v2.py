@@ -6,6 +6,7 @@ from rest_framework.test import APIClient
 
 from batches.models import Batch, Reading, Sample
 from core.models import User, UserRole
+from core.testing import account
 from intelligence import twin_v2 as m
 from intelligence.digital_twin import simulate_monod_rk4
 
@@ -156,7 +157,7 @@ PW = "TwinV2Pass!123"
 
 
 def _client(email, role):
-    User.objects.create_user(email=email, password=PW, full_name=email, role=role)
+    User.objects.create_user(email=email, password=PW, full_name=email, **account(role))
     c = APIClient()
     tok = c.post("/api/auth/login/", {"email": email, "password": PW}, format="json").json()["access"]
     c.credentials(HTTP_AUTHORIZATION=f"Bearer {tok}")
@@ -171,7 +172,7 @@ def _clear():
 
 @pytest.fixture
 def viewer(db):
-    return _client("viewer@twin2.test", UserRole.VIEWER)
+    return _client("viewer@twin2.test", "qc")
 
 
 @pytest.mark.django_db

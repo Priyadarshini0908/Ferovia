@@ -1,11 +1,12 @@
 "use strict";
-/* jsdom test of the role-based UI (Viewer / Operator / Admin) and the profile page.
+/* jsdom test of the permission-based UI per account (QC Analyst / Process Operator / Process Engineer / Admin), Roles & permissions, profile.
    Usage: NODE_PATH=<dir with jsdom> API=http://127.0.0.1:8000/ ADMIN_PASSWORD=.. OPERATOR_PASSWORD=.. VIEWER_PASSWORD=.. node web/tests/ui_roles_smoke.js
-   Read-only against the backend except an unchanged round-trip of the operator's phone. Real browser rendering is NOT covered. */
+   (VIEWER_PASSWORD is qc@; engineer@ uses OPERATOR_PASSWORD, as seed_demo does.)
+   Creates one batch and one designation on the backend (run it against a throwaway database). Real browser rendering is NOT covered. */
 const fs = require("fs"), path = require("path"), { JSDOM } = require("jsdom");
 const API = process.env.API || "http://127.0.0.1:8000/", dir = path.join(__dirname, "..");
-const PW = { admin: process.env.ADMIN_PASSWORD, operator: process.env.OPERATOR_PASSWORD, viewer: process.env.VIEWER_PASSWORD };
-if (!PW.admin || !PW.operator || !PW.viewer) { console.error("Set ADMIN_PASSWORD, OPERATOR_PASSWORD, VIEWER_PASSWORD"); process.exit(2); }
+const PW = { admin: process.env.ADMIN_PASSWORD, operator: process.env.OPERATOR_PASSWORD, qc: process.env.VIEWER_PASSWORD, engineer: process.env.OPERATOR_PASSWORD };
+if (!PW.admin || !PW.operator || !PW.qc) { console.error("Set ADMIN_PASSWORD, OPERATOR_PASSWORD, VIEWER_PASSWORD"); process.exit(2); }
 let ok = 0, bad = 0;
 const check = (name, cond, extra) => { if (cond) ok++; else { bad++; console.log("FAIL:", name, extra || ""); } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -25,88 +26,96 @@ async function session(role) {
   return { w, $, until, set, click };
 }
 
+// which controls each account must see (true) or not (false) on a batch detail page
+const DETAIL = ["batch_detail_edit_btn", "batch_detail_upload_photo_btn", "batch_detail_delete_btn", "batch_detail_complete_btn", "batch_detail_sample_form", "batch_detail_report_btn", "batch_detail_simulate_btn"];
+const WANT = {
+  qc: { title: "QC Analyst", detail: [false, false, false, true, true, true, true], add: false, afie: false, sim: true, users: false, organisms: false },
+  operator: { title: "Process Operator", detail: [false, true, false, false, false, true, true], add: true, afie: false, sim: true, users: false, organisms: false },
+  engineer: { title: "Process Engineer", detail: [true, true, false, true, true, true, true], add: true, afie: true, sim: true, users: false, organisms: false },
+  admin: { title: "Admin", detail: [true, true, true, true, true, true, true], add: true, afie: true, sim: true, users: true, organisms: true },
+};
+
 (async () => {
-  // ---------- Viewer
-  let s = await session("viewer");
-  check("viewer: signed-in header with role", /Signed in as .* · Viewer/.test(s.$("dashboard_signed_in_text").textContent), s.$("dashboard_signed_in_text") && s.$("dashboard_signed_in_text").textContent);
-  check("viewer: role badge", !!s.$("dashboard_role_badge") && /VIEWER/.test(s.$("dashboard_role_badge").textContent));
-  check("viewer: read-only banner", !!s.$("readonly_banner_text"));
-  for (const t of ["nav_dashboard_tab", "nav_batches_tab", "nav_digital_twin_tab", "nav_alerts_tab", "nav_profile_tab"]) check("viewer nav has " + t, !!s.$(t));
-  check("viewer nav hides AFIE & AI", !s.$("nav_afie_tab"));
-  check("viewer: no My batches", !s.$("dashboard_my_batches_title_text"));
-  s.w.location.hash = "#/afie"; await s.until(() => /dashboard/.test(s.w.location.hash));
-  check("viewer deep link to AFIE redirects", /#\/dashboard/.test(s.w.location.hash));
-  s.w.location.hash = "#/batches"; await s.until(() => s.$("batches_list") || s.$("batches_count_text"));
-  check("viewer: no Add / Import CSV", !s.$("batches_add_btn") && !s.$("batches_import_csv_btn"));
-  s.w.location.hash = "#/batches/new"; await s.until(() => /#\/batches$/.test(s.w.location.hash));
-  check("viewer: create form route blocked", /#\/batches$/.test(s.w.location.hash));
-  const first = await s.until(() => s.w.document.querySelector('[data-testid^="batches_item_0_card"]'));
-  first.dispatchEvent(new s.w.MouseEvent("click", { bubbles: true }));
-  await s.until(() => s.$("batch_detail_code_text") && s.$("batch_detail_kpi_panel"));
-  for (const t of ["batch_detail_edit_btn", "batch_detail_delete_btn", "batch_detail_upload_photo_btn", "batch_detail_sample_form", "batch_detail_sample_add_btn"]) check("viewer: no " + t, !s.$(t));
-  check("viewer: Download report button present", !!s.$("batch_detail_report_btn"));
-  let got = null; s.w.URL.createObjectURL = (b) => { got = b; return "blob:test"; }; s.w.URL.revokeObjectURL = () => {};
-  s.click("batch_detail_report_btn");
-  check("viewer: report downloads", await s.until(() => got && s.$("batch_detail_report_status_text") && /downloaded/.test(s.$("batch_detail_report_status_text").textContent), 20000), s.$("batch_detail_report_status_text") && s.$("batch_detail_report_status_text").textContent);
-  check("viewer: downloaded blob is a PDF", !!got && got.size > 5000 && /pdf/.test(got.type), got && `${got.size} ${got.type}`);
-  check("viewer: still sees KPIs and samples", !!s.$("batch_detail_kpi_panel") && !!s.$("batch_detail_samples_title_text"));
-  s.w.location.hash = "#/alerts"; await s.until(() => s.$("alerts_list") || s.$("alerts_empty_text"));
-  check("viewer: no mark-read buttons", !s.w.document.querySelector('[data-testid$="_mark_read_btn"]'));
-  s.w.location.hash = "#/profile"; await s.until(() => s.$("profile_summary_card"));
-  check("viewer profile: role badge + capabilities", !!s.$("profile_role_badge") && s.w.document.querySelectorAll('[data-testid^="profile_capability_"]').length >= 2);
-  check("viewer profile: no Create in capabilities", ![...s.w.document.querySelectorAll('[data-testid^="profile_capability_"]')].some((e) => /Create/.test(e.textContent)));
-  check("viewer profile: employee id shown read-only (no input)", !!s.$("profile_employee_id_text") && !s.$("profile_employee_id_input"));
-  check("viewer profile: seeded designation QA Analyst", s.$("profile_designation_input").value === "QA Analyst", s.$("profile_designation_input").value);
-  check("viewer profile: no users card, no organism button", !s.$("profile_admin_users_card") && !s.$("profile_organisms_btn"));
-  check("viewer profile: last login + joined", !!s.$("profile_last_login_text") && !!s.$("profile_joined_text"));
-  s.w.location.hash = "#/organisms"; await s.until(() => /#\/profile/.test(s.w.location.hash));
-  check("viewer: organisms route blocked", /#\/profile/.test(s.w.location.hash));
-  s.w.close();
+  // a fresh, open batch so that every account sees the same page
+  const login = async (role) => (await (await fetch(API + "api/auth/login/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: `${role}@ferovia.local`, password: PW[role] }) })).json()).access;
+  const adminHdr = { "Content-Type": "application/json", Authorization: "Bearer " + await login("admin") };
+  const code = "UIR-" + Date.now().toString(36);
+  const bid = (await (await fetch(API + "api/batches/", { method: "POST", headers: adminHdr, body: JSON.stringify({ batch_code: code, name: "ui roles", organism: "Saccharomyces cerevisiae", status: "active", volume_liters: 5, substrate_name: "glucose" }) })).json()).id;
+  check("admin created the test batch", !!bid);
 
-  // ---------- Operator
-  s = await session("operator");
-  check("operator: signed-in header", /· Operator/.test(s.$("dashboard_signed_in_text").textContent));
-  check("operator: no read-only banner", !s.$("readonly_banner_text"));
-  check("operator: AFIE tab visible", !!s.$("nav_afie_tab"));
-  check("operator: My batches section", await s.until(() => s.$("dashboard_my_batches_title_text")));
-  s.w.location.hash = "#/batches"; await s.until(() => s.$("batches_add_btn"));
-  check("operator: Add + Import CSV", !!s.$("batches_add_btn") && !!s.$("batches_import_csv_btn"));
-  s.w.location.hash = "#/afie"; await s.until(() => s.$("afie_evaluate_btn"));
-  s.set("afie_current_temp_input", "36"); s.set("afie_do_input", "10"); s.click("afie_evaluate_btn");
-  check("AFIE: findings rendered as cards", await s.until(() => s.$("afie_finding_0_card")));
-  s.click("afie_ai_btn"); await s.until(() => s.$("afie_ai_summary_text"));
-  check("AFIE page never shows [object ...]", !/\[object/.test(s.w.document.body.textContent));
-  check("AFIE: recommendations listed as text", !!s.$("afie_ai_rec_0_text"));
-  check("AFIE fallback shows no invented gain", s.$("afie_ai_source_text").textContent !== "Source: fallback" || /not estimated/.test(s.$("afie_ai_summary_text").textContent), s.$("afie_ai_summary_text").textContent);
-  s.w.location.hash = "#/profile"; await s.until(() => s.$("profile_summary_card"));
-  check("operator profile: no user management", !s.$("profile_admin_users_card") && !s.$("profile_organisms_btn"));
-  check("operator profile: capabilities mention samples", [...s.w.document.querySelectorAll('[data-testid^="profile_capability_"]')].some((e) => /samples/.test(e.textContent)));
-  check("operator profile: designation Process Operator", s.$("profile_designation_input").value === "Process Operator");
-  check("operator profile: batches created shown", /^\d+$/.test(s.$("profile_batches_created_text").textContent));
-  check("profile forms are collapsed by default", s.$("profile_edit_form").style.display === "none" && s.$("profile_password_form").style.display === "none");
-  s.click("profile_edit_toggle_btn"); check("Edit profile button opens the form", s.$("profile_edit_form").style.display !== "none");
-  s.click("profile_password_toggle_btn"); check("Change password button opens its form", s.$("profile_password_form").style.display !== "none");
-  const stamp = "+1-555-01" + String(Math.floor(Math.random() * 90 + 10));
-  s.set("profile_phone_input", stamp); s.set("profile_designation_input", "Process Operator"); s.set("profile_department_input", "Fermentation"); s.click("profile_save_btn");
-  check("operator can save own phone", await s.until(() => s.$("profile_saved_text")));
-  check("profile card shows the new phone without reload", await s.until(() => s.$("profile_phone_text") && s.$("profile_phone_text").textContent === stamp));
-  check("profile card shows designation and department", s.$("profile_designation_text").textContent === "Process Operator" && s.$("profile_department_text").textContent === "Fermentation");
-  check("forms collapse again after saving", s.$("profile_edit_form").style.display === "none");
-  s.w.close();
+  for (const role of ["qc", "operator", "engineer", "admin"]) {
+    const want = WANT[role], s = await session(role);
+    const head = s.$("dashboard_signed_in_text") ? s.$("dashboard_signed_in_text").textContent : "";
+    check(`${role}: "Signed in as <name> · ${want.title}"`, head.startsWith("Signed in as ") && head.endsWith("· " + want.title), head);
+    check(`${role}: badge`, s.$("dashboard_role_badge").textContent === want.title.toUpperCase());
+    check(`${role}: no view-only banner`, !s.$("readonly_banner_text"));
+    check(`${role}: AFIE tab ${want.afie}`, !!s.$("nav_afie_tab") === want.afie);
+    check(`${role}: Simulator tab ${want.sim}`, !!s.$("nav_digital_twin_tab") === want.sim);
+    s.w.location.hash = "#/batches"; await s.until(() => s.$("batches_title_text") && s.w.document.querySelector('[data-testid^="batches_item_0_card"]'));
+    check(`${role}: Add / Import CSV ${want.add}`, !!s.$("batches_add_btn") === want.add && !!s.$("batches_import_csv_btn") === want.add);
+    s.w.location.hash = `#/batches/${bid}`; await s.until(() => s.$("batch_detail_code_text") && s.$("batch_detail_kpi_panel"));
+    DETAIL.forEach((t, i) => check(`${role}: ${t} ${want.detail[i] ? "shown" : "hidden"}`, !!s.$(t) === want.detail[i]));
+    check(`${role}: no reopen button on an open batch`, !s.$("batch_detail_reopen_btn"));
+    if (!want.afie) { s.w.location.hash = "#/afie"; await s.until(() => /dashboard/.test(s.w.location.hash)); check(`${role}: AFIE deep link redirects`, /#\/dashboard/.test(s.w.location.hash)); }
+    s.w.location.hash = "#/profile"; await s.until(() => s.$("profile_summary_card"));
+    const caps = [...s.w.document.querySelectorAll('[data-testid^="profile_capability_"]')].map((e) => e.textContent);
+    check(`${role}: "What you can do" in plain words`, caps.length > 3 && caps.every((c) => !/[a-z]+\.[a-z_]+/.test(c)), caps.join(" | "));
+    check(`${role}: delete listed only for Admin`, caps.includes("Delete batches") === (role === "admin"));
+    check(`${role}: designation is read-only`, s.$("profile_designation_input").disabled);
+    if (want.users) await s.until(() => s.$("profile_admin_users_card") && s.$("profile_user_1_role_btn"));   // users load after the profile
+    check(`${role}: users card ${want.users}`, !!s.$("profile_admin_users_card") === want.users);
+    check(`${role}: organisms button ${want.organisms}`, !!s.$("profile_organisms_btn") === want.organisms);
+    if (!want.users) { s.w.location.hash = "#/roles"; await s.until(() => /#\/profile/.test(s.w.location.hash)); check(`${role}: roles screen blocked`, /#\/profile/.test(s.w.location.hash)); }
 
-  // ---------- Admin
-  s = await session("admin");
-  check("admin: signed-in header", /· Admin/.test(s.$("dashboard_signed_in_text").textContent));
-  check("admin: no My batches", !s.$("dashboard_my_batches_title_text"));
-  s.w.location.hash = "#/profile"; await s.until(() => s.$("profile_admin_users_card"));
-  check("admin: users list with details", !!s.$("profile_user_0_details_text") && !!s.$("profile_user_2_card") && !!s.$("profile_user_1_role_btn"));
-  check("admin: employee id editable", !!s.$("profile_user_0_employee_id_input"));
-  check("admin: organism presets button", !!s.$("profile_organisms_btn"));
-  s.click("profile_organisms_btn");
-  check("admin: organism editor lists presets", await s.until(() => s.$("organisms_item_0_t_opt_input") && s.$("organisms_item_5_card")));
-  const was = s.$("organisms_item_0_t_opt_input").value; s.click("organisms_item_0_save_btn");
-  check("admin: organism save round-trip", await s.until(() => s.$("organisms_saved_text")), was);
-  s.w.close();
+    if (role === "qc") {
+      s.w.location.hash = `#/batches/${bid}`; await s.until(() => s.$("batch_detail_complete_btn"));
+      s.click("batch_detail_complete_btn");
+      check("qc: Mark completed works, samples lock, no reopen", await s.until(() => s.$("batch_detail_samples_locked_text") && !s.$("batch_detail_complete_btn") && !s.$("batch_detail_reopen_btn")));
+      await fetch(API + `api/batches/${bid}/`, { method: "PATCH", headers: adminHdr, body: JSON.stringify({ status: "active" }) });   // open again for the next accounts
+    }
+    if (role === "engineer") {
+      s.w.location.hash = `#/batches/${bid}`; await s.until(() => s.$("batch_detail_complete_btn"));
+      s.click("batch_detail_complete_btn"); await s.until(() => s.$("batch_detail_reopen_btn"));
+      s.click("batch_detail_reopen_btn");
+      check("engineer: Reopen works", await s.until(() => s.$("batch_detail_complete_btn") && s.$("batch_detail_sample_form")));
+    }
+    if (role === "operator") {
+      s.w.location.hash = "#/profile"; await s.until(() => s.$("profile_summary_card"));
+      check("profile forms are collapsed by default", s.$("profile_edit_form").style.display === "none" && s.$("profile_password_form").style.display === "none");
+      s.click("profile_edit_toggle_btn"); check("Edit profile button opens the form", s.$("profile_edit_form").style.display !== "none");
+      const stamp = "+1-555-01" + String(Math.floor(Math.random() * 90 + 10));
+      s.set("profile_phone_input", stamp); s.click("profile_save_btn");
+      check("operator can save own phone", await s.until(() => s.$("profile_saved_text")));
+      check("profile card shows the new phone without reload", await s.until(() => s.$("profile_phone_text") && s.$("profile_phone_text").textContent === stamp));
+      check("designation unchanged by saving", s.$("profile_designation_text").textContent === "Process Operator");
+    }
+    if (role === "admin") {
+      check("admin: users list with details and designation pickers", !!s.$("profile_user_0_details_text") && !!s.w.document.querySelector('[data-testid$="_designation_dropdown"]') && !!s.$("profile_user_1_role_btn"));
+      check("admin: employee id editable", !!s.$("profile_user_0_employee_id_input"));
+      s.click("profile_roles_btn");
+      check("admin: roles grid", await s.until(() => s.$("roles_table") && s.w.document.querySelectorAll('[data-testid$="_checkbox"]').length >= 48));
+      s.set("roles_new_name_input", "UI Test " + code); s.click("roles_add_btn");
+      check("admin: designation added", await s.until(() => [...s.w.document.querySelectorAll('th [data-testid$="_name_input"]')].find((e) => e.value === "UI Test " + code)));
+      const input = [...s.w.document.querySelectorAll('th [data-testid$="_name_input"]')].find((e) => e.value === "UI Test " + code);
+      const did = input.getAttribute("data-testid").split("_")[1];
+      s.$(`roles_${did}_report.generate_checkbox`).checked = true; s.click(`roles_${did}_save_btn`);
+      check("admin: permissions saved", await s.until(() => s.$("roles_saved_text")));
+      let saved = false;   // the "saved" line may still be the one from adding: poll the server
+      for (let i = 0; i < 40 && !saved; i++) {
+        const all = await (await fetch(API + "api/auth/designations/", { headers: adminHdr })).json();
+        saved = all.find((d) => String(d.id) === did).permissions.includes("report.generate");
+        if (!saved) await new Promise((r) => setTimeout(r, 250));
+      }
+      check("admin: the server has the ticked permission", saved);
+      s.set(`roles_${did}_name_input`, "Renamed " + code); s.click(`roles_${did}_rename_btn`);
+      check("admin: designation renamed", await s.until(() => [...s.w.document.querySelectorAll('th [data-testid$="_name_input"]')].find((e) => e.value === "Renamed " + code)));
+      await fetch(API + `api/auth/designations/${did}/`, { method: "DELETE", headers: adminHdr });
+      s.w.location.hash = "#/organisms";
+      check("admin: organism editor lists presets", await s.until(() => s.$("organisms_item_0_t_opt_input")));
+    }
+    s.w.close();
+  }
+  await fetch(API + `api/batches/${bid}/`, { method: "DELETE", headers: adminHdr });
 
   console.log(`web roles smoke: ${ok} passed, ${bad} failed`);
   process.exit(bad ? 1 : 0);

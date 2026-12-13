@@ -110,9 +110,9 @@ def test_ai_invalid(admin_app):
     assert p.wait_visible("afie_ai_error_banner")
 
 
-@pytest.mark.tc(id="TC_AFIE_026", module=M, name="Viewer can evaluate AFIE (read-only analysis)", priority="P1",
+@pytest.mark.tc(id="TC_AFIE_026", module=M, name="Process Engineer can evaluate AFIE", priority="P1",
                 expected="Overall text visible")
-def test_viewer_evaluate(viewer_app):
-    p = _open(viewer_app)
+def test_engineer_evaluate(engineer_app):
+    p = _open(engineer_app)
     p.evaluate()
     assert p.wait_visible(p.OVERALL, 20)

@@ -189,8 +189,8 @@ fun FeroviaRoleBadge(
 ) {
     val badgeColor = when (role.lowercase()) {
         "admin" -> StatusSuccess
-        "operator" -> SkySecondary
-        else -> StatusInfo
+        "no designation yet" -> StatusInfo
+        else -> SkySecondary
     }
     Box(
         modifier = modifier

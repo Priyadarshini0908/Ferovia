@@ -181,7 +181,7 @@ Generated {now}.
 - Architecture: monolith, apps `core` (users/auth), `batches`, `intelligence` (Digital Twin RK4, AFIE, alerts, AI)
 - API style: REST/JSON, OpenAPI via drf-spectacular
 - Authentication: JWT (SimpleJWT, rotation + blacklist), email login
-- Authorization: roles admin/operator/viewer via DRF permission classes (default IsAuthenticated)
+- Authorization: permission codes per designation (Admin has all) via DRF permission classes (default IsAuthenticated)
 - Database / ORM: SQLite / Django ORM (no raw SQL)
 - Middleware: Security, WhiteNoise, CORS, Sessions, Common, CSRF, Auth, Messages, XFrame
 - Rate limiting: DRF throttles (anon, user, login)

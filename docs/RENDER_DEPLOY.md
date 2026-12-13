@@ -10,8 +10,8 @@
 | Variable | Value |
 |---|---|
 | `SEED_ADMIN_PASSWORD` | a strong password you choose (admin@ferovia.local) |
-| `SEED_OPERATOR_PASSWORD` | strong password (operator@ferovia.local) |
-| `SEED_VIEWER_PASSWORD` | strong password (viewer@ferovia.local) |
+| `SEED_OPERATOR_PASSWORD` | strong password (operator@ferovia.local and engineer@ferovia.local) |
+| `SEED_VIEWER_PASSWORD` | strong password (qc@ferovia.local; the variable keeps its old name) |
 | `ANTHROPIC_API_KEY` | optional; leave empty to use the deterministic fallback (`"source":"fallback"`) |
 | `ANTHROPIC_MODEL` | optional model id when a key is set |
 

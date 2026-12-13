@@ -88,7 +88,7 @@ fun AlertsScreen(vm: AlertsViewModel = hiltViewModel()) {
                     }
                     Text(a.title, color = TextPrimary, modifier = Modifier.testTag("alerts_item_${i}_title_text"))
                     Text(a.recommendation, color = TextMuted, style = MaterialTheme.typography.bodySmall)
-                    if (!a.isRead && session.canWrite) {
+                    if (!a.isRead && session.can("alert.acknowledge")) {
                         OutlinedButton({ vm.markRead(a.id) }, Modifier.defaultMinSize(minHeight = 48.dp).testTag("alerts_item_${i}_mark_read_btn")) {
                             Text("Mark read", color = TealPrimary)
                         }

@@ -43,6 +43,21 @@ interface FeroviaApiService {
     @POST("api/auth/change-password/")
     suspend fun changePassword(@Body request: ChangePasswordRequest): Response<DetailResponse>
 
+    @GET("api/auth/permissions/")
+    suspend fun permissions(): Response<com.ferovia.app.data.remote.dto.PermissionListResponse>
+
+    @GET("api/auth/designations/")
+    suspend fun designations(): Response<List<com.ferovia.app.data.remote.dto.DesignationDto>>
+
+    @POST("api/auth/designations/")
+    suspend fun addDesignation(@Body body: okhttp3.RequestBody): Response<com.ferovia.app.data.remote.dto.DesignationDto>
+
+    @PATCH("api/auth/designations/{id}/")
+    suspend fun saveDesignation(@Path("id") id: Int, @Body body: okhttp3.RequestBody): Response<com.ferovia.app.data.remote.dto.DesignationDto>
+
+    @PATCH("api/auth/users/{id}/")
+    suspend fun updateUserRaw(@Path("id") userId: Int, @Body body: okhttp3.RequestBody): Response<UserDto>
+
     @GET("api/auth/users/")
     suspend fun listUsers(): Response<PaginatedResponse<UserDto>>
 
@@ -83,6 +98,9 @@ interface FeroviaApiService {
 
     @PUT("api/batches/{id}/")
     suspend fun updateBatch(@Path("id") id: Int, @Body body: BatchRequest): Response<BatchDto>
+
+    @PATCH("api/batches/{id}/")
+    suspend fun patchBatch(@Path("id") id: Int, @Body body: okhttp3.RequestBody): Response<BatchDto>
 
     @DELETE("api/batches/{id}/")
     suspend fun deleteBatch(@Path("id") id: Int): Response<Unit>

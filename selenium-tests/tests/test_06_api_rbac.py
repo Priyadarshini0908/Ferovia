@@ -20,27 +20,27 @@ def test_unauthenticated_get_is_401(path):
 
 
 @pytest.mark.parametrize("path", ["api/afie/evaluate/", "api/ai/recommend/"])
-@pytest.mark.parametrize("role,expected", [("admin", 200), ("operator", 200), ("viewer", 403)])
+@pytest.mark.parametrize("role,expected", [("admin", 200), ("engineer", 200), ("operator", 403), ("qc", 403)])
 def test_afie_and_ai_permission(role, expected, path):
     body = {"current_temperature": 30, "target_temperature": 30, "current_ph": 5, "target_ph": 5, "dissolved_oxygen": 40}
     r = api("POST", path, role, json=body)
     assert r.status_code == expected
 
 
-@pytest.mark.parametrize("role,expected", [("admin", 200), ("operator", 403), ("viewer", 403)])
+@pytest.mark.parametrize("role,expected", [("admin", 200), ("operator", 403), ("qc", 403), ("engineer", 403)])
 def test_user_list_admin_only(role, expected):
     assert api("GET", "api/auth/users/", role).status_code == expected
 
 
-@pytest.mark.parametrize("role", ["operator", "viewer"])
+@pytest.mark.parametrize("role", ["operator", "qc", "engineer"])
 def test_non_admin_cannot_change_roles(role):
     users = api("GET", "api/auth/users/", "admin").json()
     users = users.get("results", users)
     assert api("PATCH", f"api/auth/users/{users[0]['id']}/", role, json={"role": "admin"}).status_code in (403, 404)
 
 
-def test_viewer_cannot_create_batch():
-    assert api("POST", "api/batches/", "viewer", json={"batch_code": "SELTEST-V", "name": "x", "organism": "x"}).status_code == 403
+def test_qc_cannot_create_batch():
+    assert api("POST", "api/batches/", "qc", json={"batch_code": "SELTEST-V", "name": "x", "organism": "x"}).status_code == 403
 
 
 @pytest.mark.parametrize("role", ROLES)
@@ -67,7 +67,7 @@ def test_malformed_auth_header_rejected(hdr):
 
 @pytest.mark.parametrize("path", ["api/batches/", "api/alerts/", "api/organisms/"])
 def test_list_endpoints_paginate(path):
-    d = api("GET", path + "?page_size=1", "viewer").json()
+    d = api("GET", path + "?page_size=1", "qc").json()
     assert isinstance(d, (dict, list)) and (not isinstance(d, dict) or "results" in d)
 
 

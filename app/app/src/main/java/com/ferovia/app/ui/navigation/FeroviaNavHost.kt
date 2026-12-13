@@ -54,7 +54,13 @@ import com.ferovia.app.ui.theme.TextPrimary
 import com.ferovia.app.ui.theme.TextSecondary
 
 @HiltViewModel
-class AppViewModel @Inject constructor(private val repo: FeroviaRepository, tokens: com.ferovia.app.data.local.TokenDataStore) : ViewModel() {
+class AppViewModel @Inject constructor(
+    private val repo: FeroviaRepository,
+    tokens: com.ferovia.app.data.local.TokenDataStore,
+    private val auth: com.ferovia.app.data.repository.AuthRepository,
+) : ViewModel() {
+    /** Refetch my permissions so buttons follow what an Admin changes. */
+    fun refreshMe() { viewModelScope.launch { auth.fetchProfile() } }
     val unread = repo.unreadCount
     val session: kotlinx.coroutines.flow.StateFlow<com.ferovia.app.data.local.UserSession> = tokens.sessionFlow.stateIn(
         viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, com.ferovia.app.data.local.UserSession(),
@@ -70,9 +76,9 @@ fun FeroviaNavHost(
 ) {
     val unreadAlertCount by appVm.unread.collectAsStateWithLifecycle()
     val session by appVm.session.collectAsStateWithLifecycle()
-    val visibleTags = com.ferovia.app.ui.RolePolicy.navTags(session.role)
-    LaunchedEffect(isLoggedIn) { if (isLoggedIn) appVm.refreshUnread() else appVm.clear() }
-    if (isLoggedIn) com.ferovia.app.ui.components.LivePoll { appVm.refreshUnread() }
+    val visibleTags = com.ferovia.app.ui.RolePolicy.navTags(session.permissions)
+    LaunchedEffect(isLoggedIn) { if (isLoggedIn) { appVm.refreshUnread(); appVm.refreshMe() } else appVm.clear() }
+    if (isLoggedIn) com.ferovia.app.ui.components.LivePoll { appVm.refreshUnread(); appVm.refreshMe() }
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -142,9 +148,9 @@ fun FeroviaNavHost(
         }
     ) { innerPadding ->
         androidx.compose.foundation.layout.Column(Modifier.padding(innerPadding)) {
-        if (isLoggedIn && showBottomBar && com.ferovia.app.ui.RolePolicy.isViewer(session.role)) {
+        if (isLoggedIn && showBottomBar && session.permissions.isNotEmpty() && com.ferovia.app.ui.RolePolicy.isViewOnly(session.permissions)) {
             Text(
-                "Read-only access: you can view data and run the simulator, but not create, edit or delete.",
+                "View-only access: you can view data but not change anything. An Admin assigns your designation.",
                 color = com.ferovia.app.ui.theme.SkySecondary, style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                 modifier = Modifier.fillMaxWidth().background(NavySurface).padding(horizontal = 16.dp, vertical = 6.dp).testTag("readonly_banner_text"),
             )
@@ -182,7 +188,7 @@ fun FeroviaNavHost(
             composable(Route.Batches.path) {
                 BatchListScreen(
                     onOpen = { navController.navigate("batches/$it") },
-                    onCreate = { navController.navigate(Route.BatchNew.path) },
+                    onCreate = { navController.navigate(Route.BatchNew.path) },   // button shown with batch.create only
                 )
             }
             composable(Route.BatchNew.path) {
@@ -210,19 +216,27 @@ fun FeroviaNavHost(
                     onSaved = { navController.popBackStack() },
                 )
             }
-            composable(Route.DigitalTwin.path) { TwinScreen() }
+            composable(Route.DigitalTwin.path) {
+                if (session.permissions.isEmpty() || com.ferovia.app.ui.RolePolicy.canSimulate(session.permissions)) TwinScreen()
+                else LaunchedEffect(Unit) { navController.navigate(Route.Dashboard.path) { popUpTo(Route.Dashboard.path) { inclusive = true } } }
+            }
             composable(Route.Afie.path) {
-                if (com.ferovia.app.ui.RolePolicy.canUseAfieAndAi(session.role)) AfieScreen()
+                if (com.ferovia.app.ui.RolePolicy.canUseAfieAndAi(session.permissions)) AfieScreen()
                 else LaunchedEffect(Unit) { navController.navigate(Route.Dashboard.path) { popUpTo(Route.Dashboard.path) { inclusive = true } } }
             }
             composable(Route.Organisms.path) {
-                if (com.ferovia.app.ui.RolePolicy.canEditOrganisms(session.role)) com.ferovia.app.ui.screens.organisms.OrganismsScreen(onBack = { navController.popBackStack() })
+                if (com.ferovia.app.ui.RolePolicy.canEditOrganisms(session.permissions)) com.ferovia.app.ui.screens.organisms.OrganismsScreen(onBack = { navController.popBackStack() })
+                else LaunchedEffect(Unit) { navController.popBackStack() }
+            }
+            composable(Route.Roles.path) {
+                if (com.ferovia.app.ui.RolePolicy.canManageUsers(session.permissions)) com.ferovia.app.ui.screens.profile.RolesScreen(onBack = { navController.popBackStack() })
                 else LaunchedEffect(Unit) { navController.popBackStack() }
             }
             composable(Route.Alerts.path) { AlertsScreen() }
             composable(Route.Profile.path) {
                 ProfileScreen(
                     onEditOrganisms = { navController.navigate(Route.Organisms.path) },
+                    onRoles = { navController.navigate(Route.Roles.path) },
                     onLoggedOut = {
                         navController.navigate(Route.Login.path) {
                             popUpTo(0) { inclusive = true }

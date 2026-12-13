@@ -12,6 +12,7 @@ from rest_framework.test import APIClient
 
 from batches.models import Batch
 from core.models import User, UserRole
+from core.testing import account
 
 
 @pytest.fixture(autouse=True)
@@ -40,13 +41,13 @@ def users(db):
         email="operator@test.local",
         password="StrongPassword!123",
         full_name="Operator User",
-        role=UserRole.OPERATOR,
+        **account("engineer"),
     )
     viewer = User.objects.create_user(
         email="viewer@test.local",
         password="StrongPassword!123",
         full_name="Viewer User",
-        role=UserRole.VIEWER,
+        **account("plain"),
     )
     return {"admin": admin, "operator": operator, "viewer": viewer}
 
@@ -59,7 +60,7 @@ def test_health_check(api_client):
 
 
 @pytest.mark.django_db
-def test_register_assigns_viewer_role_even_if_admin_supplied(api_client):
+def test_register_is_view_only_employee_even_if_admin_supplied(api_client):
     payload = {
         "email": "NewUser@Test.Local",
         "full_name": "New Scientist",
@@ -71,7 +72,8 @@ def test_register_assigns_viewer_role_even_if_admin_supplied(api_client):
     resp = api_client.post(reverse("auth-register"), payload, format="json")
     assert resp.status_code == status.HTTP_201_CREATED
     assert resp.data["user"]["email"] == "newuser@test.local"
-    assert resp.data["user"]["role"] == UserRole.VIEWER
+    assert resp.data["user"]["role"] == UserRole.EMPLOYEE
+    assert resp.data["user"]["permissions"] == ["batch.view"] and resp.data["user"]["designation"] == ""
     assert "access" in resp.data and "refresh" in resp.data
 
 
@@ -97,7 +99,8 @@ def test_login_returns_jwt_and_user_info(api_client, users):
     assert resp.status_code == status.HTTP_200_OK
     assert "access" in resp.data
     assert "refresh" in resp.data
-    assert resp.data["user"]["role"] == UserRole.OPERATOR
+    assert resp.data["user"]["role"] == UserRole.EMPLOYEE
+    assert resp.data["user"]["designation"] == "Process Engineer"
 
 
 @pytest.mark.django_db
@@ -156,7 +159,7 @@ def test_profile_view_and_update_cannot_escalate_role(api_client, users):
     api_client.force_authenticate(user=users["viewer"])
     get_resp = api_client.get(reverse("auth-profile"))
     assert get_resp.status_code == status.HTTP_200_OK
-    assert get_resp.data["role"] == UserRole.VIEWER
+    assert get_resp.data["role"] == UserRole.EMPLOYEE
 
     patch_resp = api_client.patch(
         reverse("auth-profile"),
@@ -166,7 +169,7 @@ def test_profile_view_and_update_cannot_escalate_role(api_client, users):
     assert patch_resp.status_code == status.HTTP_200_OK
     users["viewer"].refresh_from_db()
     assert users["viewer"].full_name == "Updated Viewer"
-    assert users["viewer"].role == UserRole.VIEWER
+    assert users["viewer"].role == UserRole.EMPLOYEE
 
 
 @pytest.mark.django_db
@@ -206,7 +209,7 @@ def test_admin_user_management_rbac(api_client, users):
     for role_key in ("viewer", "operator"):
         api_client.force_authenticate(user=users[role_key])
         assert api_client.get(url).status_code == status.HTTP_403_FORBIDDEN
-        assert api_client.patch(detail_url, {"role": "operator"}, format="json").status_code == status.HTTP_403_FORBIDDEN
+        assert api_client.patch(detail_url, {"role": "admin"}, format="json").status_code == status.HTTP_403_FORBIDDEN
 
     # Admin allowed
     api_client.force_authenticate(user=users["admin"])
@@ -214,10 +217,10 @@ def test_admin_user_management_rbac(api_client, users):
     assert list_resp.status_code == status.HTTP_200_OK
     assert list_resp.data["count"] == 3
 
-    promote_resp = api_client.patch(detail_url, {"role": UserRole.OPERATOR}, format="json")
+    promote_resp = api_client.patch(detail_url, {"role": UserRole.ADMIN}, format="json")
     assert promote_resp.status_code == status.HTTP_200_OK
     users["viewer"].refresh_from_db()
-    assert users["viewer"].role == UserRole.OPERATOR
+    assert users["viewer"].role == UserRole.ADMIN
 
 
 @pytest.mark.django_db
@@ -238,11 +241,16 @@ def test_seed_demo_creates_users_and_batches_idempotently(monkeypatch):
     out = StringIO()
     call_command("seed_demo", stdout=out)
     assert User.objects.filter(role=UserRole.ADMIN).count() == 1
-    assert User.objects.filter(role=UserRole.OPERATOR).count() == 1
-    assert User.objects.filter(role=UserRole.VIEWER).count() == 1
+    seeded = {u.email: (u.role, u.designation_name) for u in User.objects.all()}
+    assert seeded == {
+        "admin@ferovia.local": ("admin", "Admin"), "operator@ferovia.local": ("employee", "Process Operator"),
+        "qc@ferovia.local": ("employee", "QC Analyst"), "engineer@ferovia.local": ("employee", "Process Engineer"),
+    }
+    assert User.objects.get(email="engineer@ferovia.local").check_password("SeedOpPass!123")
+    assert User.objects.get(email="qc@ferovia.local").check_password("SeedViewPass!123")
     assert Batch.objects.count() == 22  # 8 demo batches + 2 golden reference batches x 7 organisms
 
     # Running a second time remains idempotent
     call_command("seed_demo", stdout=out)
-    assert User.objects.count() == 3
+    assert User.objects.count() == 4
     assert Batch.objects.count() == 22  # 8 demo batches + 2 golden reference batches x 7 organisms

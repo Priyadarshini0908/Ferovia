@@ -100,11 +100,12 @@ def test_card_fields(admin_app):
     assert p.find("alerts_item_0_title_text").text.strip()
 
 
-@pytest.mark.tc(id="TC_NOTIF_011", module=M, name="Viewer sees alerts but no badge-affecting actions", priority="P1",
-                expected="List visible, no mark-read")
-def test_viewer_readonly(viewer_app):
-    p = _open(viewer_app)
-    assert p.is_visible("alerts_item_0_card") and not p.exists("alerts_item_0_mark_read_btn")
+@pytest.mark.tc(id="TC_NOTIF_011", module=M, name="QC Analyst can acknowledge alerts", priority="P1",
+                expected="List visible with a mark-read button")
+def test_qc_can_acknowledge(qc_app, api):
+    _make_alert(api)
+    p = _open(qc_app)
+    assert p.is_visible("alerts_item_0_card") and p.is_visible("alerts_item_0_mark_read_btn", 6)
 
 
 @pytest.mark.tc(id="TC_NOTIF_012", module=M, name="New backend alert increases the badge after refresh", priority="P1",

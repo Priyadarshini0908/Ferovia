@@ -4,12 +4,16 @@ from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from .models import User, UserRole
+from .models import Designation, User, UserRole
+from .permission_codes import PERMISSIONS, ordered
 
 
 class UserSerializer(serializers.ModelSerializer):
-    """Representation of a user account; privileged fields (role, employee_id, ...) are read-only here."""
+    """Representation of a user account; privileged fields (role, designation, employee_id, ...) are read-only here."""
 
+    designation = serializers.CharField(source="designation_name", read_only=True)
+    designation_id = serializers.IntegerField(read_only=True, allow_null=True)
+    permissions = serializers.ListField(source="permission_codes", child=serializers.CharField(), read_only=True)
     capabilities = serializers.SerializerMethodField()
     batches_created = serializers.SerializerMethodField()
 
@@ -21,6 +25,7 @@ class UserSerializer(serializers.ModelSerializer):
             "employee_id",
             "full_name",
             "designation",
+            "designation_id",
             "department",
             "phone",
             "role",
@@ -29,6 +34,7 @@ class UserSerializer(serializers.ModelSerializer):
             "is_active",
             "date_joined",
             "last_login",
+            "permissions",
             "capabilities",
             "batches_created",
         ]
@@ -37,9 +43,8 @@ class UserSerializer(serializers.ModelSerializer):
         ]
 
     def get_capabilities(self, obj) -> list[str]:
-        from .permissions import ROLE_CAPABILITIES
-
-        return ROLE_CAPABILITIES.get(obj.role, [])
+        """The user's permissions in plain words ("What you can do")."""
+        return [PERMISSIONS[c] for c in obj.permission_codes] + ["Edit your own name, phone and department"]
 
     def get_batches_created(self, obj) -> int:
         # Only counts that exist in the data are shown. Samples/alerts carry no author, so they are NOT counted (needs the AuditLog).
@@ -47,7 +52,11 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class AdminUserSerializer(serializers.ModelSerializer):
-    """Admin-only serializer allowing role and activation updates."""
+    """User management: account type, designation, activation and profile details."""
+
+    designation = serializers.CharField(source="designation_name", read_only=True)
+    designation_id = serializers.PrimaryKeyRelatedField(
+        source="designation", queryset=Designation.objects.all(), allow_null=True, required=False)
 
     class Meta:
         model = User
@@ -57,6 +66,7 @@ class AdminUserSerializer(serializers.ModelSerializer):
             "employee_id",
             "full_name",
             "designation",
+            "designation_id",
             "department",
             "phone",
             "role",
@@ -69,8 +79,27 @@ class AdminUserSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "email", "date_joined", "last_login"]
 
 
+class DesignationSerializer(serializers.ModelSerializer):
+    permissions = serializers.ListField(child=serializers.ChoiceField(choices=list(PERMISSIONS)), required=False, allow_empty=True)
+    users_count = serializers.IntegerField(source="users.count", read_only=True)
+
+    class Meta:
+        model = Designation
+        fields = ["id", "name", "permissions", "users_count"]
+
+    def validate_name(self, value: str) -> str:
+        value = value.strip()
+        clash = Designation.objects.filter(name__iexact=value).exclude(pk=getattr(self.instance, "pk", None))
+        if clash.exists():
+            raise serializers.ValidationError("A designation with this name already exists.")
+        return value
+
+    def validate_permissions(self, value):
+        return ordered(value)
+
+
 class RegisterSerializer(serializers.ModelSerializer):
-    """Self-registration serializer; always assigns Viewer role."""
+    """Self-registration: always an Employee with no designation (view only) until an Admin assigns one."""
 
     password = serializers.CharField(write_only=True, min_length=8)
     password_confirm = serializers.CharField(write_only=True, min_length=8)
@@ -94,13 +123,13 @@ class RegisterSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         validated_data.pop("password_confirm")
         password = validated_data.pop("password")
-        # Force Viewer role regardless of any extra payload fields
+        # Force Employee without designation regardless of any extra payload fields
         return User.objects.create_user(
             email=validated_data["email"],
             password=password,
             full_name=validated_data.get("full_name", ""),
             organization=validated_data.get("organization", ""),
-            role=UserRole.VIEWER,
+            role=UserRole.EMPLOYEE,
         )
 
 
@@ -130,7 +159,7 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["full_name", "organization", "bio", "phone", "designation", "department"]
+        fields = ["full_name", "organization", "bio", "phone", "department"]   # designation is Admin-assigned
 
 
 class ChangePasswordSerializer(serializers.Serializer):

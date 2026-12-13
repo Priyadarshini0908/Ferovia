@@ -65,7 +65,7 @@ class DashboardViewModel @Inject constructor(
             is ApiResult.Success -> _state.update { it.copy(loading = false, error = null, data = r.data) }
             is ApiResult.Error -> _state.update { it.copy(loading = false, error = r.message) }
         }
-        if (session.value.role == "operator") (repo.myBatches() as? ApiResult.Success)?.let { r -> _state.update { it.copy(myBatches = r.data.results) } }
+        if (session.value.can("batch.create")) (repo.myBatches() as? ApiResult.Success)?.let { r -> _state.update { it.copy(myBatches = r.data.results) } }
         loadAnalytics()
     }.let { }
 
@@ -116,11 +116,11 @@ fun DashboardScreen(vm: DashboardViewModel = hiltViewModel()) {
         SectionBanner(com.ferovia.app.R.drawable.ill_dashboard, "dashboard_banner_image")
         val me by vm.session.collectAsStateWithLifecycle()
         Row(Modifier.fillMaxWidth().testTag("dashboard_signed_in_row"), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text("Signed in as ${me.fullName.ifBlank { me.email }} · ${com.ferovia.app.ui.RolePolicy.label(me.role)}", color = TextSecondary,
+            Text("Signed in as ${me.fullName.ifBlank { me.email }} · ${me.title}", color = TextSecondary,
                 modifier = Modifier.weight(1f).testTag("dashboard_signed_in_text"))
-            FeroviaRoleBadge(me.role, "dashboard_role_badge")
+            FeroviaRoleBadge(me.title, "dashboard_role_badge")
         }
-        if (com.ferovia.app.ui.RolePolicy.showsMyBatches(me.role)) {
+        if (com.ferovia.app.ui.RolePolicy.canCreateBatch(me.permissions)) {
             SectionTitle("My batches", "dashboard_my_batches_title_text")
             if (s.myBatches.isEmpty()) LegendText("You have not created any batches yet.", tag = "dashboard_my_batches_empty_text")
             Column(Modifier.testTag("dashboard_my_batches_list"), verticalArrangement = Arrangement.spacedBy(6.dp)) {

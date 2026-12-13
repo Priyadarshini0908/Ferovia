@@ -185,6 +185,14 @@ class BatchDetailViewModel @Inject constructor(
 
     fun sampleFail(message: String) = _s.update { it.copy(sampleError = message) }
 
+    /** Complete (batch.complete) or reopen (batch.reopen); the server checks the same permission. */
+    fun setStatus(status: String) { viewModelScope.launch {
+        when (val r = repo.setBatchStatus(id, status)) {
+            is ApiResult.Success -> load()
+            is ApiResult.Error -> _s.update { it.copy(error = r.message) }
+        }
+    } }
+
     fun delete() { viewModelScope.launch {
         when (val r = repo.deleteBatch(id)) {
             is ApiResult.Success -> _s.update { it.copy(deleted = true) }
@@ -213,7 +221,9 @@ data class BatchFormState(
 class BatchFormViewModel @Inject constructor(
     private val repo: FeroviaRepository,
     handle: SavedStateHandle,
+    tokenStore: TokenDataStore,
 ) : ViewModel() {
+    val session: StateFlow<UserSession> = tokenStore.sessionFlow.stateIn(viewModelScope, SharingStarted.Eagerly, UserSession())
     val editId: Int? = handle.get<Int>("id")?.takeIf { it > 0 }
     private val _s = MutableStateFlow(BatchFormState(loading = editId != null))
     val state: StateFlow<BatchFormState> = _s.asStateFlow()

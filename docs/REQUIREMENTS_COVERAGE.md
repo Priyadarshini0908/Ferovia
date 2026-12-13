@@ -7,6 +7,21 @@ Nothing is marked Done unless it ran. Numbers below are from real runs; run IDs 
 Live Selenium report (GitHub Pages): https://priyadarshini0908.github.io/Ferovia/reports/selenium/latest/dashboard.html
 (history: `.../reports/selenium/history/build-N/`)
 
+## 0. Roles and permissions (Admin / Employee + designation)
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Viewer role removed; Admin and Employee; permissions from the designation | Done | `core/models.py`, `core/permission_codes.py`, migrations `0004`-`0006` |
+| 16 permission codes checked server-side (403 otherwise) | Done | `core/permissions.py`, `batches/views.py`, `intelligence/views.py`; matrix test `core/test_permission_matrix.py` |
+| Designation model, Admin-editable; three seeded designations | Done | `/api/auth/designations/`, `seed_demo` |
+| Existing users migrated (operator -> Process Operator; only viewer@ -> QC Analyst; other viewers -> view-only) | Done | `core/test_role_migration.py` (upgrade from the old schema, then `seed_demo`) |
+| Web + Android show controls from the permission codes; Roles & permissions grid; designation per user; plain-language "What you can do" | Done | `web/app.js`, `web/tests/ui_roles_smoke.js`; `ui/RolePolicy.kt`, `RolesScreen.kt`; Android unit tests `RolePolicyTest` |
+| Appium tests updated for the new roles | Partial | tests rewritten and collected locally; not run on an emulator here (the Android E2E workflow runs them) |
+| `device.view` / `device.manage` | Partial | codes exist and are assignable; there are no device endpoints or screens |
+| Local checks for this change (not the live site) | Done | Selenium against a local `DEBUG=False` backend: 612 cases, 609 passed, 1 skipped (no batch option), 2 failed (HTTPS checks, local server is plain http). Web smokes 97/97 and 51/51. Android unit tests 37/37. Full backend suite 369 passed. `smoke_live.py` against local: 156/156. Security catalogue against a local `DEBUG=True` dev server: 434 passed, 97 not executed, 5 failed (server header and debug-mode artefacts of the dev server) |
+
+The run numbers in the sections below are from before this change unless a line says otherwise.
+
 ## 1. Web Selenium CI/CD
 
 | Item | Status | Evidence |
@@ -16,7 +31,7 @@ Live Selenium report (GitHub Pages): https://priyadarshini0908.github.io/Ferovia
 | Static analysis | Partial | `node --check` on the JS and flake8 (syntax and undefined names) on the tests. There is no full ESLint configuration for `web/app.js` |
 | Deploy to GitHub Pages | Partial | The deploy itself is done by the separate `web-pages.yml` workflow (path-filtered to `web/**`); this workflow waits for it and verifies that the live `app.js` is byte-identical to the repository file, failing after 20 minutes otherwise. It does not publish `web/` itself |
 | Verify live URL (HTTP 200, CSS/JS assets, main page renders) | Done | `deploy-verify` job (curl for index/app.js/styles.css/config.js/favicon, markup check) plus `test_01_deploy_smoke.py` |
-| Selenium headless against the LIVE Pages URL, `BASE_URL` from repo variable, credentials from `SEED_*_PASSWORD` secrets | Done | Variable `BASE_URL` and the three secrets are set; suite logs in as admin/operator/viewer against the live Render backend |
+| Selenium headless against the LIVE Pages URL, `BASE_URL` from repo variable, credentials from `SEED_*_PASSWORD` secrets | Done | Variable `BASE_URL` and the three secrets are set; suite logged in as admin/operator/viewer (roles at that time) against the live Render backend |
 | Parallel where safe, retry once | Done | pytest-xdist `-n 4`, `--reruns 1`; one run recorded 6 reruns |
 | At least 400 real test cases | Done | 494 collected (run 2: 494 total, 493 executed, 491 passed, 2 failed, 1 skipped; failures were timing races in two banner tests, fixed afterwards, see below). Categories: deploy smoke 21, login/register UI 31, route guard + navigation 67, view elements 148, role-based UI 27, API/RBAC 65, batch CRUD + forms 36, samples/upload 23, session/errors/regression 34, responsive + simulator 42 |
 | Cases for CRUD, forms, file upload, session, error handling, regression | Done | `test_07_batch_crud_forms.py`, `test_08_samples_upload.py` (CSV file upload via a real file input), `test_09_session_errors_regression.py` |

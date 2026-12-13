@@ -30,4 +30,4 @@ The backend URL is baked into the APK at build time through `API_BASE_URL` (Grad
 - `INSTALL_FAILED_UPDATE_INCOMPATIBLE`: `adb uninstall com.ferovia.app` then reinstall.
 - App shows "Network unavailable": wrong IP, laptop firewall, different Wi-Fi/guest network isolation, or Django `ALLOWED_HOSTS` missing the IP (browser shows 400 DisallowedHost).
 - Login works in browser but not app on Render: free instance asleep - open `/api/health/` first and retry.
-- Demo accounts: `admin@ferovia.local`, `operator@ferovia.local`, `viewer@ferovia.local` with the `SEED_*_PASSWORD` values you used for `seed_demo`.
+- Demo accounts: `admin@ferovia.local`, `operator@ferovia.local`, `qc@ferovia.local`, `engineer@ferovia.local` with the `SEED_*_PASSWORD` values you used for `seed_demo` (which variable belongs to which account: README, "Accounts and permissions").

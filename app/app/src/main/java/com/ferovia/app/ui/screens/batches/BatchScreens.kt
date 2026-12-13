@@ -31,7 +31,6 @@ import com.ferovia.app.ui.components.*
 import com.ferovia.app.ui.theme.*
 
 private val STATUS_OPTIONS = listOf("" to "All") + BATCH_STATUSES.map { it to it.replaceFirstChar(Char::uppercase) }
-private val FORM_STATUS_OPTIONS = BATCH_STATUSES.map { it to it.replaceFirstChar(Char::uppercase) }
 
 private fun readUri(ctx: Context, uri: Uri): Triple<String, String, ByteArray>? = try {
     val name = ctx.contentResolver.query(uri, null, null, null, null)?.use { c ->
@@ -72,7 +71,7 @@ fun BatchListScreen(
             OutlinedButton({ showFilters = !showFilters }, Modifier.defaultMinSize(minHeight = 48.dp).testTag("batches_filter_toggle_btn")) {
                 Text(if (showFilters) "Hide filters" else "Filters", color = TealPrimary)
             }
-            if (session.canWrite) {
+            if (com.ferovia.app.ui.RolePolicy.canCreateBatch(session.permissions)) {
                 Button({ onCreate() }, Modifier.defaultMinSize(minHeight = 48.dp).testTag("batches_add_btn"),
                     colors = ButtonDefaults.buttonColors(TealPrimary, TealOnPrimary)) { Text("Add") }
                 OutlinedButton({ csvPicker.launch("*/*") }, Modifier.defaultMinSize(minHeight = 48.dp).testTag("batches_import_csv_btn")) {
@@ -169,7 +168,7 @@ fun BatchDetailScreen(
         }
         s.reportMessage?.let { Text(it, color = StatusSuccess, modifier = Modifier.testTag("batch_detail_report_message_text")) }
         s.reportError?.let { FeroviaErrorBanner(it, "batch_detail_report_error_banner") }
-        if (com.ferovia.app.ui.RolePolicy.canDownloadReport(session.role)) {
+        if (com.ferovia.app.ui.RolePolicy.canDownloadReport(session.permissions)) {
             if (s.reportBusy) Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 androidx.compose.material3.CircularProgressIndicator(Modifier.size(22.dp).testTag("batch_detail_report_progress"), color = TealPrimary, strokeWidth = 2.dp)
                 Text("  Generating report (this can take up to a minute)…", color = TextSecondary, modifier = Modifier.testTag("batch_detail_report_progress_text"))
@@ -180,12 +179,25 @@ fun BatchDetailScreen(
                 Text("Download report (PDF)", color = TealPrimary)
             }
         }
-        BatchScienceSection(b, s, session.canWrite, vm)
-        if (session.canWrite) {
-            FeroviaPrimaryButton("Edit", "batch_detail_edit_btn", { onEdit(b.id) })
+        BatchScienceSection(b, s, session.can("sample.manage"), vm)
+        val p = session.permissions
+        if (com.ferovia.app.ui.RolePolicy.canEditBatch(p)) FeroviaPrimaryButton("Edit", "batch_detail_edit_btn", { onEdit(b.id) })
+        if (com.ferovia.app.ui.RolePolicy.canUploadPhoto(p)) {
             OutlinedButton({ photoPicker.launch("image/*") }, Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("batch_detail_upload_photo_btn")) {
                 Text("Upload photo", color = TealPrimary)
             }
+        }
+        if (com.ferovia.app.ui.RolePolicy.canComplete(p, b.status)) {
+            OutlinedButton({ vm.setStatus("completed") }, Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("batch_detail_complete_btn")) {
+                Text("Mark completed", color = TealPrimary)
+            }
+        }
+        if (com.ferovia.app.ui.RolePolicy.canReopen(p, b.status)) {
+            OutlinedButton({ vm.setStatus("active") }, Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("batch_detail_reopen_btn")) {
+                Text("Reopen batch", color = TealPrimary)
+            }
+        }
+        if (com.ferovia.app.ui.RolePolicy.canDeleteBatch(p)) {
             OutlinedButton({ confirm = true }, Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("batch_detail_delete_btn")) {
                 Text("Delete", color = StatusCritical)
             }
@@ -206,6 +218,7 @@ fun BatchDetailScreen(
 @Composable
 fun BatchFormScreen(onBack: () -> Unit, onSaved: () -> Unit, vm: BatchFormViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
+    val me by vm.session.collectAsStateWithLifecycle()
     var code by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
     var organism by remember { mutableStateOf("") }
@@ -258,7 +271,8 @@ fun BatchFormScreen(onBack: () -> Unit, onSaved: () -> Unit, vm: BatchFormViewMo
             tag = "batch_form_ranges_text",
         )
         FeroviaTextField(organism, { organism = it; organismRef = null }, "Organism (name)", "batch_form_organism_input")
-        FeroviaDropdown("Status", status, FORM_STATUS_OPTIONS, "batch_form_status_dropdown", { status = it })
+        FeroviaDropdown("Status", status, com.ferovia.app.ui.RolePolicy.formStatuses(BATCH_STATUSES, me.permissions, s.initial?.status ?: "")
+            .map { it to it.replaceFirstChar(Char::uppercase) }, "batch_form_status_dropdown", { status = it })
         FeroviaTextField(substrateName, { substrateName = it }, "Substrate (name, e.g. glucose)", "batch_form_substrate_name_input")
         FeroviaDropdown("Mode (only batch is modelled)", mode, BATCH_MODES, "batch_form_mode_dropdown", { mode = it })
         BATCH_NUM_FIELDS.forEach { f ->

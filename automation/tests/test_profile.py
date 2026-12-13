@@ -14,7 +14,7 @@ def _profile(app):
 
 @pytest.fixture
 def new_user(fresh_app):
-    """Registers a throwaway viewer through the UI and returns (email, password)."""
+    """Registers a throwaway view-only user through the UI and returns (email, password)."""
     email, pw = f"{unique('prof').lower()}@example.com", "Passw0rd!234"
     LoginPage(fresh_app).tap("login_register_btn")
     r = RegisterPage(fresh_app)
@@ -146,4 +146,5 @@ def test_admin_users_list(admin_app):
     p = _profile(admin_app)
     p.scroll_to("profile_admin_users_card")
     assert p.is_visible("profile_admin_users_card", 10)
-    assert p.is_visible("profile_user_0_role_btn", 10)
+    assert p.is_visible("profile_roles_btn", 10)
+    assert p.is_visible("profile_user_0_card", 10)

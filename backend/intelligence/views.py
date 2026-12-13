@@ -3,14 +3,13 @@
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import generics, status
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from batches.models import Batch
-from core.models import UserRole
-from core.permissions import IsOperatorOrAdmin
+from core.permissions import check_code, requires
 
 from .afie import AFIE_RULES, evaluate_telemetry
 from .ai_service import get_ai_yield_recommendation
@@ -31,7 +30,7 @@ from .serializers import (
 class DigitalTwinSimulateView(APIView):
     """Run Monod kinetics RK4 fermentation simulation."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, requires(write="simulator.run")]
     serializer_class = DigitalTwinSimulateSerializer
 
     def post(self, request):
@@ -69,7 +68,7 @@ class DigitalTwinSimulateView(APIView):
 class AfieRulesView(APIView):
     """Return AFIE rule thresholds."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, requires(read="batch.view")]
 
     def get(self, request):
         return Response({"rules": AFIE_RULES}, status=status.HTTP_200_OK)
@@ -78,7 +77,7 @@ class AfieRulesView(APIView):
 class AfieEvaluateView(APIView):
     """Evaluate batch or ad-hoc telemetry against AFIE rules."""
 
-    permission_classes = [IsAuthenticated, IsOperatorOrAdmin]
+    permission_classes = [IsAuthenticated, requires(write="ai.recommend")]
     serializer_class = AfieEvaluateSerializer
 
     def post(self, request):
@@ -126,8 +125,7 @@ class AfieEvaluateView(APIView):
         evaluation = evaluate_telemetry(**metrics)
         created_alert_ids = []
         if data.get("create_alerts"):
-            if request.user.role not in (UserRole.ADMIN, UserRole.OPERATOR):
-                raise PermissionDenied("Only Operators or Admins can persist AFIE alerts.")
+            check_code(request.user, "ai.recommend")
             for finding in evaluation["findings"]:
                 alert = Alert.objects.create(batch=batch, **finding)
                 created_alert_ids.append(alert.id)
@@ -140,7 +138,7 @@ class AfieEvaluateView(APIView):
 class AiRecommendView(APIView):
     """Generate AI yield recommendations via Claude API or deterministic fallback."""
 
-    permission_classes = [IsAuthenticated, IsOperatorOrAdmin]
+    permission_classes = [IsAuthenticated, requires(write="ai.recommend")]
     serializer_class = AiRecommendSerializer
 
     def post(self, request):
@@ -185,7 +183,7 @@ class AlertListView(generics.ListAPIView):
     """List alerts with severity, read-status, and batch filters."""
 
     serializer_class = AlertSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, requires(read="batch.view")]
 
     def get_queryset(self):
         queryset = Alert.objects.select_related("batch").all()
@@ -224,7 +222,7 @@ class AfieEvaluateBatchView(APIView):
     Advisory only: it creates/updates/closes alerts and never changes the batch. Idempotent.
     """
 
-    permission_classes = [IsAuthenticated, IsOperatorOrAdmin]
+    permission_classes = [IsAuthenticated, requires(write="ai.recommend")]
 
     def post(self, request, pk: int):
         from batches.models import Batch
@@ -240,7 +238,7 @@ class AfieEvaluateBatchView(APIView):
 class AlertUnreadCountView(APIView):
     """Return count of unread alerts for notification badge."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, requires(read="batch.view")]
 
     def get(self, request):
         return Response(
@@ -252,7 +250,7 @@ class AlertUnreadCountView(APIView):
 class AlertMarkReadView(APIView):
     """Mark a single alert as read (Operator/Admin only)."""
 
-    permission_classes = [IsAuthenticated, IsOperatorOrAdmin]
+    permission_classes = [IsAuthenticated, requires(write="alert.acknowledge")]
 
     def post(self, request, pk: int):
         alert = get_object_or_404(Alert, pk=pk)
@@ -264,7 +262,7 @@ class AlertMarkReadView(APIView):
 class TwinV2PresetsView(APIView):
     """Literature-style parameter presets (not fitted to data) + units/definitions of every parameter."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, requires(read="simulator.run")]
 
     def get(self, request):
         presets = [
@@ -356,7 +354,7 @@ class TwinV2SimulateView(APIView):
     Recorded temperature drives the extended model only; pH and dissolved oxygen are not used by any model.
     """
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, requires(write="simulator.run")]
     serializer_class = TwinV2SimulateSerializer
 
     def post(self, request):
@@ -380,7 +378,7 @@ def _delta(a, b, nd=4):
 class TwinV2WhatIfView(APIView):
     """What-if: run the baseline and a variant with changed S0, X0, T (extended model only), mu_max, Ks and/or Yxs, and report the differences."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, requires(write="simulator.run")]
     serializer_class = TwinWhatIfSerializer
 
     def post(self, request):

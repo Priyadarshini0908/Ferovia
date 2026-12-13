@@ -23,6 +23,8 @@ def creds(role: str) -> tuple[str, str]:
     """Seeded demo credentials, read from env (same variables seed_demo uses)."""
     r = role.upper()
     email = os.getenv(f"SEED_{r}_EMAIL", f"{role}@ferovia.local")
+    # seed_demo gives qc@ the viewer secret and engineer@ the operator secret
+    r = {"QC": "VIEWER", "ENGINEER": "OPERATOR"}.get(r, r)
     password = os.getenv(f"SEED_{r}_PASSWORD")
     if not password:
         raise RuntimeError(f"SEED_{r}_PASSWORD is not set; export the password used for seed_demo.")

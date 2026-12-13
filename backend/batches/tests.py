@@ -13,6 +13,7 @@ from rest_framework.test import APIClient
 
 from batches.models import Batch, BatchStatus
 from core.models import User, UserRole
+from core.testing import account
 
 
 @pytest.fixture
@@ -33,13 +34,13 @@ def role_users(db):
             email="b_operator@test.local",
             password="StrongPassword!123",
             full_name="Batch Operator",
-            role=UserRole.OPERATOR,
+            **account("engineer"),
         ),
         "viewer": User.objects.create_user(
             email="b_viewer@test.local",
             password="StrongPassword!123",
             full_name="Batch Viewer",
-            role=UserRole.VIEWER,
+            **account("plain"),
         ),
     }
 

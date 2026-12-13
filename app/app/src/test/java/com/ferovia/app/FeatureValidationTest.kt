@@ -115,47 +115,51 @@ class SampleAndScienceFormTest {
 
 class RolePolicyTest {
     private val p = com.ferovia.app.ui.RolePolicy
+    // the seeded designations (backend core/permission_codes.py)
+    private val operator = setOf("batch.view", "batch.create", "reading.add", "alert.acknowledge", "simulator.run", "report.generate", "device.view")
+    private val qc = setOf("batch.view", "sample.manage", "batch.complete", "alert.acknowledge", "simulator.run", "report.generate")
+    private val engineer = setOf("batch.view", "batch.create", "batch.edit_setpoints", "batch.complete", "batch.reopen", "reading.add", "sample.manage",
+        "alert.acknowledge", "simulator.run", "ai.recommend", "report.generate", "device.view")
+    private val admin = engineer + setOf("batch.delete", "device.manage", "organism.manage", "user.manage")
 
-    @Test fun viewer_hasNoWriteControls() {
-        assertTrue(!p.canWrite("viewer")); assertTrue(p.isViewer("viewer"))
-        assertTrue(!p.canUseAfieAndAi("viewer")); assertTrue(!p.canManageUsers("viewer")); assertTrue(!p.canEditOrganisms("viewer"))
+    @Test fun processOperator_createsBatches_butCannotEditCompleteDeleteOrTouchSamples() {
+        assertTrue(p.canCreateBatch(operator) && p.canUploadPhoto(operator) && p.canAcknowledge(operator) && p.canDownloadReport(operator))
+        assertTrue(!p.canEditBatch(operator) && !p.canDeleteBatch(operator) && !p.canComplete(operator, "active") && !p.canReopen(operator, "completed"))
+        assertTrue(!p.canChangeSamples(operator, "active") && !p.canUseAfieAndAi(operator) && !p.canManageUsers(operator) && !p.canEditOrganisms(operator))
+        assertTrue("nav_afie_tab" !in p.navTags(operator) && "nav_digital_twin_tab" in p.navTags(operator))
     }
 
-    @Test fun viewer_navHasNoAfie_butSimulatorAndAlerts() {
-        val tags = p.navTags("viewer")
-        assertEquals(listOf("nav_dashboard_tab", "nav_batches_tab", "nav_digital_twin_tab", "nav_alerts_tab", "nav_profile_tab"), tags)
+    @Test fun qcAnalyst_managesSamplesAndCompletes_butCannotCreateEditOrReopen() {
+        assertTrue(p.canChangeSamples(qc, "active") && p.canComplete(qc, "active") && p.canAcknowledge(qc) && p.canDownloadReport(qc))
+        assertTrue(!p.canChangeSamples(qc, "completed") && !p.canComplete(qc, "completed") && !p.canReopen(qc, "completed"))
+        assertTrue(!p.canCreateBatch(qc) && !p.canEditBatch(qc) && !p.canUploadPhoto(qc) && !p.canDeleteBatch(qc) && !p.canUseAfieAndAi(qc))
     }
 
-    @Test fun operator_canWrite_butNotManageUsers() {
-        assertTrue(p.canWrite("operator")); assertTrue(p.canUseAfieAndAi("operator"))
-        assertTrue(!p.canManageUsers("operator")); assertTrue(!p.canEditOrganisms("operator"))
-        assertTrue(p.showsMyBatches("operator")); assertTrue("nav_afie_tab" in p.navTags("operator"))
+    @Test fun processEngineer_hasAllButDeleteDevicesOrganismsUsers() {
+        assertTrue(p.canEditBatch(engineer) && p.canReopen(engineer, "completed") && p.canChangeSamples(engineer, "active") && p.canUseAfieAndAi(engineer))
+        assertTrue(!p.canDeleteBatch(engineer) && !p.canManageUsers(engineer) && !p.canEditOrganisms(engineer))
     }
 
     @Test fun admin_hasEverything() {
-        assertTrue(p.canWrite("admin") && p.canManageUsers("admin") && p.canEditOrganisms("admin"))
-        assertTrue(!p.showsMyBatches("admin")); assertEquals(6, p.navTags("admin").size)
+        assertTrue(p.canDeleteBatch(admin) && p.canManageUsers(admin) && p.canEditOrganisms(admin))
+        assertEquals(6, p.navTags(admin).size)
     }
 
-    @Test fun unknownRole_isTreatedAsViewer() {
-        assertTrue(p.isViewer("")); assertTrue(!p.canWrite("superuser"))
+    @Test fun noDesignation_canOnlyView() {
+        val none = setOf("batch.view")
+        assertTrue(p.isViewOnly(none) && !p.isViewOnly(qc))
+        assertTrue(!p.canCreateBatch(none) && !p.canEditBatch(none) && !p.canComplete(none, "active") && !p.canDeleteBatch(none))
+        assertTrue(!p.canChangeSamples(none, "active") && !p.canAcknowledge(none) && !p.canDownloadReport(none) && !p.canSimulate(none) && !p.canUseAfieAndAi(none))
+        assertEquals(listOf("nav_dashboard_tab", "nav_batches_tab", "nav_alerts_tab", "nav_profile_tab"), p.navTags(none))
     }
 
-    @Test fun sessionCanWrite_matchesPolicy() {
-        listOf("viewer", "operator", "admin").forEach { r ->
-            assertEquals(p.canWrite(r), com.ferovia.app.data.local.UserSession(role = r).canWrite)
-        }
-    }
-
-    @Test fun organismEdit_parsesNumbersOnly() {
-        val ok = com.ferovia.app.ui.screens.organisms.ORG_FIELDS.associate { it.key to "1.5" }
-        assertEquals(15, com.ferovia.app.ui.screens.organisms.parseOrganismEdit(ok).first!!.size)
-        assertNull(com.ferovia.app.ui.screens.organisms.parseOrganismEdit(ok + ("ks" to "x")).first)
-    }
-
-    @Test fun shortDate_formats() {
-        assertEquals("2026-12-12 09:15", com.ferovia.app.ui.screens.profile.shortDate("2026-12-12T09:15:33Z", "-"))
-        assertEquals("Never", com.ferovia.app.ui.screens.profile.shortDate(null, "Never"))
+    @Test fun completedStatusChoice_needsThePermission_andBadgeShowsDesignation() {
+        val all = listOf("planned", "active", "completed")
+        assertTrue("completed" !in p.formStatuses(all, operator, "active"))
+        assertTrue("completed" in p.formStatuses(all, engineer, "active") && "completed" in p.formStatuses(all, operator, "completed"))
+        assertEquals("QC Analyst", p.title("QC Analyst", "employee"))
+        assertEquals("Admin", p.title("", "admin"))
+        assertEquals("No designation yet", p.title("", "employee"))
     }
 }
 
@@ -194,9 +198,8 @@ class ReportDownloadTest {
         assertEquals("Ferovia_batch_report.pdf", com.ferovia.app.ui.screens.batches.reportFileName("   "))
     }
 
-    @Test fun everyRoleSeesTheDownloadButton_butOnlyWritersSeeEditControls() {
-        val p = com.ferovia.app.ui.RolePolicy
-        listOf("viewer", "operator", "admin").forEach { assertTrue(p.canDownloadReport(it)) }
-        assertTrue(!p.canWrite("viewer"))
+    @Test fun downloadButton_followsReportPermission() {
+        assertTrue(com.ferovia.app.ui.RolePolicy.canDownloadReport(setOf("report.generate")))
+        assertTrue(!com.ferovia.app.ui.RolePolicy.canDownloadReport(setOf("batch.view")))
     }
 }

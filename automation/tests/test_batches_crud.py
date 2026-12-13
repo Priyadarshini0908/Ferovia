@@ -107,15 +107,15 @@ def test_detail_numbers(admin_app, temp_batch):
 
 @pytest.mark.tc(id="TC_CRUD_015", module=M, name="Operator edits a batch name", priority="P0", critical=True,
                 steps="Open batch -> Edit -> change name -> Save", expected="API name updated")
-def test_edit_name(operator_app, api, temp_batch):
+def test_edit_name(engineer_app, api, temp_batch):
     b = temp_batch()
-    page = _open_batches(operator_app)
+    page = _open_batches(engineer_app)
     page.search(b["batch_code"])
     page.wait_count(1)
     page.open_first()
-    d = BatchDetailPage(operator_app).wait_loaded()
+    d = BatchDetailPage(engineer_app).wait_loaded()
     d.tap(d.EDIT)
-    form = BatchFormPage(operator_app).wait_loaded()
+    form = BatchFormPage(engineer_app).wait_loaded()
     form.fill(name="Renamed By UI")
     form.save()
     page.wait_visible("batches_title_text")

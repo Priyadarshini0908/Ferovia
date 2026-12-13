@@ -6,6 +6,7 @@ from rest_framework.test import APIClient
 
 from batches.models import Batch
 from core.models import User, UserRole
+from core.testing import account
 from intelligence.models import Alert
 
 PW = "StrongPassword!123"
@@ -24,7 +25,7 @@ def _clear():
 
 
 def _client(email, role):
-    user = User.objects.create_user(email=email, password=PW, full_name=email, role=role)
+    user = User.objects.create_user(email=email, password=PW, full_name=email, **account(role))
     c = APIClient()
     tok = c.post("/api/auth/login/", {"email": email, "password": PW}, format="json").json()["access"]
     c.credentials(HTTP_AUTHORIZATION=f"Bearer {tok}")
@@ -33,12 +34,12 @@ def _client(email, role):
 
 @pytest.fixture
 def admin(db):
-    return _client("admin@sync.test", UserRole.ADMIN)
+    return _client("admin@sync.test", "admin")
 
 
 @pytest.fixture
 def operator(db):
-    return _client("op@sync.test", UserRole.OPERATOR)
+    return _client("op@sync.test", "engineer")
 
 
 def token(c):
@@ -61,7 +62,7 @@ def test_shape_and_etag(admin):
 
 
 def test_viewer_does_not_see_users_resource(db):
-    c, _ = _client("v@sync.test", UserRole.VIEWER)
+    c, _ = _client("v@sync.test", "plain")
     assert "users" not in c.get("/api/sync/").json()["resources"]
 
 
@@ -96,7 +97,7 @@ def test_batch_create_edit_delete_each_change_token_and_other_client_sees_it(adm
     assert t2 != t1
     assert web.get(f"/api/batches/{bid}/").json()["name"] == "Renamed"
 
-    assert phone.delete(f"/api/batches/{bid}/").status_code == 204
+    assert web.delete(f"/api/batches/{bid}/").status_code == 204   # only an Admin may delete
     t3 = token(web)
     assert t3 != t2
     assert web.get("/api/batches/").json()["count"] == 0
@@ -137,7 +138,7 @@ def test_role_change_by_admin_changes_users_token_and_target_profile(admin, oper
     phone, op_user = operator
     t_admin = token(web)
     t_op = token(phone)
-    r = web.patch(f"/api/auth/users/{op_user.id}/", {"role": "viewer"}, format="json")
+    r = web.patch(f"/api/auth/users/{op_user.id}/", {"role": "employee", "designation_id": None}, format="json")
     assert r.status_code == 200, r.content
     assert token(web) != t_admin       # admin's users list changed
     assert token(phone) != t_op        # the affected user's own profile/role changed

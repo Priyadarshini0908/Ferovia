@@ -8,6 +8,7 @@ from django.db.models import Count, Max
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from rest_framework import generics, status, viewsets
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -15,11 +16,13 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
-from .models import User
-from .permissions import IsAdminRole
+from .models import Designation, User
+from .permission_codes import PERMISSIONS
+from .permissions import IsAdminRole, has_code, requires
 from .serializers import (
     AdminUserSerializer,
     ChangePasswordSerializer,
+    DesignationSerializer,
     FeroviaTokenObtainPairSerializer,
     LogoutSerializer,
     ProfileUpdateSerializer,
@@ -40,7 +43,7 @@ class HealthCheckView(APIView):
 
 
 class RegisterView(generics.CreateAPIView):
-    """Register a new Viewer account and issue initial JWT pair."""
+    """Register a new Employee account (no designation yet) and issue initial JWT pair."""
 
     permission_classes = [AllowAny]
     serializer_class = RegisterSerializer
@@ -134,12 +137,56 @@ class ChangePasswordView(APIView):
 
 
 class AdminUserViewSet(viewsets.ModelViewSet):
-    """Admin-only user management endpoints."""
+    """User management (permission user.manage). Only an Admin may touch Admin accounts or change account types."""
 
-    queryset = User.objects.all().order_by("id")
+    queryset = User.objects.select_related("designation").order_by("id")
     serializer_class = AdminUserSerializer
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAuthenticated, requires(read="user.manage", write="user.manage")]
     http_method_names = ["get", "patch", "put", "delete", "head", "options"]
+
+    def _guard(self, target, data):
+        me = self.request.user
+        if me.is_admin_role:
+            return
+        if target.is_admin_role or target.pk == me.pk:
+            raise PermissionDenied("Only an Admin can change this account.")
+        if "role" in data and data["role"] != target.role:
+            raise PermissionDenied("Only an Admin can change the account type.")
+
+    def perform_update(self, serializer):
+        self._guard(serializer.instance, serializer.validated_data)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        self._guard(instance, {})
+        instance.delete()
+
+
+class PermissionListView(APIView):
+    """All permission codes with their plain-words labels (the columns of the grid)."""
+
+    permission_classes = [IsAuthenticated, requires(read="user.manage")]
+
+    def get(self, request):
+        return Response({"results": [{"code": c, "label": label} for c, label in PERMISSIONS.items()]})
+
+
+class DesignationViewSet(viewsets.ModelViewSet):
+    """Designations and their permissions. Read with user.manage; only Admins change them."""
+
+    queryset = Designation.objects.all()
+    serializer_class = DesignationSerializer
+    pagination_class = None
+
+    def get_permissions(self):
+        if self.request.method in ("GET", "HEAD", "OPTIONS"):
+            return [IsAuthenticated(), requires(read="user.manage")()]
+        return [IsAuthenticated(), IsAdminRole()]
+
+    def perform_destroy(self, instance):
+        if instance.users.exists():
+            raise ValidationError({"detail": "Reassign its users before deleting this designation."})
+        instance.delete()
 
 
 class SyncView(APIView):
@@ -176,13 +223,15 @@ class SyncView(APIView):
         unread = Alert.objects.filter(is_read=False).count()
         alerts_last = self._latest(a["last_u"], a["last_c"])
         me = request.user
+        see_users = has_code(me, "user.manage")
         resources = {
             "batches": {"count": b["n"], "last_updated": b["last"]},
             "alerts": {"count": a["n"], "unread": unread, "last_updated": alerts_last},
             **{k: {"count": v["n"], "last_updated": v["last"]} for k, v in series.items()},
-            "profile": {"last_updated": me.updated_at, "role": me.role, "active": me.is_active},
+            "profile": {"last_updated": me.updated_at, "role": me.role, "active": me.is_active,
+                        "designation": me.designation_name, "permissions": ",".join(me.permission_codes)},
         }
-        if me.role == "admin":
+        if see_users:
             u = User.objects.aggregate(n=Count("id"), last=Max("updated_at"))
             resources["users"] = {"count": u["n"], "last_updated": u["last"]}
 

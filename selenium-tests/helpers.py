@@ -10,9 +10,12 @@ BASE_URL = (os.environ.get("BASE_URL") or "https://priyadarshini0908.github.io/F
 CREDS = {
     "admin": ("admin@ferovia.local", os.environ.get("SEED_ADMIN_PASSWORD", "")),
     "operator": ("operator@ferovia.local", os.environ.get("SEED_OPERATOR_PASSWORD", "")),
-    "viewer": ("viewer@ferovia.local", os.environ.get("SEED_VIEWER_PASSWORD", "")),
+    # qc@ is seeded with the viewer secret and engineer@ with the operator secret (core seed_demo)
+    "qc": ("qc@ferovia.local", os.environ.get("SEED_VIEWER_PASSWORD", "")),
+    "engineer": ("engineer@ferovia.local", os.environ.get("SEED_OPERATOR_PASSWORD", "")),
 }
-ROLES = ["admin", "operator", "viewer"]
+ROLES = ["admin", "operator", "qc", "engineer"]                  # demo accounts: Admin + one Employee per seeded designation
+TITLE = {"admin": "admin", "operator": "process operator", "qc": "qc analyst", "engineer": "process engineer"}   # badge text (lower case)
 
 
 def _api_from_config():
@@ -102,15 +105,17 @@ def settle_page(driver, timeout=25):
 
 def go(driver, route, role=None):
     """Open a hash route as a role (None = signed out)."""
-    driver.get(BASE_URL + "?v=sel")
-    driver.execute_script("localStorage.removeItem('fa');localStorage.removeItem('fr');localStorage.removeItem('fu');")
+    # swap accounts on a same-origin page that runs no app code: a request still in flight from the previous account
+    # could otherwise refresh or clear the new session (and blacklist the cached refresh token)
+    driver.get(BASE_URL + "config.js")
+    t = None
     if role:
         t = token(role)
         if t is None:
-            import pytest; pytest.skip(f"CI secrets missing: no credentials for {role}")
-        driver.execute_script("localStorage.setItem('fa',arguments[0]);localStorage.setItem('fr',arguments[1]);localStorage.setItem('fu',arguments[2]);",
-                              t["access"], t["refresh"], json.dumps(t.get("user") or {}))
-    driver.execute_script("location.hash=arguments[0];", "#/" + route.lstrip("#/"))
+            import pytest; pytest.skip(f"no token for {role}: CI secret missing or account not seeded")
+    driver.execute_script("localStorage.removeItem('fa');localStorage.removeItem('fr');localStorage.removeItem('fu');"
+                          "if(arguments[0]){localStorage.setItem('fa',arguments[0]);localStorage.setItem('fr',arguments[1]);localStorage.setItem('fu',arguments[2]);}",
+                          t and t["access"], t and t["refresh"], json.dumps((t or {}).get("user") or {}))
     driver.get(BASE_URL + "?v=sel#/" + route.lstrip("#/"))
     settle_page(driver)
 

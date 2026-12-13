@@ -6,7 +6,7 @@ from selenium.webdriver.common.by import By
 from test_07_batch_crud_forms import PFX, _api_create, clean_after  # noqa: F401 (shared cleanup fixture)
 
 
-def _open_detail(d, role="operator"):
+def _open_detail(d, role="qc"):
     b = _api_create(); go(d, f"batches/{b['id']}", role); assert has(d, "batch_detail_code_text", 40); return b
 
 
@@ -49,21 +49,21 @@ def test_sample_numeric_validation(fresh, field, val):
     assert has(fresh, "batch_detail_sample_error_banner", 10)
 
 
-def test_viewer_has_no_sample_form(fresh):
-    _open_detail(fresh, "viewer"); assert absent(fresh, "batch_detail_sample_add_btn", 1.5)
+def test_operator_has_no_sample_form(fresh):
+    _open_detail(fresh, "operator"); assert absent(fresh, "batch_detail_sample_add_btn", 1.5)
 
 
 def test_samples_api_roundtrip_and_kpi_units():
     b = _api_create()
     for t, x, s, p in [(0, 0.2, 20, 0), (6, 1.0, 14, 0.5), (12, 3.0, 6, 3.0), (24, 4.0, 1, 7)]:
-        assert api("POST", f"api/batches/{b['id']}/samples/", "operator", json={"time_h": t, "biomass_g_l": x, "substrate_g_l": s, "product_g_l": p}).status_code == 201
-    k = api("GET", f"api/batches/{b['id']}/kpis/", "viewer").json()
+        assert api("POST", f"api/batches/{b['id']}/samples/", "qc", json={"time_h": t, "biomass_g_l": x, "substrate_g_l": s, "product_g_l": p}).status_code == 201
+    k = api("GET", f"api/batches/{b['id']}/kpis/", "qc").json()
     assert k and "null" not in str(k).lower().replace("none", "")
 
 
 def test_sample_detail_phase_label_shown(fresh):
     b = _api_create()
-    for t, x in [(0, 0.2), (4, 0.5), (8, 1.4), (12, 3.5)]: api("POST", f"api/batches/{b['id']}/samples/", "operator", json={"time_h": t, "biomass_g_l": x})
+    for t, x in [(0, 0.2), (4, 0.5), (8, 1.4), (12, 3.5)]: api("POST", f"api/batches/{b['id']}/samples/", "qc", json={"time_h": t, "biomass_g_l": x})
     go(fresh, f"batches/{b['id']}", "operator"); assert has(fresh, "batch_detail_code_text", 40)
     time.sleep(2); assert "phase" in text(fresh).lower()
 
@@ -90,12 +90,12 @@ def test_csv_import_api_rejects_non_csv():
     assert r.status_code in (400, 415)
 
 
-def test_csv_import_forbidden_for_viewer():
-    r = api("POST", "api/batches/import-csv/", "viewer", files={"file": ("x.csv", b"a,b\n1,2\n", "text/csv")}); assert r.status_code == 403
+def test_csv_import_forbidden_for_qc():
+    r = api("POST", "api/batches/import-csv/", "qc", files={"file": ("x.csv", b"a,b\n1,2\n", "text/csv")}); assert r.status_code == 403
 
 
 def test_photo_upload_button_on_detail(fresh):
-    _open_detail(fresh); assert has(fresh, "batch_detail_upload_photo_btn", 20)
+    _open_detail(fresh, "operator"); assert has(fresh, "batch_detail_upload_photo_btn", 20)
 
 
 def test_photo_upload_rejects_non_image_api():

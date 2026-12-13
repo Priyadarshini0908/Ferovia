@@ -68,7 +68,7 @@ def test_no_error_banner(admin_app):
     assert not p.exists("dashboard_error_banner")
 
 
-@pytest.mark.tc(id="TC_DASH_016", module=M, name="Viewer can see the dashboard", priority="P0", critical=True,
-                expected="KPI cards visible for viewer")
-def test_viewer_dashboard(viewer_app):
-    assert DashboardPage(viewer_app).wait_loaded().is_visible("dashboard_total_card")
+@pytest.mark.tc(id="TC_DASH_016", module=M, name="QC Analyst can see the dashboard", priority="P0", critical=True,
+                expected="KPI cards visible for QC Analyst")
+def test_qc_dashboard(qc_app):
+    assert DashboardPage(qc_app).wait_loaded().is_visible("dashboard_total_card")

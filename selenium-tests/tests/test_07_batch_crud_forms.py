@@ -1,10 +1,12 @@
 """Create / edit / search / delete batches and form validation through the real UI (test data prefix SELTEST-, removed afterwards)."""
-import time, uuid
+import os, time, uuid
 import pytest
 from helpers import *
 from selenium.webdriver.common.by import By
+from selenium.webdriver.common.keys import Keys
 
-PFX = "SELTEST-"
+# one prefix per parallel worker: a worker's cleanup must never delete batches another worker is using
+PFX = f"SELTEST-{os.environ.get('PYTEST_XDIST_WORKER', 'gw0')}-"
 
 
 def _cleanup():
@@ -95,10 +97,10 @@ def test_cancel_returns_to_list(fresh):
 @pytest.mark.critical
 def test_edit_batch_via_ui(fresh):
     b = _api_create()
-    go(fresh, f"batches/{b['id']}/edit", "operator"); assert has(fresh, "batch_form_name_input", 40)
+    go(fresh, f"batches/{b['id']}/edit", "engineer"); assert has(fresh, "batch_form_name_input", 40)
     type_into(fresh, "batch_form_name_input", "Edited by selenium"); click(fresh, "batch_form_save_btn")
     assert has(fresh, "batch_detail_name_text", 40) and "Edited by selenium" in find(fresh, "batch_detail_name_text").text
-    assert api("GET", f"api/batches/{b['id']}/", "viewer").json()["name"] == "Edited by selenium"
+    assert api("GET", f"api/batches/{b['id']}/", "qc").json()["name"] == "Edited by selenium"
 
 
 def test_search_finds_created_batch(fresh):
@@ -108,8 +110,9 @@ def test_search_finds_created_batch(fresh):
 
 
 def test_search_no_match_shows_empty_list(fresh):
-    go(fresh, "batches", "operator"); type_into(fresh, "batches_search_input", "ZZZ-no-such-batch-" + uuid.uuid4().hex)
-    assert wait(fresh, 30).until(lambda d: not d.find_elements(By.CSS_SELECTOR, '[data-testid$="_card"]'))
+    go(fresh, "batches", "operator"); assert has(fresh, "batches_list", 40)
+    type_into(fresh, "batches_search_input", "ZZZ-no-such-batch-" + uuid.uuid4().hex + Keys.ENTER)   # the web list searches on Enter
+    assert has(fresh, "batches_empty_text", 30)
 
 
 @pytest.mark.parametrize("q", ["'; DROP TABLE batches;--", "<script>alert(1)</script>", "%", "😀"])
@@ -127,7 +130,7 @@ def test_clear_filters_button(fresh):
 
 
 def test_pagination_controls_enabled_state(fresh):
-    go(fresh, "batches", "viewer"); assert has(fresh, "batches_prev_btn", 40) and not find(fresh, "batches_prev_btn").is_enabled()
+    go(fresh, "batches", "qc"); assert has(fresh, "batches_prev_btn", 40) and not find(fresh, "batches_prev_btn").is_enabled()
 
 
 @pytest.mark.critical

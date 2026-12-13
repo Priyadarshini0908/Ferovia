@@ -17,7 +17,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.permissions import IsAdminRole, IsOperatorOrAdmin, IsOperatorOrAdminForWrite
+from core.permissions import check_code, requires
 
 from . import science
 from .models import Batch, BatchStatus, KineticFit, Organism, Reading, ReadingSource, Sample
@@ -58,7 +58,11 @@ class BatchViewSet(viewsets.ModelViewSet):
     """CRUD viewset for fermentation batches with search, filters, and role permissions."""
 
     serializer_class = BatchSerializer
-    permission_classes = [IsAuthenticated, IsOperatorOrAdminForWrite]
+
+    def get_permissions(self):
+        write = {"create": ("batch.create",), "destroy": ("batch.delete",)}.get(
+            self.action, ("batch.edit_setpoints", "batch.complete", "batch.reopen"))
+        return [IsAuthenticated(), requires(read="batch.view", any_of=write)()]
 
     def get_queryset(self):
         queryset = Batch.objects.select_related("created_by").all()
@@ -102,13 +106,30 @@ class BatchViewSet(viewsets.ModelViewSet):
         return queryset
 
     def perform_create(self, serializer):
+        if serializer.validated_data.get("status") == BatchStatus.COMPLETED:
+            check_code(self.request.user, "batch.complete")
         serializer.save(created_by=self.request.user)
+
+    def perform_update(self, serializer):
+        """Each kind of change needs its own permission: complete, reopen, or edit (everything else)."""
+        batch, data = serializer.instance, serializer.validated_data
+        old, new = batch.status, data.get("status", batch.status)
+        if new != old:
+            if new == BatchStatus.COMPLETED:
+                check_code(self.request.user, "batch.complete")
+            elif old == BatchStatus.COMPLETED:
+                check_code(self.request.user, "batch.reopen")
+            else:
+                check_code(self.request.user, "batch.edit_setpoints")
+        if any(getattr(batch, k) != v for k, v in data.items() if k != "status"):
+            check_code(self.request.user, "batch.edit_setpoints")
+        serializer.save()
 
 
 class DashboardSummaryView(APIView):
     """Aggregate fermentation KPIs and chart series for the dashboard."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, requires(read="batch.view")]
 
     def get(self, request):
         batches = Batch.objects.all()
@@ -163,9 +184,9 @@ class DashboardSummaryView(APIView):
 
 
 class BatchPhotoUploadView(APIView):
-    """Upload and validate a batch photo (Operator/Admin only)."""
+    """Upload and validate a batch photo."""
 
-    permission_classes = [IsAuthenticated, IsOperatorOrAdmin]
+    permission_classes = [IsAuthenticated, requires(any_of=("batch.create", "batch.edit_setpoints"))]
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request, pk: int):
@@ -191,9 +212,9 @@ def _float_or_zero(v) -> float:
 
 
 class BatchCsvImportView(APIView):
-    """Import fermentation batches from a validated CSV file (Operator/Admin only)."""
+    """Import fermentation batches from a validated CSV file."""
 
-    permission_classes = [IsAuthenticated, IsOperatorOrAdmin]
+    permission_classes = [IsAuthenticated, requires(write="batch.create")]
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request):
@@ -204,6 +225,8 @@ class BatchCsvImportView(APIView):
 
         with transaction.atomic():
             for idx, row in enumerate(rows, start=2):
+                if str(row.get("status", "")).strip().lower() == BatchStatus.COMPLETED:
+                    check_code(request.user, "batch.complete")
                 imported_product = _float_or_zero(row.pop("product_yield", 0))
                 serializer = BatchSerializer(data=row)
                 if serializer.is_valid():
@@ -282,7 +305,6 @@ def _after_sample_change(batch: Batch) -> None:
 class _SeriesView(APIView):
     """List (all roles) or add (Operator/Admin) rows of a per-batch series; POST takes one object or a list of up to 500."""
 
-    permission_classes = [IsAuthenticated, IsOperatorOrAdminForWrite]
     serializer_class = None
     model = None
     related = ""
@@ -319,19 +341,21 @@ class _SeriesView(APIView):
 
 
 class BatchReadingsView(_SeriesView):
+    permission_classes = [IsAuthenticated, requires(read="batch.view", write="reading.add")]
     serializer_class = ReadingSerializer
     related = "online_readings"
 
 
 class BatchSamplesView(_SeriesView):
+    permission_classes = [IsAuthenticated, requires(read="batch.view", write="sample.manage")]
     serializer_class = SampleSerializer
     related = "samples"
 
 
 class BatchSampleDetailView(APIView):
-    """Read (all roles), edit or delete (Operator/Admin only, enforced here on the server) one sample of a batch."""
+    """Read (batch.view), edit or delete (sample.manage, enforced here on the server) one sample of a batch."""
 
-    permission_classes = [IsAuthenticated, IsOperatorOrAdminForWrite]
+    permission_classes = [IsAuthenticated, requires(read="batch.view", write="sample.manage")]
     serializer_class = SampleSerializer
 
     def _get(self, pk, sid):
@@ -368,7 +392,6 @@ class BatchSampleDetailView(APIView):
 
 
 class _SeriesCsvView(APIView):
-    permission_classes = [IsAuthenticated, IsOperatorOrAdmin]
     parser_classes = [MultiPartParser, FormParser]
     serializer_class = None
     model = None
@@ -400,6 +423,7 @@ class _SeriesCsvView(APIView):
 
 
 class BatchReadingsCsvImportView(_SeriesCsvView):
+    permission_classes = [IsAuthenticated, requires(write="reading.add")]
     """CSV columns: time_h, temperature_c, ph, do_pct (and optional agitation_rpm). All-or-nothing."""
 
     serializer_class = ReadingSerializer
@@ -409,6 +433,7 @@ class BatchReadingsCsvImportView(_SeriesCsvView):
 
 
 class BatchSamplesCsvImportView(_SeriesCsvView):
+    permission_classes = [IsAuthenticated, requires(write="sample.manage")]
     """CSV columns: time_h plus any of biomass_g_l, od600, substrate_g_l, product_g_l, biomass_method, method_note. All-or-nothing."""
 
     serializer_class = SampleSerializer
@@ -417,7 +442,7 @@ class BatchSamplesCsvImportView(_SeriesCsvView):
 
 
 class OrganismViewSet(viewsets.ModelViewSet):
-    """Organism presets: everyone reads, only Admin edits."""
+    """Organism presets: everyone reads, organism.manage edits."""
 
     queryset = Organism.objects.all()
     serializer_class = OrganismSerializer
@@ -425,13 +450,13 @@ class OrganismViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.request.method in ("GET", "HEAD", "OPTIONS"):
             return [IsAuthenticated()]
-        return [IsAuthenticated(), IsAdminRole()]
+        return [IsAuthenticated(), requires(write="organism.manage")()]
 
 
 class BatchFitsView(APIView):
     """Kinetic fits of a batch (read-only; produced by the fitting service)."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, requires(read="batch.view")]
 
     def get(self, request, pk: int):
         batch = get_object_or_404(Batch, pk=pk)
@@ -448,7 +473,7 @@ def _batch_science(batch: Batch, points: list[science.Point]) -> dict:
 class BatchKpiView(APIView):
     """Yield KPIs (with units), % time in spec and setpoint deviation computed from one batch's readings."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, requires(read="batch.view")]
 
     def get(self, request, pk: int):
         batch = get_object_or_404(Batch, pk=pk)
@@ -489,7 +514,7 @@ def best_past_batch(batches, exclude_id=None):
 class BatchGoldenCompareView(APIView):
     """Biomass X (g/L) trajectory of this batch over the best past completed batch of the same organism (highest titre)."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, requires(read="batch.view")]
 
     def get(self, request, pk: int):
         batch = get_object_or_404(Batch.objects.select_related("organism_ref"), pk=pk)
@@ -521,7 +546,7 @@ class DashboardAnalyticsView(APIView):
     ?variable= one of temperature, ph, dissolved_oxygen, od600, glucose_g_l, product_g_l (default product_g_l).
     """
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, requires(read="batch.view")]
 
     def get(self, request):
         variable = request.query_params.get("variable", "product_g_l").strip() or "product_g_l"
@@ -604,7 +629,7 @@ class BatchReportView(APIView):
     Content negotiation is skipped: the success response is a plain HttpResponse (application/pdf), only errors
     (401/403/404) are rendered as JSON, and neither depends on the Accept header."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, requires(read="report.generate")]
     content_negotiation_class = IgnoreClientContentNegotiation
     renderer_classes = [JSONRenderer]
 

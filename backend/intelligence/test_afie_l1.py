@@ -7,7 +7,8 @@ from rest_framework.test import APIClient
 
 from batches import phases
 from batches.models import Batch, Organism, Reading, Sample
-from core.models import User, UserRole
+from core.models import User
+from core.testing import account, UserRole
 from intelligence import afie_l1
 from intelligence.models import Alert
 
@@ -15,7 +16,7 @@ PW = "AfiePass!123456"
 
 
 def _client(role):
-    User.objects.create_user(email=f"{role}@afie.test", password=PW, full_name=role, role=role)
+    User.objects.create_user(email=f"{role}@afie.test", password=PW, full_name=role, **account(role))
     c = APIClient()
     tok = c.post("/api/auth/login/", {"email": f"{role}@afie.test", "password": PW}, format="json").json()["access"]
     c.credentials(HTTP_AUTHORIZATION=f"Bearer {tok}")
@@ -165,7 +166,7 @@ def test_level_never_downgrades_inside_one_episode():
 # ---------------- API ----------------
 @pytest.mark.django_db
 def test_api_evaluate_batch_and_auto_run_on_new_readings():
-    op, viewer = _client("operator"), _client("viewer")
+    op, viewer = _client("engineer"), _client("qc")
     b = mk("API1")
     r = op.post(f"/api/batches/{b.id}/readings/", [{"time_h": 0, "temperature_c": 33, "ph": 5.5, "do_pct": 60}], format="json")
     assert r.status_code == 201

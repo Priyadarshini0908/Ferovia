@@ -7,9 +7,10 @@ M = "Authorization"
 
 
 @pytest.mark.parametrize("role,expected", [
-    case("TC_AUTHZ_001", M, "Admin profile shows ADMIN role", "admin", "ADMIN", priority="P0", critical=True),
-    case("TC_AUTHZ_002", M, "Operator profile shows OPERATOR role", "operator", "OPERATOR", priority="P0", critical=True),
-    case("TC_AUTHZ_003", M, "Viewer profile shows VIEWER role", "viewer", "VIEWER", priority="P0", critical=True),
+    case("TC_AUTHZ_001", M, "Admin profile shows ADMIN badge", "admin", "ADMIN", priority="P0", critical=True),
+    case("TC_AUTHZ_002", M, "Operator profile shows PROCESS OPERATOR", "operator", "PROCESS OPERATOR", priority="P0", critical=True),
+    case("TC_AUTHZ_003", M, "QC profile shows QC ANALYST", "qc", "QC ANALYST", priority="P0", critical=True),
+    case("TC_AUTHZ_030", M, "Engineer profile shows PROCESS ENGINEER", "engineer", "PROCESS ENGINEER", priority="P0", critical=True),
 ])
 def test_role_badge(login_as, role, expected):
     app = login_as(role)
@@ -21,7 +22,8 @@ def test_role_badge(login_as, role, expected):
 @pytest.mark.parametrize("role,can_add", [
     case("TC_AUTHZ_004", M, "Admin sees Add batch button", "admin", True, priority="P0", critical=True),
     case("TC_AUTHZ_005", M, "Operator sees Add batch button", "operator", True, priority="P0", critical=True),
-    case("TC_AUTHZ_006", M, "Viewer does NOT see Add batch button", "viewer", False, priority="P0", critical=True),
+    case("TC_AUTHZ_006", M, "QC Analyst does NOT see Add batch button", "qc", False, priority="P0", critical=True),
+    case("TC_AUTHZ_031", M, "Engineer sees Add batch button", "engineer", True, priority="P0", critical=True),
 ])
 def test_add_button_by_role(login_as, role, can_add):
     app = login_as(role)
@@ -33,7 +35,7 @@ def test_add_button_by_role(login_as, role, can_add):
 @pytest.mark.parametrize("role,can_import", [
     case("TC_AUTHZ_007", M, "Admin sees CSV import", "admin", True, priority="P1"),
     case("TC_AUTHZ_008", M, "Operator sees CSV import", "operator", True, priority="P1"),
-    case("TC_AUTHZ_009", M, "Viewer does NOT see CSV import", "viewer", False, priority="P1"),
+    case("TC_AUTHZ_009", M, "QC Analyst does NOT see CSV import", "qc", False, priority="P1"),
 ])
 def test_import_by_role(login_as, role, can_import):
     app = login_as(role)
@@ -42,24 +44,26 @@ def test_import_by_role(login_as, role, can_import):
     assert page.is_visible(page.IMPORT_CSV, 4) is can_import
 
 
-@pytest.mark.parametrize("role,can_edit", [
-    case("TC_AUTHZ_010", M, "Admin sees Edit/Delete/Upload on detail", "admin", True, priority="P0", critical=True),
-    case("TC_AUTHZ_011", M, "Operator sees Edit/Delete/Upload on detail", "operator", True, priority="P0", critical=True),
-    case("TC_AUTHZ_012", M, "Viewer sees NO Edit/Delete/Upload on detail", "viewer", False, priority="P0", critical=True),
+@pytest.mark.parametrize("role,edit,delete,upload", [
+    case("TC_AUTHZ_010", M, "Admin sees Edit, Delete and Upload", "admin", True, True, True, priority="P0", critical=True),
+    case("TC_AUTHZ_011", M, "Operator sees Upload but no Edit/Delete", "operator", False, False, True, priority="P0", critical=True),
+    case("TC_AUTHZ_012", M, "QC Analyst sees no Edit/Delete/Upload", "qc", False, False, False, priority="P0", critical=True),
+    case("TC_AUTHZ_032", M, "Engineer sees Edit and Upload but no Delete", "engineer", True, False, True, priority="P0", critical=True),
 ])
-def test_detail_actions_by_role(login_as, role, can_edit):
+def test_detail_actions_by_role(login_as, role, edit, delete, upload):
     app = login_as(role)
     NavBar(app).go("batches")
     BatchesPage(app).wait_loaded().open_first()
     d = BatchDetailPage(app).wait_loaded()
-    for tag in (d.EDIT, d.DELETE, d.UPLOAD):
-        assert d.is_visible(tag, 3) is can_edit, tag
+    for tag, expected in ((d.EDIT, edit), (d.DELETE, delete), (d.UPLOAD, upload)):
+        assert d.is_visible(tag, 3) is expected, tag
 
 
 @pytest.mark.parametrize("role,sees_admin", [
     case("TC_AUTHZ_013", M, "Admin sees user-management card", "admin", True, priority="P0", critical=True),
     case("TC_AUTHZ_014", M, "Operator does not see user-management", "operator", False, priority="P0", critical=True),
-    case("TC_AUTHZ_015", M, "Viewer does not see user-management", "viewer", False, priority="P0", critical=True),
+    case("TC_AUTHZ_015", M, "QC Analyst does not see user-management", "qc", False, priority="P0", critical=True),
+    case("TC_AUTHZ_033", M, "Engineer does not see user-management", "engineer", False, priority="P0", critical=True),
 ])
 def test_admin_card_by_role(login_as, role, sees_admin):
     app = login_as(role)
@@ -68,13 +72,12 @@ def test_admin_card_by_role(login_as, role, sees_admin):
     assert nav.is_visible("profile_admin_users_card", 8) is sees_admin
 
 
-@pytest.mark.tc(id="TC_AUTHZ_016", module=M, name="Viewer has no mark-read buttons on alerts", priority="P0", critical=True,
-                expected="No mark_read buttons displayed")
-def test_viewer_no_mark_read(viewer_app):
-    nav = NavBar(viewer_app)
+@pytest.mark.tc(id="TC_AUTHZ_016", module=M, name="QC Analyst has no AFIE tab (no ai.recommend)", priority="P0", critical=True,
+                expected="nav_afie_tab absent")
+def test_qc_has_no_afie_tab(qc_app):
+    nav = NavBar(qc_app)
     nav.go("alerts")
-    nav.wait_visible("alerts_title_text")
-    assert not nav.exists("alerts_item_0_mark_read_btn")
+    assert not nav.exists("nav_afie_tab")
 
 
 @pytest.mark.tc(id="TC_AUTHZ_017", module=M, name="Operator sees mark-read for unread alert", priority="P0", critical=True,

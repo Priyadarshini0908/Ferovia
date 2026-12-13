@@ -35,15 +35,15 @@ def test_register_success(fresh_app, reg):
     assert NavBar(fresh_app).visible()
 
 
-@pytest.mark.tc(id="TC_REG_003", module=M, name="Self-registered user is always a Viewer", priority="P0", critical=True,
-                steps="Register; open Profile", expected="Role badge VIEWER")
-def test_registered_role_is_viewer(fresh_app, reg):
+@pytest.mark.tc(id="TC_REG_003", module=M, name="Self-registered user has no designation (view-only)", priority="P0", critical=True,
+                steps="Register; open Profile", expected="Badge NO DESIGNATION YET")
+def test_registered_has_no_designation(fresh_app, reg):
     reg.fill("Role Check", _email(), "QA Org", "Passw0rd!234", "Passw0rd!234")
     reg.submit()
     DashboardPage(fresh_app).wait_loaded()
     nav = NavBar(fresh_app)
     nav.go("profile")
-    assert nav.wait_visible("profile_role_text").text.strip().upper() == "VIEWER"
+    assert nav.wait_visible("profile_role_text").text.strip().upper() == "NO DESIGNATION YET"
 
 
 @pytest.mark.parametrize("name,email,pw,confirm,fragment", [

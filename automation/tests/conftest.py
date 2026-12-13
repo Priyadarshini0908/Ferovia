@@ -80,8 +80,13 @@ def operator_app(login_as):
 
 
 @pytest.fixture
-def viewer_app(login_as):
-    return login_as("viewer")
+def qc_app(login_as):
+    return login_as("qc")
+
+
+@pytest.fixture
+def engineer_app(login_as):
+    return login_as("engineer")
 
 
 @pytest.fixture(scope="session")

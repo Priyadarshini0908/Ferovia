@@ -192,6 +192,7 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "AI-powered fermentation monitoring, Digital Twin, AFIE, and batch management API.",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "REDOC_DIST": "https://cdn.jsdelivr.net/npm/redoc@2.1.5",   # pinned: redoc@latest ships a bundle browsers cannot run
 }
 
 # Anthropic AI settings (used in Phase 2)

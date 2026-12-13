@@ -12,8 +12,8 @@ M = "Authentication"
          steps="Enter admin credentials; tap Sign in", expected="Dashboard visible"),
     case("TC_AUTH_002", M, "Valid operator login reaches dashboard", "operator", priority="P0", critical=True,
          steps="Enter operator credentials; tap Sign in", expected="Dashboard visible"),
-    case("TC_AUTH_003", M, "Valid viewer login reaches dashboard", "viewer", priority="P0", critical=True,
-         steps="Enter viewer credentials; tap Sign in", expected="Dashboard visible"),
+    case("TC_AUTH_003", M, "Valid QC Analyst login reaches dashboard", "qc", priority="P0", critical=True,
+         steps="Enter QC Analyst credentials; tap Sign in", expected="Dashboard visible"),
 ])
 def test_valid_login(fresh_app, role):
     email, pw = settings.creds(role)
@@ -190,8 +190,8 @@ def test_double_tap_submit(fresh_app):
 
 
 @pytest.mark.tc(id="TC_AUTH_030", module=M, name="Wrong role password for another account rejected", priority="P1",
-                steps="Admin email with viewer password", expected="Rejected")
+                steps="Admin email with another password", expected="Rejected")
 def test_cross_account_password(fresh_app):
     p = LoginPage(fresh_app)
-    p.login(settings.creds("admin")[0], settings.creds("viewer")[1] + "x")
+    p.login(settings.creds("admin")[0], settings.creds("qc")[1] + "x")
     assert p.is_login_screen()

@@ -1,5 +1,8 @@
 package com.ferovia.app.data.repository
 
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.MediaType.Companion.toMediaType
+import com.google.gson.Gson
 import com.ferovia.app.data.local.TokenDataStore
 import com.ferovia.app.data.local.UserSession
 import com.ferovia.app.data.remote.FeroviaApiService
@@ -143,6 +146,29 @@ class AuthRepository @Inject constructor(
             ApiResult.Error(e.localizedMessage ?: "Network error listing users.")
         }
     }
+
+    private fun jsonBody(json: String) = json.toRequestBody("application/json".toMediaType())
+
+    private suspend fun <T> adminCall(fallback: String, block: suspend () -> retrofit2.Response<T>): ApiResult<T> =
+        try {
+            val resp = block()
+            val body = resp.body()
+            if (resp.isSuccessful && body != null) ApiResult.Success(body) else ApiResult.Error(parseError(resp, fallback), resp.code())
+        } catch (e: Exception) {
+            ApiResult.Error(e.localizedMessage ?: fallback)
+        }
+
+    suspend fun permissionList() = adminCall("Unable to load permissions.") { api.permissions() }
+    suspend fun designations() = adminCall("Unable to load designations.") { api.designations() }
+    suspend fun addDesignation(name: String) =
+        adminCall("Unable to add the designation.") { api.addDesignation(jsonBody(Gson().toJson(mapOf("name" to name, "permissions" to listOf("batch.view"))))) }
+    suspend fun renameDesignation(id: Int, name: String) =
+        adminCall("Unable to rename the designation.") { api.saveDesignation(id, jsonBody(Gson().toJson(mapOf("name" to name)))) }
+    suspend fun saveDesignationPermissions(id: Int, codes: List<String>) =
+        adminCall("Unable to save the permissions.") { api.saveDesignation(id, jsonBody(Gson().toJson(mapOf("permissions" to codes)))) }
+    /** designationId null clears the designation (sent as an explicit JSON null). */
+    suspend fun assignDesignation(userId: Int, designationId: Int?) =
+        adminCall("Unable to save the designation.") { api.updateUserRaw(userId, jsonBody("{\"designation_id\":${designationId ?: "null"}}")) }
 
     suspend fun updateEmployeeId(userId: Int, employeeId: String): ApiResult<UserDto> {
         return try {

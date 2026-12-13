@@ -43,7 +43,7 @@ def test_refresh_token_rotates_access():
 
 
 def test_logout_api_accepts_refresh_token():
-    t = token("viewer")
+    t = token("qc")
     if not t: pytest.skip("CI secrets missing")
     assert api("POST", "api/auth/refresh/", json={"refresh": "garbage"}).status_code == 401
 
@@ -75,7 +75,7 @@ def test_regression_no_null_or_object_text(fresh, role, route):
 
 
 def test_regression_afie_no_invented_gain(fresh):
-    go(fresh, "afie", "operator"); click(fresh, "afie_evaluate_btn"); time.sleep(4)
+    go(fresh, "afie", "engineer"); click(fresh, "afie_evaluate_btn"); time.sleep(4)
     assert "[object HTMLDivElement]" not in text(fresh) and "Predicted gain: 10%" not in text(fresh)
 
 
@@ -87,4 +87,4 @@ def test_regression_batch_detail_no_stray_null(fresh, role):
 
 
 def test_regression_dashboard_has_no_nan_values(fresh):
-    go(fresh, "dashboard", "viewer"); time.sleep(4); assert "NaN" not in text(fresh)
+    go(fresh, "dashboard", "qc"); time.sleep(4); assert "NaN" not in text(fresh)

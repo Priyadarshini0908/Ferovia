@@ -49,14 +49,14 @@ def test_background_resume(admin_app):
 
 
 @pytest.mark.tc(id="TC_SESS_005", module=M, name="Role is retained across restart", priority="P1",
-                expected="Viewer still has no Add button after restart")
-def test_role_retained(viewer_app):
-    _restart(viewer_app)
-    nav = NavBar(viewer_app)
-    DashboardPage(viewer_app).wait_loaded()
+                expected="QC Analyst still has no Add button after restart")
+def test_role_retained(qc_app):
+    _restart(qc_app)
+    nav = NavBar(qc_app)
+    DashboardPage(qc_app).wait_loaded()
     nav.go("batches")
     from automation.pages.screens import BatchesPage
-    page = BatchesPage(viewer_app).wait_loaded()
+    page = BatchesPage(qc_app).wait_loaded()
     assert not page.is_visible(page.ADD, 3)
 
 

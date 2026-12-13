@@ -126,6 +126,9 @@ class FeroviaRepository @Inject constructor(
     suspend fun createBatch(b: BatchRequest) = call("Failed to create batch.") { api.createBatch(b) }
     suspend fun updateBatch(id: Int, b: BatchRequest) = call("Failed to update batch.") { api.updateBatch(id, b) }
 
+    suspend fun setBatchStatus(id: Int, status: String) =
+        call("Failed to change the status.") { api.patchBatch(id, "{\"status\":\"$status\"}".toRequestBody("application/json".toMediaType())) }
+
     suspend fun updateSample(id: Int, sid: Int, json: String) =
         call("Failed to save sample.") { api.updateSample(id, sid, json.toRequestBody("application/json".toMediaType())) }
 

@@ -10,6 +10,7 @@ from rest_framework.test import APIClient
 
 from batches.models import Batch, BatchStatus
 from core.models import User, UserRole
+from core.testing import account
 from intelligence.models import Alert, AlertCategory, AlertSeverity
 
 
@@ -25,7 +26,7 @@ def intel_users(db):
             email="i_operator@test.local",
             password="StrongPassword!123",
             full_name="Intel Operator",
-            role=UserRole.OPERATOR,
+            **account("engineer"),
         ),
         "admin": User.objects.create_user(
             email="i_admin@test.local",
@@ -37,7 +38,7 @@ def intel_users(db):
             email="i_viewer@test.local",
             password="StrongPassword!123",
             full_name="Intel Viewer",
-            role=UserRole.VIEWER,
+            **account("qc"),
         ),
     }
 
@@ -157,7 +158,9 @@ def test_alerts_list_filter_unread_and_mark_read(api_client, intel_users, test_b
     assert unread_resp.status_code == status.HTTP_200_OK
     assert unread_resp.data["unread_count"] == 1
 
-    # Viewer cannot mark read
+    # An employee without a designation cannot mark read
+    plain = User.objects.create_user(email="i_plain@test.local", password="StrongPassword!123", full_name="Plain", **account("plain"))
+    api_client.force_authenticate(user=plain)
     assert (
         api_client.post(reverse("alert-mark-read", args=[a1.id])).status_code
         == status.HTTP_403_FORBIDDEN

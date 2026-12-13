@@ -18,12 +18,48 @@ This repository is structured to satisfy three QA & Engineering evaluation brief
 Scan with the phone camera, or open
 `https://github.com/Priyadarshini0908/Ferovia/releases/latest/download/ferovia.apk`.
 The APK talks to the live backend `https://ferovia-backend-knl6.onrender.com/` (free tier: the first request after idle takes ~30-60 s).
-Android will ask to allow "Install unknown apps" for the browser. Demo logins: see `docs/RENDER_DEPLOY.md` (accounts `admin@`, `operator@`, `viewer@ferovia.local`).
+Android will ask to allow "Install unknown apps" for the browser. Demo logins: see `docs/RENDER_DEPLOY.md` (accounts `admin@`, `operator@`, `qc@`, `engineer@ferovia.local`; see [Accounts and permissions](#accounts-and-permissions)).
 The link only works for people who can see the repository: the repo must be **public** (see `docs/RELEASE.md`).
 
 ## Web version
 
 Browser client (same backend, same navy theme): https://priyadarshini0908.github.io/Ferovia/ - source in `web/`. Needs `CORS_ALLOWED_ORIGINS=https://priyadarshini0908.github.io` on Render (`docs/RENDER_DEPLOY.md`). Test reports: https://priyadarshini0908.github.io/Ferovia/reports/
+
+## Accounts and permissions
+
+There are two account types: **Admin** and **Employee**. An Admin has every permission. An Employee has the permissions of their **designation**; with no designation (a new self-registration) they can only view batches. Admins edit designations under *Admin settings -> Roles & permissions* and assign them in the Users list. The server checks the permission code on every request (403 otherwise); the apps show only the controls the signed-in user's codes allow. There is no Viewer role.
+
+| Permission | What it allows | Admin | Process Operator | QC Analyst | Process Engineer |
+|---|---|---|---|---|---|
+| `batch.view` | View the dashboard, batches, samples, KPIs and alerts | yes | yes | yes | yes |
+| `batch.create` | Create batches (also CSV import and photos) | yes | yes | - | yes |
+| `batch.edit_setpoints` | Edit batch details and setpoints, start, pause or abort | yes | - | - | yes |
+| `batch.complete` | Mark a batch Completed | yes | - | yes | yes |
+| `batch.reopen` | Reopen a Completed batch | yes | - | - | yes |
+| `batch.delete` | Delete batches | yes | - | - | - |
+| `reading.add` | Add sensor readings (manual and CSV) | yes | yes | - | yes |
+| `sample.manage` | Add, edit and delete samples | yes | - | yes | yes |
+| `alert.acknowledge` | Acknowledge alerts | yes | yes | yes | yes |
+| `simulator.run` | Run the Kinetic Simulator | yes | yes | yes | yes |
+| `ai.recommend` | Run AFIE evaluations and AI recommendations | yes | - | - | yes |
+| `report.generate` | Download batch reports (PDF) | yes | yes | yes | yes |
+| `device.view` | View devices | yes | yes | - | yes |
+| `device.manage` | Manage devices | yes | - | - | - |
+| `organism.manage` | Edit organism presets | yes | - | - | - |
+| `user.manage` | Manage users and their designations | yes | - | - | - |
+
+`device.view` / `device.manage` are defined for later use: there are no device screens or endpoints yet.
+
+Demo accounts created by `seed_demo` (passwords come from environment variables, never from the repository):
+
+| Login | Account / designation | Password variable |
+|---|---|---|
+| `admin@ferovia.local` | Admin | `SEED_ADMIN_PASSWORD` |
+| `operator@ferovia.local` | Employee, Process Operator | `SEED_OPERATOR_PASSWORD` |
+| `qc@ferovia.local` | Employee, QC Analyst | `SEED_VIEWER_PASSWORD` (name kept so existing secrets keep working) |
+| `engineer@ferovia.local` | Employee, Process Engineer | `SEED_OPERATOR_PASSWORD` |
+
+Upgrading an older database: the migration keeps Admins, turns `operator` into Employee / Process Operator and the demo `viewer@ferovia.local` into Employee / QC Analyst. **Every other former viewer becomes an Employee with no designation (view-only)**, so nobody gains write access until an Admin assigns a designation.
 
 ## Locked Tech Stack
 

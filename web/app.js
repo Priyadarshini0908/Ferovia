@@ -34,11 +34,14 @@
     set(a, r, u) { localStorage.setItem("fa", a); if (r) localStorage.setItem("fr", r); if (u) localStorage.setItem("fu", JSON.stringify(u)); },
     clear() { ["fa", "fr", "fu"].forEach((k) => localStorage.removeItem(k)); },
   };
-  const canWrite = () => ["admin", "operator"].includes((store.user || {}).role);
-  const isAdmin = () => (store.user || {}).role === "admin";
-  const isViewer = () => !canWrite();
-  const ROLE_COLORS = { admin: "#A78BFA", operator: "#2DD4BF", viewer: "#38BDF8" };
-  const roleBadge = (role, id) => h("span", { class: "chip", style: `--c:${ROLE_COLORS[role] || "#94A3B8"}`, ...T(id) }, String(role || "").toUpperCase());
+  // Every button is shown or hidden from the user's permission codes (the server enforces the same codes).
+  const perms = () => (store.user || {}).permissions || [];
+  const can = (code) => perms().includes(code);
+  const viewOnly = () => !perms().some((p) => p !== "batch.view" && p !== "device.view");
+  const designationOf = (u) => (u || {}).designation || ((u || {}).role === "admin" ? "Admin" : "No designation yet");
+  const roleBadge = (u, id) => h("span", { class: "chip", style: `--c:${(u || {}).role === "admin" ? "#A78BFA" : (u || {}).designation ? "#2DD4BF" : "#38BDF8"}`, ...T(id) }, designationOf(u).toUpperCase());
+  /* Keep the stored account (and so the buttons) in step with what an Admin changed. */
+  const rememberUser = (u) => { if (u && !(store.user && store.user.id !== u.id)) store.set(store.access, null, Object.assign({}, store.user, { full_name: u.full_name, role: u.role, designation: u.designation, permissions: u.permissions })); };
   const fmtDate = (v) => (v ? new Date(v).toLocaleString() : "Never");
 
   function errMsg(data, status) {
@@ -78,9 +81,14 @@
     changePassword: (b) => raw("api/auth/change-password/", { method: "POST", json: b }),
     users: () => raw("api/auth/users/"),
     setRole: (id, role) => raw(`api/auth/users/${id}/`, { method: "PATCH", json: { role } }),
+    permissionList: () => raw("api/auth/permissions/"),
+    designations: () => raw("api/auth/designations/"),
+    addDesignation: (b) => raw("api/auth/designations/", { method: "POST", json: b }),
+    saveDesignation: (id, b) => raw(`api/auth/designations/${id}/`, { method: "PATCH", json: b }),
     dashboard: () => raw("api/dashboard/summary/"),
     batches: (p) => raw("api/batches/?" + new URLSearchParams(Object.entries(p).filter(([, v]) => v !== "" && v != null))),
     batch: (id) => raw(`api/batches/${id}/`),
+    patchBatch: (id, b) => raw(`api/batches/${id}/`, { method: "PATCH", json: b }),
     saveBatch: (id, b) => raw(id ? `api/batches/${id}/` : "api/batches/", { method: id ? "PUT" : "POST", json: b }),
     delBatch: (id) => raw(`api/batches/${id}/`, { method: "DELETE" }),
     photo: (id, f) => { const fd = new FormData(); fd.append("photo", f); return raw(`api/batches/${id}/upload-photo/`, { method: "POST", body: fd }); },
@@ -274,10 +282,10 @@
   function shell(active, ...content) {
     const tabs = [["dashboard", "Dashboard", "nav_dashboard_tab"], ["batches", "Batches", "nav_batches_tab"], ["twin", "Simulator", "nav_digital_twin_tab"],
       ["afie", "AFIE & AI", "nav_afie_tab"], ["alerts", "Alerts", "nav_alerts_tab"], ["profile", "Profile", "nav_profile_tab"]];
-    const nav = h("nav", { class: "nav", "aria-label": "Main" }, tabs.filter(([r]) => !(r === "afie" && isViewer())).map(([r, label, id]) =>
+    const nav = h("nav", { class: "nav", "aria-label": "Main" }, tabs.filter(([r]) => !((r === "afie" && !can("ai.recommend")) || (r === "twin" && !can("simulator.run")))).map(([r, label, id]) =>
       h("button", { class: r === active ? "active" : "", "aria-label": label, ...T(id), onclick: () => { location.hash = "#/" + r; } }, svgIcon(ICONS[r]), h("span", { class: "lbl" }, label),
         r === "alerts" && unread > 0 ? h("span", { class: "badge", ...T("nav_alerts_badge_text") }, unread > 99 ? "99+" : unread) : null)));
-    root.replaceChildren(nav, h("main", { class: "shell" }, topbar(), isViewer() ? h("div", { class: "readonly", ...T("readonly_banner_text") }, "Read-only access: you can view data and run the simulator, but not create, edit or delete.") : null, ...content));
+    root.replaceChildren(nav, h("main", { class: "shell" }, topbar(), viewOnly() ? h("div", { class: "readonly", ...T("readonly_banner_text") }, "View-only access: you can view data but not change anything. An Admin assigns your designation.") : null, ...content));
     renderSync();
   }
   // quiet=true (live refresh): keep the current content on screen, swap it only when fresh data arrived.
@@ -398,10 +406,10 @@
     const host = h("div");
     const me = store.user || {}, mineBox = h("div");
     shell("dashboard", h("h1", T("dashboard_title_text"), "Dashboard"),
-      h("div", { class: "row", style: "margin-bottom:8px", ...T("dashboard_signed_in_row") }, h("span", { class: "muted", ...T("dashboard_signed_in_text") }, `Signed in as ${me.full_name || me.email} · ${cap(me.role || "")}`), roleBadge(me.role, "dashboard_role_badge")),
-      me.role === "operator" ? mineBox : null, banner("ill_dashboard.svg", "dashboard_banner_image"), photo("photo_tanks.webp", "Live fermentation overview", "dashboard_photo_image"), host);
+      h("div", { class: "row", style: "margin-bottom:8px", ...T("dashboard_signed_in_row") }, h("span", { class: "muted", ...T("dashboard_signed_in_text") }, `Signed in as ${me.full_name || me.email} · ${designationOf(me)}`), roleBadge(me, "dashboard_role_badge")),
+      can("batch.create") ? mineBox : null, banner("ill_dashboard.svg", "dashboard_banner_image"), photo("photo_tanks.webp", "Live fermentation overview", "dashboard_photo_image"), host);
     const run = (q) => loadInto(host, "dashboard_loading_indicator", "dashboard_error_banner", async (el) => {
-      if (me.role === "operator") {
+      if (can("batch.create")) {
         try {
           const m = await api.mine();
           mineBox.replaceChildren(h("h2", T("dashboard_my_batches_title_text"), "My batches"), m.results.length
@@ -443,8 +451,8 @@
     } });
     const top = h("div", { class: "row sp" }, h("h1", T("batches_title_text"), "Batches"), h("div", { class: "row" },
       h("button", { class: "btn ghost", ...T("batches_filter_toggle_btn"), onclick: () => { bstate.filters = !bstate.filters; views.batches(); } }, "Filters"),
-      canWrite() ? h("button", { class: "btn ghost", ...T("batches_import_csv_btn"), onclick: () => csvIn.click() }, "Import CSV") : null,
-      canWrite() ? h("button", { class: "btn", ...T("batches_add_btn"), onclick: () => { location.hash = "#/batches/new"; } }, "+ Add") : null));
+      can("batch.create") ? h("button", { class: "btn ghost", ...T("batches_import_csv_btn"), onclick: () => csvIn.click() }, "Import CSV") : null,
+      can("batch.create") ? h("button", { class: "btn", ...T("batches_add_btn"), onclick: () => { location.hash = "#/batches/new"; } }, "+ Add") : null));
     const filters = bstate.filters ? h("div", { class: "card" },
       select("Status", "f_status", [["", "All"], ...STATUSES.map((s) => [s, cap(s)])], bstate.status, "batches_status_dropdown"),
       field("Organism", "f_org", bstate.organism, { t: "batches_organism_input" }),
@@ -514,7 +522,7 @@
     } },
       field("Batch code", "bf_code", b.batch_code, { t: "batch_form_code_input" }), field("Name", "bf_name", b.name, { t: "batch_form_name_input" }),
       h("div", {}, h("label", { for: "bf_org_sel" }, "Organism preset"), orgSel), ranges,
-      field("Organism (name)", "bf_org", b.organism, { t: "batch_form_organism_input" }), select("Status", "bf_status", STATUSES.map((s) => [s, cap(s)]), b.status, "batch_form_status_dropdown"),
+      field("Organism (name)", "bf_org", b.organism, { t: "batch_form_organism_input" }), select("Status", "bf_status", STATUSES.filter((s) => s !== "completed" || b.status === "completed" || can("batch.complete")).map((s) => [s, cap(s)]), b.status, "batch_form_status_dropdown"),
       field("Substrate (name, e.g. glucose)", "bf_substrate_name", b.substrate_name, { t: "batch_form_substrate_name_input" }),
       select("Mode (only batch is modelled)", "bf_mode", [["batch", "Batch"], ["fed-batch", "Fed-batch (not modelled)"]], b.mode || "batch", "batch_form_mode_dropdown"),
       NUMS.filter((n) => n[0] !== "product_yield").map(([k, label, , , def, t]) => field(label, "bf_" + k, id ? b[k] : def, { num: true, t: `batch_form_${t}_input` })),
@@ -541,7 +549,7 @@
   async function scienceSection(id, b, rerun) {
     const [sm, kp, al] = await Promise.all([api.samples(id), api.kpis(id), api.batchAlerts(id).catch(() => ({ results: [] }))]);
     const k = kp.kpis || {}, rows = sm.results || [], alerts = al.results || al;
-    const canEdit = canWrite() && String(b.status).toLowerCase() !== "completed";   // completed batches are locked: reopen to change samples
+    const canEdit = can("sample.manage") && String(b.status).toLowerCase() !== "completed";   // completed batches are locked: reopen to change samples
     const msg = h("div");
     const kpiGrid = h("div", { class: "grid", ...T("batch_detail_kpi_panel") }, KPI_ROWS.map(([key, label, unit, nd]) =>
       kpi(`${label} (${unit})`, f3(k[key], nd) + (key === "yx_s" && k.biomass_estimated ? " est." : ""), `batch_detail_kpi_${key}_card`, "#2DD4BF")));
@@ -607,7 +615,7 @@
       kpiGrid,
       h("div", { class: "muted", ...T("batch_detail_kpi_note_text") }, `${k.samples || 0} complete sample(s)` + (k.theoretical_yps ? `; theoretical Yp/s ${k.theoretical_yps} g/g` : "; no simple theoretical yield for this organism") + (k.biomass_estimated ? "; Yx/s uses biomass estimated from OD600" : "")),
       h("h2", T("batch_detail_samples_title_text"), "Samples"), table,
-      canWrite() && !canEdit ? h("div", { class: "muted", ...T("batch_detail_samples_locked_text") }, "Reopen the batch to change samples.") : null, msg, form,
+      can("sample.manage") && !canEdit ? h("div", { class: "muted", ...T("batch_detail_samples_locked_text") }, "Reopen the batch to change samples.") : null, msg, form,
       h("h2", T("batch_detail_alerts_title_text"), "Open alerts"), alertBox);
   }
 
@@ -629,6 +637,9 @@
           h("button", { class: "btn ghost", ...T("batch_detail_delete_cancel_btn"), onclick: () => dlg.remove() }, "Cancel"))));
         document.body.append(dlg);
       };
+      const setStatus = async (status) => {
+        try { await api.patchBatch(id, { status }); run(); } catch (x) { msg.replaceChildren(errBox(x.message, "batch_detail_error_banner")); }
+      };
       addAll(el, h("div", { class: "row" }, h("button", { class: "btn ghost", ...T("batch_detail_back_btn"), onclick: () => { location.hash = "#/batches"; } }, "Back")), msg, photoIn,
         h("h1", T("batch_detail_code_text"), b.batch_code), h("div", { style: "font-weight:600", ...T("batch_detail_name_text") }, b.name),
         line("Organism", b.organism, "batch_detail_organism_text"),
@@ -641,11 +652,13 @@
         line("Notes", b.notes, "batch_detail_notes_text"),
         h("p", { class: "muted", ...T("batch_detail_science_text") }, [has_(b.substrate_name) ? `Substrate: ${b.substrate_name}` : null, has_(b.s0_g_l) ? `S0 ${b.s0_g_l} g/L` : null, has_(b.x0_g_l) ? `X0 ${b.x0_g_l} g/L` : null, has_(b.mode) ? `mode: ${b.mode}` : null].filter(Boolean).join(" · ") || "No science inputs recorded"),
         b.photo ? h("img", { src: /^https?:/.test(b.photo) ? b.photo : API.replace(/\/$/, "") + b.photo, alt: "Batch photo", style: "max-width:100%;border-radius:12px", ...T("batch_detail_photo_image") }) : null,
-        canWrite() ? h("div", { class: "row", style: "margin-top:12px" },
-          h("button", { class: "btn", ...T("batch_detail_edit_btn"), onclick: () => { location.hash = `#/batches/${id}/edit`; } }, "Edit"),
-          h("button", { class: "btn ghost", ...T("batch_detail_upload_photo_btn"), onclick: () => photoIn.click() }, "Upload photo"),
-          h("button", { class: "btn danger", ...T("batch_detail_delete_btn"), onclick: del }, "Delete")) : null,
-        h("div", { class: "row", style: "margin-top:12px" }, h("button", { class: "btn", ...T("batch_detail_report_btn"), onclick: async (e) => {
+        h("div", { class: "row", style: "margin-top:12px" },
+          can("batch.edit_setpoints") ? h("button", { class: "btn", ...T("batch_detail_edit_btn"), onclick: () => { location.hash = `#/batches/${id}/edit`; } }, "Edit") : null,
+          can("batch.create") || can("batch.edit_setpoints") ? h("button", { class: "btn ghost", ...T("batch_detail_upload_photo_btn"), onclick: () => photoIn.click() }, "Upload photo") : null,
+          can("batch.complete") && b.status !== "completed" ? h("button", { class: "btn ghost", ...T("batch_detail_complete_btn"), onclick: () => setStatus("completed") }, "Mark completed") : null,
+          can("batch.reopen") && b.status === "completed" ? h("button", { class: "btn ghost", ...T("batch_detail_reopen_btn"), onclick: () => setStatus("active") }, "Reopen batch") : null,
+          can("batch.delete") ? h("button", { class: "btn danger", ...T("batch_detail_delete_btn"), onclick: del }, "Delete") : null),
+        !can("report.generate") ? null : h("div", { class: "row", style: "margin-top:12px" }, h("button", { class: "btn", ...T("batch_detail_report_btn"), onclick: async (e) => {
           const btn = e.currentTarget; btn.disabled = true; msg.replaceChildren(h("div", { class: "muted", ...T("batch_detail_report_status_text") }, "Generating report..."));
           try {
             const blob = await api.reportPdf(id), a = h("a", { href: URL.createObjectURL(blob), download: `ferovia-report-${String(b.batch_code).replace(/[^A-Za-z0-9._-]+/g, "_")}.pdf` });
@@ -653,7 +666,7 @@
             msg.replaceChildren(h("div", { class: "ok", ...T("batch_detail_report_status_text") }, "Report downloaded."));
           } catch (x) { msg.replaceChildren(errBox(x.message, "batch_detail_report_error_banner")); } finally { btn.disabled = false; }
         } }, "Download report (PDF)")),
-        h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn ghost", ...T("batch_detail_simulate_btn"), onclick: () => { twinPreBatch = id; location.hash = "#/twin"; } }, "Open in Kinetic Simulator")),
+        !can("simulator.run") ? null : h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn ghost", ...T("batch_detail_simulate_btn"), onclick: () => { twinPreBatch = id; location.hash = "#/twin"; } }, "Open in Kinetic Simulator")),
         await scienceSection(id, b, () => run(true)));
     }, () => run(), q === true);
     liveFn = () => run(true);
@@ -903,7 +916,7 @@
       d.results.forEach((a, i) => box.append(h("div", { class: "card", style: "margin-bottom:8px", ...T(`alerts_item_${i}_card`) },
         h("div", { class: "row sp" }, sevChip(a.severity, `alerts_item_${i}_severity_text`), h("span", { class: "muted", ...T(`alerts_item_${i}_state_text`) }, a.is_read ? "Read" : "Unread")),
         h("div", { style: "font-weight:600", ...T(`alerts_item_${i}_title_text`) }, a.title), h("div", { class: "muted" }, a.message), h("div", { class: "muted" }, a.recommendation),
-        !a.is_read && canWrite() ? h("button", { class: "btn ghost", style: "margin-top:8px", ...T(`alerts_item_${i}_mark_read_btn`), onclick: async () => {
+        !a.is_read && can("alert.acknowledge") ? h("button", { class: "btn ghost", style: "margin-top:8px", ...T(`alerts_item_${i}_mark_read_btn`), onclick: async () => {
           try { await api.markRead(a.id); run(); } catch (x) { host.prepend(errBox(x.message, "alerts_error_banner")); }
         } }, "Mark read") : null)));
       el.append(box);
@@ -919,14 +932,14 @@
     const run = (q) => loadInto(host, "profile_loading_indicator", "profile_error_banner", async (el) => {
       const u = await api.profile(), msg = h("div");
       if (flash) { msg.append(flash); flash = null; }
-      store.set(store.access, null, Object.assign({}, store.user, { full_name: u.full_name, role: u.role }));
+      rememberUser(u);
       const row = (label, value, id) => h("div", { class: "row sp", style: "margin:4px 0" }, h("span", { class: "muted" }, label), h("span", { ...T(id) }, value || "–"));
       el.append(h("div", { class: "card", ...T("profile_summary_card") },
-        h("div", { class: "row sp" }, h("div", { style: "font-weight:600", ...T("profile_name_text") }, u.full_name || u.email), roleBadge(u.role, "profile_role_badge")),
-        h("div", { class: "muted", ...T("profile_email_text") }, u.email), h("div", { style: "color:#2DD4BF", ...T("profile_role_text") }, "Role: " + u.role),
+        h("div", { class: "row sp" }, h("div", { style: "font-weight:600", ...T("profile_name_text") }, u.full_name || u.email), roleBadge(u, "profile_role_badge")),
+        h("div", { class: "muted", ...T("profile_email_text") }, u.email), h("div", { style: "color:#2DD4BF", ...T("profile_role_text") }, `${u.role === "admin" ? "Admin" : "Employee"} account · ${designationOf(u)}`),
         h("div", { class: "muted", ...T("profile_status_text") }, u.is_active ? "Active" : "Inactive"),
         row("Employee ID (set by an Admin)", u.employee_id, "profile_employee_id_text"), row("Joined", fmtDate(u.date_joined), "profile_joined_text"), row("Last login", fmtDate(u.last_login), "profile_last_login_text"),
-        row("Phone", u.phone, "profile_phone_text"), row("Designation", u.designation, "profile_designation_text"), row("Department", u.department, "profile_department_text"),
+        row("Phone", u.phone, "profile_phone_text"), row("Designation (set by an Admin)", u.designation, "profile_designation_text"), row("Department", u.department, "profile_department_text"),
         row("Batches created", String(u.batches_created), "profile_batches_created_text"),
         h("div", { class: "muted", style: "font-size:12px" }, "Samples added and alerts acknowledged are not counted: they carry no author yet (needs the audit log).")),
         h("h2", T("profile_capabilities_title_text"), "What you can do"),
@@ -934,11 +947,11 @@
         h("div", { class: "row", style: "margin-top:12px" }, h("button", { class: "btn ghost", ...T("profile_edit_toggle_btn"), onclick: () => { const f = document.getElementById("pf_form"); f.style.display = f.style.display === "none" ? "" : "none"; } }, "Edit profile"),
           h("button", { class: "btn ghost", ...T("profile_password_toggle_btn"), onclick: () => { const f = document.getElementById("pw_form"); f.style.display = f.style.display === "none" ? "" : "none"; } }, "Change password")),
         h("div", { class: "card", id: "pf_form", style: "display:none", ...T("profile_edit_form") }, h("h2", { style: "margin-top:0" }, "Edit profile"), field("Full name", "pf_name", u.full_name, { t: "profile_fullname_input" }),
-          field("Phone", "pf_phone", u.phone, { t: "profile_phone_input", auto: "tel" }), field("Designation", "pf_designation", u.designation, { t: "profile_designation_input" }),
+          field("Phone", "pf_phone", u.phone, { t: "profile_phone_input", auto: "tel" }), field("Designation (set by an Admin)", "pf_designation", u.designation, { t: "profile_designation_input" }),
           field("Department", "pf_department", u.department, { t: "profile_department_input" }), field("Organization", "pf_org", u.organization, { t: "profile_org_input" }),
           field("Bio", "pf_bio", u.bio, { area: true, t: "profile_bio_input" }),
           h("div", { style: "margin-top:10px" }, h("button", { class: "btn", ...T("profile_save_btn"), onclick: async () => {
-            try { const r = await api.saveProfile({ full_name: val("pf_name").trim(), organization: val("pf_org").trim(), bio: val("pf_bio"), phone: val("pf_phone").trim(), designation: val("pf_designation").trim(), department: val("pf_department").trim() }); store.set(store.access, null, Object.assign({}, store.user, { full_name: r.full_name })); flash = h("div", { class: "ok", ...T("profile_saved_text") }, "Profile saved."); dirty = false; run(true); }
+            try { const r = await api.saveProfile({ full_name: val("pf_name").trim(), organization: val("pf_org").trim(), bio: val("pf_bio"), phone: val("pf_phone").trim(), department: val("pf_department").trim() }); store.set(store.access, null, Object.assign({}, store.user, { full_name: r.full_name })); flash = h("div", { class: "ok", ...T("profile_saved_text") }, "Profile saved."); dirty = false; run(true); }
             catch (x) { msg.replaceChildren(errBox(x.message, "profile_error_banner")); }
           } }, "Save"))),
         h("div", { class: "card", id: "pw_form", style: "display:none", ...T("profile_password_form") }, h("h2", { style: "margin-top:0" }, "Change password"),
@@ -949,22 +962,34 @@
             try { await api.changePassword({ old_password: val("pw_old"), new_password: val("pw_new"), new_password_confirm: val("pw_conf") }); msg.replaceChildren(h("div", { class: "ok" }, "Password changed.")); ["pw_old", "pw_new", "pw_conf"].forEach((i) => { document.getElementById(i).value = ""; }); }
             catch (x) { msg.replaceChildren(errBox(x.message, "profile_error_banner")); }
           } }, "Change password"))));
-      if (isAdmin()) {
-        const us = await api.users(), card = h("div", { class: "card", style: "margin-top:12px", ...T("profile_admin_users_card") }, h("h2", { style: "margin-top:0" }, "Users (admin)"));
-        const next = { viewer: "operator", operator: "admin", admin: "viewer" };
-        us.results.forEach((x, idx) => card.append(h("div", { class: "card", style: "margin:8px 0", ...T(`profile_user_${idx}_card`) },
-          h("div", { class: "row sp" }, h("span", { style: "font-weight:600", ...T(`profile_user_${idx}_name_text`) }, x.full_name || x.email), roleBadge(x.role, `profile_user_${idx}_role_badge`)),
-          h("div", { class: "muted" }, x.email), h("div", { class: "muted", ...T(`profile_user_${idx}_details_text`) }, `${x.designation || "–"} · ${x.department || "–"} · ${x.phone || "–"}`),
-          h("div", { class: "muted", ...T(`profile_user_${idx}_login_text`) }, `Joined ${fmtDate(x.date_joined)} · last login ${fmtDate(x.last_login)} · ${x.is_active ? "active" : "inactive"}`),
-          h("div", { class: "row", style: "margin-top:6px" }, h("input", { id: `eid_${idx}`, value: x.employee_id || "", placeholder: "Employee ID", "aria-label": "Employee ID", style: "max-width:140px", ...T(`profile_user_${idx}_employee_id_input`) }),
-            h("button", { class: "btn ghost", ...T(`profile_user_${idx}_employee_id_save_btn`), onclick: async () => {
-              try { await api.saveUser(x.id, { employee_id: val(`eid_${idx}`).trim() }); msg.replaceChildren(h("div", { class: "ok" }, "Employee ID saved.")); } catch (e) { msg.replaceChildren(errBox(e.message, "profile_error_banner")); }
-            } }, "Save ID"),
-            h("button", { class: "btn ghost", ...T(`profile_user_${idx}_role_btn`), onclick: async () => {
-              try { await api.setRole(x.id, next[x.role] || "viewer"); run(); } catch (e) { msg.replaceChildren(errBox(e.message, "profile_error_banner")); }
-            } }, x.role)))));
-        el.append(card, h("div", { style: "margin-top:12px" }, h("button", { class: "btn ghost", ...T("profile_organisms_btn"), onclick: () => { location.hash = "#/organisms"; } }, "Edit organism presets")));
+      const pfd = el.querySelector('[data-testid="profile_designation_input"]'); if (pfd) pfd.disabled = true;
+      if (can("user.manage")) {
+        const [us, ds] = await Promise.all([api.users(), api.designations()]);
+        const card = h("div", { class: "card", style: "margin-top:12px", ...T("profile_admin_users_card") }, h("h2", { style: "margin-top:0" }, "Admin settings: users"),
+          h("button", { class: "btn", ...T("profile_roles_btn"), onclick: () => { location.hash = "#/roles"; } }, "Roles & permissions"));
+        const save = async (uid, body, done) => {
+          try { await api.saveUser(uid, body); if (done) { flash = h("div", { class: "ok", ...T("profile_saved_text") }, done); run(true); } } catch (e) { msg.replaceChildren(errBox(e.message, "profile_error_banner")); }
+        };
+        us.results.forEach((x, idx) => {
+          const pick = h("select", { "aria-label": "Designation", ...T(`profile_user_${idx}_designation_dropdown`) },
+            [["", "No designation"], ...ds.map((d) => [String(d.id), d.name])].map(([v, tx]) => h("option", { value: v }, tx)));
+          pick.value = x.designation_id ? String(x.designation_id) : "";
+          pick.addEventListener("change", () => save(x.id, { designation_id: pick.value ? Number(pick.value) : null }, "Designation saved."));
+          card.append(h("div", { class: "card", style: "margin:8px 0", ...T(`profile_user_${idx}_card`) },
+            h("div", { class: "row sp" }, h("span", { style: "font-weight:600", ...T(`profile_user_${idx}_name_text`) }, x.full_name || x.email), roleBadge(x, `profile_user_${idx}_role_badge`)),
+            h("div", { class: "muted" }, x.email), h("div", { class: "muted", ...T(`profile_user_${idx}_details_text`) }, `${designationOf(x)} · ${x.department || "–"} · ${x.phone || "–"}`),
+            h("div", { class: "muted", ...T(`profile_user_${idx}_login_text`) }, `Joined ${fmtDate(x.date_joined)} · last login ${fmtDate(x.last_login)} · ${x.is_active ? "active" : "inactive"}`),
+            x.role === "admin" ? null : pick,
+            h("div", { class: "row", style: "margin-top:6px" }, h("input", { id: `eid_${idx}`, value: x.employee_id || "", placeholder: "Employee ID", "aria-label": "Employee ID", style: "max-width:140px", ...T(`profile_user_${idx}_employee_id_input`) }),
+              h("button", { class: "btn ghost", ...T(`profile_user_${idx}_employee_id_save_btn`), onclick: async () => {
+                try { await api.saveUser(x.id, { employee_id: val(`eid_${idx}`).trim() }); msg.replaceChildren(h("div", { class: "ok" }, "Employee ID saved.")); } catch (e) { msg.replaceChildren(errBox(e.message, "profile_error_banner")); }
+              } }, "Save ID"),
+              (store.user || {}).role !== "admin" ? null : h("button", { class: "btn ghost", "aria-label": "Switch account type", ...T(`profile_user_${idx}_role_btn`), onclick: () => save(x.id, { role: x.role === "admin" ? "employee" : "admin" }, "Account type saved.") },
+                x.role === "admin" ? "Make Employee" : "Make Admin"))));
+        });
+        el.append(card);
       }
+      if (can("organism.manage")) el.append(h("div", { style: "margin-top:12px" }, h("button", { class: "btn ghost", ...T("profile_organisms_btn"), onclick: () => { location.hash = "#/organisms"; } }, "Edit organism presets")));
       el.append(h("div", { style: "margin-top:16px" }, h("button", { class: "btn danger", ...T("profile_logout_btn"), onclick: async () => { await api.logout(); store.clear(); unread = 0; location.hash = "#/login"; } }, "Log out")));
     }, () => run(), q === true);
     let dirty = false;
@@ -991,6 +1016,40 @@
     }, () => views.organisms());
   };
 
+  /* Admin Settings -> Roles & permissions: permissions (rows) x designations (columns). Only an Admin can change them. */
+  views.roles = () => {
+    const host = h("div"), msg = h("div");
+    const editable = (store.user || {}).role === "admin";
+    const say = (e) => msg.replaceChildren(e instanceof Error ? errBox(e.message, "roles_error_banner") : h("div", { class: "ok", ...T("roles_saved_text") }, e));
+    shell("profile", h("h1", T("roles_title_text"), "Roles & permissions"),
+      h("div", { class: "row" }, h("button", { class: "btn ghost", ...T("roles_back_btn"), onclick: () => { location.hash = "#/profile"; } }, "Back")),
+      h("div", { class: "muted" }, "An Employee can do what their designation is ticked for. Admin accounts can always do everything."), msg, host);
+    const run = () => loadInto(host, "roles_loading_indicator", "roles_error_banner", async (el) => {
+      const [pl, ds] = await Promise.all([api.permissionList(), api.designations()]);
+      const boxes = {};
+      const head = h("tr", {}, h("th", {}, "Permission"), ds.map((d) => h("th", {},
+        h("input", { id: `rn_${d.id}`, value: d.name, "aria-label": "Designation name", style: "min-width:130px", disabled: !editable, ...T(`roles_${d.id}_name_input`) }),
+        editable ? h("button", { class: "btn ghost", ...T(`roles_${d.id}_rename_btn`), onclick: async () => {
+          try { await api.saveDesignation(d.id, { name: val(`rn_${d.id}`).trim() }); say("Designation renamed."); run(); } catch (e) { say(e); }
+        } }, "Rename") : null)));
+      const body = pl.results.map((p) => h("tr", {}, h("td", {}, h("div", {}, p.label), h("div", { class: "muted", style: "font-size:11px" }, p.code)), ds.map((d) => {
+        const box = h("input", { type: "checkbox", "aria-label": `${d.name}: ${p.label}`, disabled: !editable, ...T(`roles_${d.id}_${p.code}_checkbox`) });
+        box.checked = d.permissions.includes(p.code); (boxes[d.id] = boxes[d.id] || []).push([p.code, box]);
+        return h("td", { style: "text-align:center" }, box);
+      })));
+      const foot = h("tr", {}, h("td", {}, ""), ds.map((d) => h("td", {}, editable ? h("button", { class: "btn", ...T(`roles_${d.id}_save_btn`), onclick: async () => {
+        try { await api.saveDesignation(d.id, { permissions: boxes[d.id].filter(([, b]) => b.checked).map(([c]) => c) }); say(`${d.name} saved.`); } catch (e) { say(e); }
+      } }, "Save") : null)));
+      el.append(h("div", { style: "overflow-x:auto" }, h("table", { class: "tbl", ...T("roles_table") }, h("thead", {}, head), h("tbody", {}, body, foot))));
+      if (editable) el.append(h("div", { class: "card", style: "margin-top:12px" }, field("New designation name", "roles_new", "", { t: "roles_new_name_input" }),
+        h("button", { class: "btn", style: "margin-top:8px", ...T("roles_add_btn"), onclick: async () => {
+          const name = val("roles_new").trim(); if (!name) return say(new Error("Enter a name."));
+          try { await api.addDesignation({ name, permissions: ["batch.view"] }); say("Designation added."); run(); } catch (e) { say(e); }
+        } }, "Add designation")));
+    }, () => run());
+    run();
+  };
+
   // ---------- router ----------
   function route() {
     liveFn = null;
@@ -1000,11 +1059,13 @@
     if (parts[0] === "login") return views.login();
     if (!store.access) { location.hash = "#/login"; return undefined; }
     if (unread === 0) refreshUnread().then(updateBadge);
-    if (parts[0] === "afie" && isViewer()) { location.hash = "#/dashboard"; return undefined; }
-    if (parts[0] === "organisms") return isAdmin() ? views.organisms() : (location.hash = "#/profile");
+    if (!store.user || !store.user.permissions) { api.profile().then((u) => { rememberUser(u); route(); }).catch(() => { store.clear(); location.hash = "#/login"; }); return undefined; }   // session from before permissions
+    if ((parts[0] === "afie" && !can("ai.recommend")) || (parts[0] === "twin" && !can("simulator.run"))) { location.hash = "#/dashboard"; return undefined; }
+    if (parts[0] === "roles") return can("user.manage") ? views.roles() : (location.hash = "#/profile");
+    if (parts[0] === "organisms") return can("organism.manage") ? views.organisms() : (location.hash = "#/profile");
     if (parts[0] === "batches") {
-      if (parts[1] === "new") return canWrite() ? views.batchForm(null) : (location.hash = "#/batches");
-      if (parts[1] && parts[2] === "edit") return canWrite() ? views.batchForm(parts[1]) : (location.hash = "#/batches");
+      if (parts[1] === "new") return can("batch.create") ? views.batchForm(null) : (location.hash = "#/batches");
+      if (parts[1] && parts[2] === "edit") return can("batch.edit_setpoints") ? views.batchForm(parts[1]) : (location.hash = "#/batches");
       if (parts[1]) return views.batchDetail(parts[1]);
       return views.batches();
     }
@@ -1025,6 +1086,7 @@
       else if (res.status === 404) { sync.online = true; sync.at = Date.now(); if (++noSyncEndpoint % 3 === 0) changed = true; }   // older backend without /api/sync/: refetch every 15 s
       else sync.online = false;
     } catch (e) { sync.online = false; }
+    if (changed) { try { rememberUser(await api.profile()); } catch (e) { /* offline or signed out */ } }
     if (changed && liveFn) { liveFn(); refreshUnread().then(updateBadge); }
   }
   setInterval(() => poll(false), 5000);

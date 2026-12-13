@@ -23,6 +23,7 @@ data class ProfileUiState(
     val error: String? = null,
     val managedUsers: List<UserDto> = emptyList(),
     val me: UserDto? = null,
+    val designations: List<com.ferovia.app.data.remote.dto.DesignationDto> = emptyList(),
 )
 
 @HiltViewModel
@@ -45,7 +46,7 @@ class ProfileViewModel @Inject constructor(
             when (val res = authRepository.fetchProfile()) {
                 is ApiResult.Success -> {
                     _uiState.update { it.copy(refreshing = false, me = res.data) }
-                    if (res.data.role == "admin") {
+                    if (com.ferovia.app.ui.RolePolicy.canManageUsers(res.data.permissions.toSet())) {
                         loadManagedUsers()
                     }
                 }
@@ -104,6 +105,7 @@ class ProfileViewModel @Inject constructor(
 
     fun loadManagedUsers() {
         viewModelScope.launch {
+            (authRepository.designations() as? ApiResult.Success)?.let { r -> _uiState.update { it.copy(designations = r.data) } }
             when (val res = authRepository.listUsers()) {
                 is ApiResult.Success -> _uiState.update { it.copy(managedUsers = res.data) }
                 is ApiResult.Error -> _uiState.update { it.copy(error = res.message) }
@@ -116,6 +118,17 @@ class ProfileViewModel @Inject constructor(
             when (val res = authRepository.updateEmployeeId(userId, employeeId)) {
                 is ApiResult.Success -> _uiState.update { st ->
                     st.copy(statusMessage = "Employee ID saved.", managedUsers = st.managedUsers.map { if (it.id == userId) res.data else it })
+                }
+                is ApiResult.Error -> _uiState.update { it.copy(error = res.message) }
+            }
+        }
+    }
+
+    fun assignDesignation(userId: Int, designationId: Int?) {
+        viewModelScope.launch {
+            when (val res = authRepository.assignDesignation(userId, designationId)) {
+                is ApiResult.Success -> _uiState.update { st ->
+                    st.copy(statusMessage = "Designation saved.", managedUsers = st.managedUsers.map { if (it.id == userId) res.data else it })
                 }
                 is ApiResult.Error -> _uiState.update { it.copy(error = res.message) }
             }

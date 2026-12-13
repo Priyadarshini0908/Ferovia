@@ -11,13 +11,14 @@ from rest_framework.test import APIClient
 from batches import science
 from batches.models import Batch, Organism, Reading, Sample
 from core.models import User, UserRole
+from core.testing import account
 
 PW = "ReadingsPass!123"
 T0 = datetime(2026, 1, 1, 8, 0, tzinfo=dt_tz.utc)
 
 
 def _client(email, role):
-    User.objects.create_user(email=email, password=PW, full_name=email, role=role)
+    User.objects.create_user(email=email, password=PW, full_name=email, **account(role))
     c = APIClient()
     tok = c.post("/api/auth/login/", {"email": email, "password": PW}, format="json").json()["access"]
     c.credentials(HTTP_AUTHORIZATION=f"Bearer {tok}")
@@ -37,7 +38,7 @@ def admin(db):
 
 @pytest.fixture
 def viewer(db):
-    return _client("viewer@read.test", UserRole.VIEWER)
+    return _client("viewer@read.test", "plain")
 
 
 def mk_batch(code="B1", organism="Saccharomyces cerevisiae", golden=False, tt=30.0, tp=5.0):
@@ -339,7 +340,7 @@ def test_seeded_scenarios_show_expected_process_behaviour(seeded):
 @pytest.mark.django_db
 def test_seeded_analytics_endpoint_end_to_end(seeded):
     c = APIClient()
-    tok = c.post("/api/auth/login/", {"email": "viewer@ferovia.local", "password": "SeedPass!12345"}, format="json").json()["access"]
+    tok = c.post("/api/auth/login/", {"email": "qc@ferovia.local", "password": "SeedPass!12345"}, format="json").json()["access"]
     c.credentials(HTTP_AUTHORIZATION=f"Bearer {tok}")
     d = c.get("/api/dashboard/analytics/").json()
     assert len(d["organisms"]) == 7

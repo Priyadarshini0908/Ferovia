@@ -19,7 +19,7 @@ def test_login_has_no_horizontal_scroll(fresh, w, h):
     assert fresh.execute_script("return document.documentElement.scrollWidth <= window.innerWidth + 2")
 
 
-@pytest.mark.parametrize("role", ["admin", "operator", "viewer"])
+@pytest.mark.parametrize("role", ROLES)
 def test_simulator_runs_default_preset(fresh, role):
     go(fresh, "twin", role); click(fresh, "twin_run_btn")
     assert wait(fresh, 60).until(lambda d: d.find_elements(*by_tid("twin_chart_title_text")) or d.find_elements(*by_tid("twin_fit_text")))
@@ -54,7 +54,7 @@ def test_simulator_use_batch_loads_values(fresh):
 
 
 def test_glossary_dialog_opens_and_closes(fresh):
-    go(fresh, "dashboard", "viewer"); click(fresh, "dashboard_glossary_btn"); assert has(fresh, "glossary_dialog", 10)
+    go(fresh, "dashboard", "qc"); click(fresh, "dashboard_glossary_btn"); assert has(fresh, "glossary_dialog", 10)
     click(fresh, "glossary_close_btn"); assert absent(fresh, "glossary_dialog", 1.5)
 
 

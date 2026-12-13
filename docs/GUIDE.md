@@ -6,7 +6,7 @@
 **Appium** (needs an emulator/device + Node 24 + `npm i -g appium@4.1.0; appium driver install uiautomator2`):
 ```
 python -m venv automation\.venv; automation\.venv\Scripts\pip install -r automation\requirements.txt
-set SEED_ADMIN_PASSWORD=... (and OPERATOR/VIEWER, same values used for seed_demo)
+set SEED_ADMIN_PASSWORD=... (and OPERATOR/VIEWER, same values used for seed_demo; qc@ uses the VIEWER one, engineer@ the OPERATOR one)
 set APK_PATH=app\app\build\outputs\apk\debug\app-debug.apk
 appium &   # separate terminal
 python -m pytest -c automation/pytest.ini automation/tests -k "TC_AUTH"   # or a whole file
@@ -35,7 +35,7 @@ python -m automation.reports.build_reports --shards "Test Results/JSON/shards" -
 
 ## 4. Viva demo checklist
 1. Show the architecture (Compose app -> Django REST -> SQLite; Claude only on the backend).
-2. Run the app (phone or emulator): login as admin/operator/viewer; show role-gated buttons.
+2. Run the app (phone or emulator): login as admin, operator, qc and engineer; show that the buttons follow each designation's permissions, then change a tick under Roles & permissions.
 3. Dashboard charts, batch CRUD, search/filters, Digital Twin curves, AFIE verdict, AI recommendation (`source`), alerts badge.
 4. Open `docs/TEST_IDS.md`, a page object and one `@pytest.mark.tc` test; explain POM + explicit waits + API-based setup.
 5. Show the GitHub Actions run, the step summary and the Pages report (history + trends).

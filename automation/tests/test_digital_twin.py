@@ -114,10 +114,10 @@ def test_invalid_inputs(admin_app, label, params, fragment):
     assert not p.exists("twin_final_x_card")
 
 
-@pytest.mark.tc(id="TC_TWIN_030", module=M, name="Viewer can run the simulation", priority="P1", critical=True,
-                expected="Result cards visible for viewer")
-def test_viewer_can_simulate(viewer_app):
-    p = _open(viewer_app)
+@pytest.mark.tc(id="TC_TWIN_030", module=M, name="QC Analyst can run the simulation", priority="P1", critical=True,
+                expected="Result cards visible for QC Analyst")
+def test_qc_can_simulate(qc_app):
+    p = _open(qc_app)
     p.run()
     _wait_result(p)
 

@@ -22,6 +22,7 @@ sealed class Route(val path: String) {
     data object Alerts : Route("alerts")
     data object Profile : Route("profile")
     data object Organisms : Route("organisms")
+    data object Roles : Route("roles")
 }
 
 data class BottomNavItem(
