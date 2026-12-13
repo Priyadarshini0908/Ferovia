@@ -76,7 +76,14 @@ const seen = (tid, ms) => until(async () => {
   const els = await driver.findElements(css(tid));
   return els.length && (await els[0].isDisplayed()) ? els[0] : null;
 }, tid, ms);
-const text = async (tid) => (await seen(tid)).getText();
+// the app redraws a page when fresh data arrives, so an element can be replaced between finding and using it
+const text = (tid) => until(async () => ({ t: await (await seen(tid)).getText() }), `text of ${tid}`).then((r) => r.t);
+const click = (tid, ms) => until(async () => {
+  const el = await seen(tid, ms);
+  await js("arguments[0].scrollIntoView({block: 'center'})", el);
+  await el.click();
+  return true;
+}, `click on ${tid}`, ms);
 const idle = () => until(() => js("return !document.querySelector('.spin') && document.getElementById('app').children.length > 0"), "page to finish loading", 20000);
 
 async function apiCall(method, pathPart, token, body) {
@@ -124,7 +131,7 @@ async function typeInto(tid, value) {
 async function submitLogin(email, password) {
   await typeInto("login_email_input", email);
   await typeInto("login_password_input", password);
-  await (await seen("login_submit_btn")).click();
+  await click("login_submit_btn");
 }
 async function size(name) {
   const [width, height] = VIEWPORTS[name];
@@ -430,13 +437,13 @@ describe("Ferovia web: login-tests.js", function () {
       for (const [route, tab, title] of PAGES) {
         if ((route === "twin" || route === "afie") && (role === "operator" || role === "qc")) continue;
         tc(id("NAV"), "Navigation", `${role}: tab ${route}`, `Click ${tab}`, `#/${route} with its title`, async () => {
-          await size("desktop"); await signedIn(role, route === "dashboard" ? "profile" : "dashboard"); await (await seen(tab)).click();
+          await size("desktop"); await signedIn(role, route === "dashboard" ? "profile" : "dashboard"); await click(tab);
           await seen(title, 20000); assert.strictEqual(await hash(), `#/${route}`);
           const active = await (await seen(tab)).getAttribute("class"); assert.ok(active.includes("active"), "tab not marked active");
         });
       }
       tc(id("NAV"), "Navigation", `${role}: browser back and forward`, "Dashboard, Batches, Back, Forward", "Pages follow the history", async () => {
-        await signedIn(role); await (await seen("nav_batches_tab")).click(); await seen("batches_title_text");
+        await signedIn(role); await click("nav_batches_tab"); await seen("batches_title_text");
         await driver.navigate().back(); await seen("dashboard_title_text");
         await driver.navigate().forward(); await seen("batches_title_text");
       });
@@ -446,9 +453,7 @@ describe("Ferovia web: login-tests.js", function () {
   describe("Logout", () => {
     async function logout(role) {
       const s = await signedIn(role, "profile");
-      const btn = await seen("profile_logout_btn", 20000);
-      await js("arguments[0].scrollIntoView({block: 'center'})", btn);
-      await btn.click();
+      await click("profile_logout_btn", 20000);
       await seen("login_title_text");
       return s;
     }
