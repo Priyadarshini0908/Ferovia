@@ -19,7 +19,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Drop the committed copies, so that only results of this run can be uploaded
-        run: rm -f "Vulnerability Test Results/test-cases.xlsx" "Vulnerability Test Results/raw/catalog-results.json"
+        run: |
+          rm -f "Vulnerability Test Results/test-cases.xlsx" "Vulnerability Test Results/raw/catalog-results.json"
+          # old k6 results are committed too: without this, a baseline-only run reports them as its own stress and spike
+          rm -rf load-tests/results && mkdir -p load-tests/results
       - uses: actions/setup-python@v7
         with: { python-version: "3.12", cache: pip, cache-dependency-path: backend/requirements.txt }
       - name: Install k6
