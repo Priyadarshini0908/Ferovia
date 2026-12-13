@@ -2,20 +2,20 @@
 
 | Field | Value |
 |---|---|
-| Build Number | 30 |
-| Execution Date | 2026-12-13 18:06 UTC |
-| Git Commit | a78ee20006b6df8e63d0e21b66a52ba720ddcad8 |
+| Build Number | 31 |
+| Execution Date | 2026-12-13 19:03 UTC |
+| Git Commit | 7aa60bcaeebe7b30bae27ff87f1c1aab56be8bce |
 | Branch | main |
 | APK Version | 1.0.0 |
 | Device | sdk_gphone64_x86_64 |
 | Android Version | 14 |
 | Total / Executed | 400 / 397 |
-| Passed / Failed | 257 / 140 |
+| Passed / Failed | 347 / 50 |
 | Skipped / Blocked | 3 / 0 |
-| Pass % / Fail % | 64.74% / 35.26% |
-| Critical failures | 33 of 107 (30.84%) |
-| Duration (sum of shards) | 15424.5s |
-| **Gate** | **FAIL** - Critical failures 30.84% > 5.0%; Pass rate 64.74% < 95.0% |
+| Pass % / Fail % | 87.41% / 12.59% |
+| Critical failures | 12 of 107 (11.21%) |
+| Duration (sum of shards) | 11779.1s |
+| **Gate** | **FAIL** - Critical failures 11.21% > 5.0%; Pass rate 87.41% < 95.0% |
 
 ## PASSED TESTS
 - ✓ TC_A11Y_001 - Touch target >=48dp: login_submit_btn
@@ -31,7 +31,11 @@
 - ✓ TC_A11Y_011 - Touch target >=48dp: batches_import_csv_btn
 - ✓ TC_A11Y_012 - Touch target >=48dp: batches_next_btn
 - ✓ TC_A11Y_013 - Touch target >=48dp: batches_prev_btn
+- ✓ TC_A11Y_014 - Touch target >=48dp: twin_run_btn
 - ✓ TC_A11Y_015 - Touch target >=48dp: afie_evaluate_btn
+- ✓ TC_A11Y_017 - Touch target >=48dp: profile_save_btn
+- ✓ TC_A11Y_018 - Touch target >=48dp: profile_logout_btn
+- ✓ TC_A11Y_019 - Touch target >=48dp: profile_change_password_btn
 - ✓ TC_A11Y_021 - Password toggle has a content description
 - ✓ TC_A11Y_022 - Every bottom-nav tab exposes an accessible label
 - ✓ TC_A11Y_023 - Error banner exposes its message text to accessibility
@@ -64,7 +68,9 @@
 - ✓ TC_AFIE_020 - Rejects temperature above 120
 - ✓ TC_AFIE_021 - Rejects non-numeric DO
 - ✓ TC_AFIE_022 - Rejects negative elapsed hours
+- ✓ TC_AFIE_023 - AI recommendation returns a result with source label
 - ✓ TC_AFIE_024 - AI recommendation reacts to a hot, low-oxygen scenario
+- ✓ TC_AFIE_025 - AI rejects invalid telemetry before calling backend
 - ✓ TC_AFIE_026 - Process Engineer can evaluate AFIE
 - ✓ TC_AUTHZ_001 - Admin profile shows ADMIN badge
 - ✓ TC_AUTHZ_002 - Operator profile shows PROCESS OPERATOR
@@ -75,6 +81,7 @@
 - ✓ TC_AUTHZ_007 - Admin sees CSV import
 - ✓ TC_AUTHZ_008 - Operator does NOT see CSV import
 - ✓ TC_AUTHZ_009 - QC Analyst does NOT see CSV import
+- ✓ TC_AUTHZ_010 - Admin sees Edit, Delete and Upload
 - ✓ TC_AUTHZ_011 - Operator sees no Edit/Delete/Upload
 - ✓ TC_AUTHZ_012 - QC Analyst sees no Edit/Delete/Upload
 - ✓ TC_AUTHZ_013 - Admin sees user-management card
@@ -90,6 +97,7 @@
 - ✓ TC_AUTHZ_023 - QC Analyst: profile tab opens (Simulator and AFIE hidden)
 - ✓ TC_AUTHZ_030 - Engineer profile shows PROCESS ENGINEER
 - ✓ TC_AUTHZ_031 - Engineer sees Add batch button
+- ✓ TC_AUTHZ_032 - Engineer sees Edit and Upload but no Delete
 - ✓ TC_AUTHZ_033 - Engineer does not see user-management
 - ✓ TC_AUTH_001 - Valid admin login reaches dashboard
 - ✓ TC_AUTH_002 - Valid operator login reaches dashboard
@@ -112,6 +120,7 @@
 - ✓ TC_AUTH_019 - Login screen shows title, fields and submit
 - ✓ TC_AUTH_020 - Bottom navigation hidden on login screen
 - ✓ TC_AUTH_021 - Password is masked by default
+- ✓ TC_AUTH_022 - Password visibility toggle reveals text
 - ✓ TC_AUTH_023 - No self-registration from the login screen
 - ✓ TC_AUTH_025 - Error message disappears after successful retry
 - ✓ TC_AUTH_026 - Failed login keeps entered email
@@ -127,6 +136,12 @@
 - ✓ TC_CRUD_013 - Detail shows status
 - ✓ TC_CRUD_014 - Detail shows numeric telemetry from backend
 - ✓ TC_CRUD_015 - Operator edits a batch name
+- ✓ TC_CRUD_016 - Edit form is pre-populated with existing values
+- ✓ TC_CRUD_017 - Edit status via dropdown persists
+- ✓ TC_CRUD_018 - Delete confirmation dialog appears
+- ✓ TC_CRUD_019 - Cancelling delete keeps the batch
+- ✓ TC_CRUD_020 - Confirming delete removes the batch
+- ✓ TC_CRUD_021 - Duplicate batch code is rejected with an error
 - ✓ TC_CRUD_022 - Pagination: next page shows page 2
 - ✓ TC_CRUD_023 - Prev disabled on first page
 - ✓ TC_CRUD_025 - Batch created in the backend appears after list refresh
@@ -141,13 +156,21 @@
 - ✓ TC_DASH_001 - KPI card 'Total batches' is displayed with its label
 - ✓ TC_DASH_002 - KPI card 'Active' is displayed with its label
 - ✓ TC_DASH_003 - KPI card 'Completed' is displayed with its label
+- ✓ TC_DASH_004 - KPI card 'Titre g/L' is displayed with its label
+- ✓ TC_DASH_005 - KPI card 'Mean |ΔT|' is displayed with its label
+- ✓ TC_DASH_006 - KPI card 'Mean |ΔpH|' is displayed with its label
 - ✓ TC_DASH_007 - Total batches KPI equals backend count
 - ✓ TC_DASH_008 - Active batches KPI equals backend active count
 - ✓ TC_DASH_009 - Completed batches KPI equals backend completed count
+- ✓ TC_DASH_010 - Chart 'dashboard_status_chart' is rendered
+- ✓ TC_DASH_011 - Chart 'dashboard_temp_chart' is rendered
+- ✓ TC_DASH_012 - Chart 'dashboard_ph_chart' is rendered
+- ✓ TC_DASH_013 - Chart 'dashboard_yield_chart' is rendered
 - ✓ TC_DASH_014 - Dashboard KPI increases after creating a batch
 - ✓ TC_DASH_015 - No error banner on healthy dashboard load
 - ✓ TC_DASH_016 - QC Analyst can see the dashboard
 - ✓ TC_ERR_001 - Opening a batch deleted elsewhere shows an error state
+- ✓ TC_ERR_002 - Server validation error on create is shown in the form
 - ✓ TC_ERR_003 - Error banner clears after a successful reload
 - ✓ TC_ERR_004 - Login error does not expose server internals
 - ✓ TC_ERR_006 - Empty search state has an explanatory message
@@ -158,11 +181,18 @@
 - ✓ TC_FILT_005 - Status filter 'completed' matches backend count
 - ✓ TC_FILT_006 - Status filter 'aborted' matches backend count
 - ✓ TC_FILT_007 - Organism filter matches backend count
+- ✓ TC_FILT_008 - Unknown organism filter yields empty state
 - ✓ TC_FILT_009 - Clear filters resets status filter
 - ✓ TC_FILT_010 - Status + search combine (AND)
+- ✓ TC_FILT_011 - Created-from date in the future yields no batches
+- ✓ TC_FILT_012 - Created-to date in the past yields no batches
 - ✓ TC_FILT_013 - Date range covering today matches backend count
 - ✓ TC_FILT_014 - Malformed date shows an error banner (no crash)
 - ✓ TC_FILT_015 - Filter panel toggles open and closed
+- ✓ TC_FILT_016 - Every visible row is 'planned' when filtering by planned
+- ✓ TC_FILT_017 - Every visible row is 'active' when filtering by active
+- ✓ TC_FILT_018 - Every visible row is 'paused' when filtering by paused
+- ✓ TC_FILT_020 - Every visible row is 'aborted' when filtering by aborted
 - ✓ TC_NAV_001 - Navigate dashboard -> batches
 - ✓ TC_NAV_002 - Navigate dashboard -> twin
 - ✓ TC_NAV_003 - Navigate dashboard -> afie
@@ -229,16 +259,24 @@
 - ✓ TC_PERF_011 - AFIE evaluation round-trip
 - ✓ TC_PERF_012 - Search results update
 - ✓ TC_PROF_001 - Profile shows the logged-in email
+- ✓ TC_PROF_002 - Profile form is pre-populated with the full name
+- ✓ TC_PROF_003 - Editing and saving the profile persists to backend
 - ✓ TC_PROF_004 - Blank full name is rejected
 - ✓ TC_PROF_005 - Whitespace-only full name is rejected
 - ✓ TC_PROF_006 - Change password: mismatch rejected
 - ✓ TC_PROF_007 - Change password: too short rejected
 - ✓ TC_PROF_008 - Change password: wrong current password rejected
 - ✓ TC_PROF_009 - Change password: empty fields rejected
+- ✓ TC_PROF_011 - Old password no longer works after change
+- ✓ TC_PROF_012 - Logout returns to the login screen
 - ✓ TC_PROF_013 - Admin sees the user-management list with role buttons
+- ✓ TC_REG_P0_003 - Login -> dashboard -> logout -> login round trip
 - ✓ TC_REG_P0_004 - Every main tab opens without an error banner
 - ✓ TC_REG_P0_005 - Seeded data is visible: 8+ batches, KPI and list agree
+- ✓ TC_REG_P0_006 - Digital Twin run works for Process Engineer; Operator has no tab
 - ✓ TC_REG_P0_007 - Permissions are also enforced by the backend (QC create)
+- ✓ TC_RESP_001 - Dashboard remains usable in landscape
+- ✓ TC_RESP_007 - Login form works in landscape
 - ✓ TC_RESP_008 - Rotation keeps the signed-in session
 - ✓ TC_RESP_009 - Small screen 720x1280 @ 240dpi renders dashboard
 - ✓ TC_RESP_010 - Large density 1080x1920 @ 480dpi renders dashboard
@@ -247,6 +285,9 @@
 - ✓ TC_SESS_003 - Clearing app data logs the user out
 - ✓ TC_SESS_004 - Back to home and resume keeps the session
 - ✓ TC_SESS_005 - Role is retained across restart
+- ✓ TC_SESS_006 - Second login after logout works
+- ✓ TC_SESS_007 - Login screen has no leftover error after logout
+- ✓ TC_SESS_008 - Switching users shows the new user's role
 - ✓ TC_SRCH_001 - Search by full batch code matches backend count
 - ✓ TC_SRCH_002 - Search by code prefix matches backend count
 - ✓ TC_SRCH_003 - Search by name fragment matches backend count
@@ -262,82 +303,120 @@
 - ✓ TC_SRCH_013 - Clearing the search restores the full list
 - ✓ TC_SRCH_014 - Search results contain the searched code
 - ✓ TC_SRCH_015 - Searching a freshly created batch finds it
+- ✓ TC_SRCH_016 - Search by organism 'Saccharomyces' returns the same batches as backend
 - ✓ TC_SRCH_017 - Search by organism 'Escherichia' returns the same batches as backend
 - ✓ TC_SRCH_018 - Search by organism 'Aspergillus' returns the same batches as backend
 - ✓ TC_SRCH_019 - Search by organism 'Lactobacillus' returns the same batches as backend
 - ✓ TC_SRCH_020 - Search by organism 'Pichia' returns the same batches as backend
 - ✓ TC_SRCH_021 - Search by organism 'Corynebacterium' returns the same batches as backend
+- ✓ TC_SRCH_022 - Search by organism 'Bacillus' returns the same batches as backend
 - ✓ TC_TWIN_001 - Twin screen shows title and all nine parameter inputs
 - ✓ TC_TWIN_002 - Default parameters pre-filled
+- ✓ TC_TWIN_003 - Run simulation with defaults shows four result cards
+- ✓ TC_TWIN_004 - Simulation chart rendered after run
+- ✓ TC_TWIN_007 - Final biomass matches backend: low mu_max
+- ✓ TC_TWIN_009 - Final biomass matches backend: fine step
+- ✓ TC_TWIN_011 - Final biomass matches backend: substrate poor
+- ✓ TC_TWIN_012 - Final biomass matches backend: high Ks
+- ✓ TC_TWIN_015 - Rejects invalid input: mu_max zero
+- ✓ TC_TWIN_016 - Rejects invalid input: mu_max above 5
+- ✓ TC_TWIN_017 - Rejects invalid input: Ks zero
+- ✓ TC_TWIN_018 - Rejects invalid input: Ks above 200
+- ✓ TC_TWIN_019 - Rejects invalid input: Yxs zero
+- ✓ TC_TWIN_020 - Rejects invalid input: Yxs above 5
+- ✓ TC_TWIN_021 - Rejects invalid input: Ypx negative
+- ✓ TC_TWIN_022 - Rejects invalid input: X0 zero
 - ✓ TC_TWIN_023 - Rejects invalid input: S0 negative
+- ✓ TC_TWIN_024 - Rejects invalid input: S0 above 500
+- ✓ TC_TWIN_025 - Rejects invalid input: duration below 0.5
+- ✓ TC_TWIN_026 - Rejects invalid input: duration above 240
+- ✓ TC_TWIN_027 - Rejects invalid input: dt below 0.05
+- ✓ TC_TWIN_028 - Rejects invalid input: dt above 4
+- ✓ TC_TWIN_029 - Rejects invalid input: non-numeric mu_max
 - ✓ TC_TWIN_030 - QC Analyst has no Simulator tab
+- ✓ TC_TWIN_031 - Biomass grows: final X exceeds initial X0 for default run
 - ✓ TC_UPLD_001 - Admin sees Upload photo on detail
 - ✓ TC_UPLD_002 - Operator cannot see Upload photo
 - ✓ TC_UPLD_003 - QC Analyst cannot see Upload photo
+- ✓ TC_UPLD_004 - Upload photo button launches the system picker
 - ✓ TC_UPLD_005 - CSV import button launches the system picker
+- ✓ TC_VAL_001 - Form rejects: blank code
+- ✓ TC_VAL_002 - Form rejects: whitespace code
+- ✓ TC_VAL_003 - Form rejects: code over 40 chars
+- ✓ TC_VAL_004 - Form rejects: blank name
+- ✓ TC_VAL_005 - Form rejects: whitespace name
+- ✓ TC_VAL_006 - Form rejects: blank organism
+- ✓ TC_VAL_007 - Form rejects: volume zero
+- ✓ TC_VAL_008 - Form rejects: volume negative
+- ✓ TC_VAL_009 - Form rejects: volume above max
+- ✓ TC_VAL_010 - Form rejects: volume non-numeric
+- ✓ TC_VAL_011 - Form rejects: volume empty
+- ✓ TC_VAL_012 - Form rejects: target temp above 100
+- ✓ TC_VAL_013 - Form rejects: target temp negative
+- ✓ TC_VAL_014 - Form rejects: current temp above 120
+- ✓ TC_VAL_015 - Form rejects: current temp below -10
+- ✓ TC_VAL_016 - Form rejects: target pH above 14
+- ✓ TC_VAL_017 - Form rejects: target pH negative
+- ✓ TC_VAL_018 - Form rejects: current pH above 14
+- ✓ TC_VAL_019 - Form rejects: DO above 100
+- ✓ TC_VAL_020 - Form rejects: DO negative
+- ✓ TC_VAL_021 - Form rejects: substrate above 1000
+- ✓ TC_VAL_022 - Form rejects: biomass above 500
+- ✓ TC_VAL_025 - Form rejects: temp with letters
+- ✓ TC_VAL_026 - Form rejects: pH with comma text
+- ✓ TC_VAL_041 - Name longer than 150 chars is rejected by server
 
 ## FAILED TESTS
-- ✗ TC_A11Y_014 - Touch target >=48dp: twin_run_btn - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_A11Y_016 - Touch target >=48dp: afie_ai_btn - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_A11Y_017 - Touch target >=48dp: profile_save_btn - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_A11Y_018 - Touch target >=48dp: profile_logout_btn - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_A11Y_019 - Touch target >=48dp: profile_change_password_btn - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_AFIE_023 - AI recommendation returns a result with source label - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_AFIE_025 - AI rejects invalid telemetry before calling backend - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_AUTHZ_010 - Admin sees Edit, Delete and Upload - automation/tests/test_authorization.py:59: AssertionError
-- ✗ TC_AUTHZ_032 - Engineer sees Edit and Upload but no Delete - automation/tests/test_authorization.py:59: AssertionError
-- ✗ TC_AUTH_022 - Password visibility toggle reveals text - automation/tests/test_authentication.py:125: AssertionError
-- ✗ TC_CRUD_003 - Process Engineer creates a batch through the UI - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_CRUD_004 - Admin creates a batch through the UI - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_CRUD_005 - Create batch with status 'planned' persists that status - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_CRUD_006 - Create batch with status 'active' persists that status - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_CRUD_007 - Create batch with status 'paused' persists that status - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_CRUD_008 - Create batch with status 'completed' persists that status - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_CRUD_009 - Create batch with status 'aborted' persists that status - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_CRUD_016 - Edit form is pre-populated with existing values - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_CRUD_017 - Edit status via dropdown persists - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_CRUD_018 - Delete confirmation dialog appears - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_CRUD_019 - Cancelling delete keeps the batch - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_CRUD_020 - Confirming delete removes the batch - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_CRUD_021 - Duplicate batch code is rejected with an error - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_CRUD_024 - Cancel in form does not create a batch - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_DASH_004 - KPI card 'Avg yield' is displayed with its label - automation/tests/test_dashboard.py:16: AssertionError
-- ✗ TC_DASH_005 - KPI card 'Avg temp' is displayed with its label - automation/tests/test_dashboard.py:16: AssertionError
-- ✗ TC_DASH_006 - KPI card 'Avg pH' is displayed with its label - automation/tests/test_dashboard.py:16: AssertionError
-- ✗ TC_DASH_010 - Chart 'dashboard_status_chart' is rendered - automation/tests/test_dashboard.py:48: AssertionError
-- ✗ TC_DASH_011 - Chart 'dashboard_temp_chart' is rendered - automation/tests/test_dashboard.py:48: AssertionError
-- ✗ TC_DASH_012 - Chart 'dashboard_ph_chart' is rendered - automation/tests/test_dashboard.py:48: AssertionError
-- ✗ TC_DASH_013 - Chart 'dashboard_yield_chart' is rendered - automation/tests/test_dashboard.py:48: AssertionError
-- ✗ TC_ERR_002 - Server validation error on create is shown in the form - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_ERR_005 - Twin server-side bound failure shown without crash - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_FILT_008 - Unknown organism filter yields empty state - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_FILT_011 - Created-from date in the future yields no batches - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_FILT_012 - Created-to date in the past yields no batches - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_FILT_016 - Every visible row is 'planned' when filtering by planned - automation/tests/test_seeded_data.py:62: AssertionError
-- ✗ TC_FILT_017 - Every visible row is 'active' when filtering by active - automation/tests/test_seeded_data.py:62: AssertionError
-- ✗ TC_FILT_018 - Every visible row is 'paused' when filtering by paused - automation/tests/test_seeded_data.py:62: AssertionError
-- ✗ TC_FILT_019 - Every visible row is 'completed' when filtering by completed - automation/tests/test_seeded_data.py:62: AssertionError
-- ✗ TC_FILT_020 - Every visible row is 'aborted' when filtering by aborted - automation/tests/test_seeded_data.py:62: AssertionError
-- ✗ TC_NAV_040 - Add opens the batch form; Cancel returns - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_NOTIF_006 - 'All' filter restores every severity - /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/selenium/webdriver/support/wait.py:121: TimeoutException
-- ✗ TC_NOTIF_007 - Unread badge equals backend unread count - automation/tests/test_alerts.py:70: AssertionError
-- ✗ TC_NOTIF_008 - Marking an alert read decrements the badge - automation/tests/test_alerts.py:80: AssertionError
-- ✗ TC_NOTIF_012 - New backend alert increases the badge after refresh - /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/selenium/webdriver/support/wait.py:121: TimeoutException
-- ✗ TC_OFF_001 - Dashboard shows error banner and Retry when offline - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_OFF_002 - Retry recovers once the network returns - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_PERF_010 - Digital Twin simulation round-trip - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_PROF_002 - Profile form is pre-populated with the full name - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_PROF_003 - Editing and saving the profile persists to backend - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_PROF_010 - Change password succeeds and new password logs in - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_PROF_011 - Old password no longer works after change - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_PROF_012 - Logout returns to the login screen - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_REG_P0_001 - Full batch lifecycle: create -> search -> edit -> delete - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_REG_P0_002 - QC Analyst cannot create, edit or delete batches in the UI - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_REG_P0_003 - Login -> dashboard -> logout -> login round trip - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_REG_P0_006 - Digital Twin run works for Process Engineer; Operator has no tab - automation/pages/base_page.py:83: TimeoutException
-- ✗ TC_REG_P0_008 - Alert badge, list and backend unread count agree - automation/tests/test_regression.py:115: AssertionError
-- ✗ TC_RESP_001 - Dashboard remains usable in landscape - automation/pages/base_page.py:83: TimeoutException
-- ... and 80 more (see execution-report.html)
+- ✗ TC_A11Y_016 - Touch target >=48dp: afie_ai_btn - appium-tests/tests/test_accessibility.py:48: AssertionError
+- ✗ TC_CRUD_003 - Process Engineer creates a batch through the UI - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_CRUD_004 - Admin creates a batch through the UI - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_CRUD_005 - Create batch with status 'planned' persists that status - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_CRUD_006 - Create batch with status 'active' persists that status - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_CRUD_007 - Create batch with status 'paused' persists that status - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_CRUD_008 - Create batch with status 'completed' persists that status - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_CRUD_009 - Create batch with status 'aborted' persists that status - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_CRUD_024 - Cancel in form does not create a batch - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_ERR_005 - Twin server-side bound failure shown without crash - /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/selenium/webdriver/support/wait.py:121: TimeoutException
+- ✗ TC_FILT_019 - Every visible row is 'completed' when filtering by completed - appium-tests/tests/test_seeded_data.py:61: AssertionError
+- ✗ TC_NAV_040 - Add opens the batch form; Cancel returns - appium-tests/tests/test_navigation.py:69: AssertionError
+- ✗ TC_NOTIF_006 - 'All' filter restores every severity - appium-tests/tests/test_alerts.py:59: AssertionError
+- ✗ TC_NOTIF_007 - Unread badge equals backend unread count - appium-tests/tests/test_alerts.py:70: AssertionError
+- ✗ TC_NOTIF_008 - Marking an alert read decrements the badge - appium-tests/tests/test_alerts.py:80: AssertionError
+- ✗ TC_NOTIF_012 - New backend alert increases the badge after refresh - appium-tests/tests/test_alerts.py:122: AssertionError
+- ✗ TC_OFF_001 - Dashboard shows error banner and Retry when offline - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_OFF_002 - Retry recovers once the network returns - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_PERF_010 - Digital Twin simulation round-trip - appium-tests/tests/test_performance_smoke.py:16: AssertionError
+- ✗ TC_PROF_010 - Change password succeeds and new password logs in - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_REG_P0_001 - Full batch lifecycle: create -> search -> edit -> delete - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_REG_P0_002 - QC Analyst cannot create, edit or delete batches in the UI - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_REG_P0_008 - Alert badge, list and backend unread count agree - appium-tests/tests/test_regression.py:115: AssertionError
+- ✗ TC_RESP_002 - Batches remains usable in landscape - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_RESP_003 - Twin remains usable in landscape - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_RESP_004 - Afie remains usable in landscape - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_RESP_005 - Alerts remains usable in landscape - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_RESP_006 - Profile remains usable in landscape - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_TWIN_005 - Final biomass matches backend: defaults - appium-tests/tests/test_digital_twin.py:80: AssertionError
+- ✗ TC_TWIN_006 - Final biomass matches backend: high mu_max - appium-tests/tests/test_digital_twin.py:80: AssertionError
+- ✗ TC_TWIN_008 - Final biomass matches backend: long duration - appium-tests/tests/test_digital_twin.py:80: AssertionError
+- ✗ TC_TWIN_010 - Final biomass matches backend: substrate rich - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_TWIN_013 - Final biomass matches backend: low yield Yxs - appium-tests/tests/test_digital_twin.py:80: AssertionError
+- ✗ TC_TWIN_014 - Final biomass matches backend: Ypx zero - appium-tests/tests/test_digital_twin.py:80: AssertionError
+- ✗ TC_VAL_023 - Form rejects: yield above 500 - appium-tests/tests/test_input_validation.py:65: AssertionError
+- ✗ TC_VAL_024 - Form rejects: yield negative - appium-tests/tests/test_input_validation.py:65: AssertionError
+- ✗ TC_VAL_027 - Form accepts boundary: pH exactly 0 - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_VAL_028 - Form accepts boundary: pH exactly 14 - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_VAL_029 - Form accepts boundary: DO exactly 0 - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_VAL_030 - Form accepts boundary: DO exactly 100 - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_VAL_031 - Form accepts boundary: volume minimum 0.1 - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_VAL_032 - Form accepts boundary: volume maximum 500000 - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_VAL_033 - Form accepts boundary: target temp 0 - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_VAL_034 - Form accepts boundary: target temp 100 - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_VAL_035 - Form accepts boundary: current temp -10 - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_VAL_036 - Form accepts boundary: current temp 120 - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_VAL_037 - Unicode batch name is stored intact - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_VAL_038 - HTML in name is stored as inert text - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_VAL_039 - SQL metacharacters in name are stored as text - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_VAL_040 - 150-char name (max) accepted - appium-tests/pages/base_page.py:84: TimeoutException
 
 ## SKIPPED / BLOCKED TESTS
 - TC_A11Y_026 (Skipped) - Not measurable through Appium/UiAutomator2 (no rendered-pixel contrast API); theme colours are fixed in Color.kt and documented in docs/APPLICABILITY.md
@@ -345,6 +424,6 @@
 - TC_UPLD_007 (Skipped) - Blocked: same DocumentsUI limitation as TC_UPLD_006; CSV parsing/validation is covered by backend tests.
 
 ## Top failing modules
-- Input Validation: 41 failed- Digital Twin: 27 failed- CRUD: 14 failed- Filters: 8 failed- Dashboard: 7 failed
+- Input Validation: 16 failed- CRUD: 8 failed- Digital Twin: 6 failed- Responsive UI: 5 failed- Notifications: 4 failed
 
-Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-30/execution-report.html
+Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-31/execution-report.html
