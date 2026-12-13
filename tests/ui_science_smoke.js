@@ -3,7 +3,7 @@
    Usage: NODE_PATH=<dir with jsdom> API=http://127.0.0.1:8000/ OPERATOR_PASSWORD=... node web/tests/ui_science_smoke.js
    Creates one batch (SMOKE-UI-xxxx) and deletes it again. Real browser rendering is NOT covered. */
 const fs = require("fs"), path = require("path"), { JSDOM } = require("jsdom");
-const API = process.env.API || "http://127.0.0.1:8000/", PASS = process.env.OPERATOR_PASSWORD, EMAIL = process.env.OPERATOR_EMAIL || "operator@ferovia.local";
+const API = process.env.API || "http://127.0.0.1:8000/", PASS = process.env.OPERATOR_PASSWORD, EMAIL = process.env.OPERATOR_EMAIL || "engineer@ferovia.local";
 if (!PASS) { console.error("Set OPERATOR_PASSWORD"); process.exit(2); }
 const dir = path.join(__dirname, "..");
 let ok = 0, bad = 0;
@@ -127,7 +127,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   check("samples overlaid as dots", !!$("twin_chart") && $("twin_chart").querySelectorAll("circle.measured").length > 0, $("twin_chart") && $("twin_chart").querySelectorAll("circle").length);
 
   // ---- cleanup
-  const login = await (await fetch(API + "api/auth/login/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: EMAIL, password: PASS }) })).json();
+  const login = await (await fetch(API + "api/auth/login/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(process.env.ADMIN_PASSWORD ? { email: "admin@ferovia.local", password: process.env.ADMIN_PASSWORD } : { email: EMAIL, password: PASS }) })).json();   // deleting needs batch.delete
   const del = await fetch(API + `api/batches/${id}/`, { method: "DELETE", headers: { Authorization: "Bearer " + login.access } });
   check("cleanup deleted the test batch", del.status === 204);
   console.log(`web science smoke: ${ok} passed, ${bad} failed`);
