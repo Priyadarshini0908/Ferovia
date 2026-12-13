@@ -2,19 +2,19 @@
 
 | Field | Value |
 |---|---|
-| Build Number | 27 |
-| Execution Date | 2026-12-13 15:02 UTC |
-| Git Commit | a996ae9317ccfe45446d708e665791f54d6b03a4 |
+| Build Number | 28 |
+| Execution Date | 2026-12-13 16:20 UTC |
+| Git Commit | 4d218d767c862d7400086ab5d6d69d589b982fb8 |
 | Branch | main |
 | APK Version | 1.0.0 |
 | Device | sdk_gphone64_x86_64 |
 | Android Version | 14 |
-| Total / Executed | 411 / 0 |
+| Total / Executed | 400 / 0 |
 | Passed / Failed | 0 / 0 |
-| Skipped / Blocked | 0 / 411 |
+| Skipped / Blocked | 0 / 400 |
 | Pass % / Fail % | 0.0% / 0.0% |
 | Critical failures | 0 of 0 (0.0%) |
-| Duration (sum of shards) | 0.7s |
+| Duration (sum of shards) | 1.4s |
 | **Gate** | **FAIL** - No tests executed |
 
 ## PASSED TESTS
@@ -43,13 +43,17 @@
 - TC_A11Y_017 (Blocked) - Not executed: no result recorded (shard crashed or was not run)
 - TC_A11Y_018 (Blocked) - Not executed: no result recorded (shard crashed or was not run)
 - TC_A11Y_019 (Blocked) - Not executed: no result recorded (shard crashed or was not run)
-- TC_A11Y_020 (Blocked) - Not executed: no result recorded (shard crashed or was not run)
 - TC_A11Y_021 (Blocked) - Not executed: no result recorded (shard crashed or was not run)
 - TC_A11Y_022 (Blocked) - Not executed: no result recorded (shard crashed or was not run)
 - TC_A11Y_023 (Blocked) - Not executed: no result recorded (shard crashed or was not run)
 - TC_A11Y_024 (Blocked) - Not executed: no result recorded (shard crashed or was not run)
 - TC_A11Y_025 (Blocked) - Not executed: no result recorded (shard crashed or was not run)
 - TC_A11Y_026 (Blocked) - Not executed: no result recorded (shard crashed or was not run)
+- TC_ACC_001 (Blocked) - Not executed: no result recorded (shard crashed or was not run)
+- TC_ACC_002 (Blocked) - Not executed: no result recorded (shard crashed or was not run)
+- TC_ACC_003 (Blocked) - Not executed: no result recorded (shard crashed or was not run)
+- TC_ACC_004 (Blocked) - Not executed: no result recorded (shard crashed or was not run)
+- TC_ACC_005 (Blocked) - Not executed: no result recorded (shard crashed or was not run)
 - TC_AFIE_001 (Blocked) - Not executed: no result recorded (shard crashed or was not run)
 - TC_AFIE_002 (Blocked) - Not executed: no result recorded (shard crashed or was not run)
 - TC_AFIE_003 (Blocked) - Not executed: no result recorded (shard crashed or was not run)
@@ -80,13 +84,9 @@
 - TC_AUTHZ_002 (Blocked) - Not executed: no result recorded (shard crashed or was not run)
 - TC_AUTHZ_003 (Blocked) - Not executed: no result recorded (shard crashed or was not run)
 - TC_AUTHZ_004 (Blocked) - Not executed: no result recorded (shard crashed or was not run)
-- TC_AUTHZ_005 (Blocked) - Not executed: no result recorded (shard crashed or was not run)
-- TC_AUTHZ_006 (Blocked) - Not executed: no result recorded (shard crashed or was not run)
-- TC_AUTHZ_007 (Blocked) - Not executed: no result recorded (shard crashed or was not run)
-- TC_AUTHZ_008 (Blocked) - Not executed: no result recorded (shard crashed or was not run)
-- ... and 351 more (see execution-report.html)
+- ... and 340 more (see execution-report.html)
 
 ## Top failing modules
 - No failing modules
 
-Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-27/execution-report.html
+Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-28/execution-report.html
