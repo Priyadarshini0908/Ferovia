@@ -124,6 +124,10 @@
     updateSample: (id, sid, b) => raw(`api/batches/${id}/samples/${sid}/`, { method: "PATCH", json: b }),
     deleteSample: (id, sid) => raw(`api/batches/${id}/samples/${sid}/`, { method: "DELETE" }),
     kpis: (id) => raw(`api/batches/${id}/kpis/`),
+    verifySample: (id, sid) => raw(`api/batches/${id}/samples/${sid}/verify/`, { method: "POST", json: {} }),
+    readings: (id) => raw(`api/batches/${id}/readings/`),
+    addReading: (id, b) => raw(`api/batches/${id}/readings/`, { method: "POST", json: b }),
+    readingsCsv: (id, f) => { const fd = new FormData(); fd.append("file", f); return raw(`api/batches/${id}/readings/import-csv/`, { method: "POST", body: fd }); },
     batchAlerts: (id) => raw(`api/alerts/?batch=${id}&state=open`),
     markRead: (id) => raw(`api/alerts/${id}/mark-read/`, { method: "POST" }),
   };
@@ -542,6 +546,14 @@
     ["biomass_concentration", "Biomass (g/L)", 0, 500, "1", "biomass"], ["product_yield", "Product titre (g/L), derived from samples (read-only)", 0, 500, "0", "yield"]];
 
   const SCI = [["s0_g_l", "Initial substrate S0 (g/L)", 0, 1000, "20", "s0"], ["x0_g_l", "Initial biomass X0 (g/L)", 0, 500, "1", "x0"]];
+  const mayMoveTo = (to, from) => {
+    if (to === "completed") return can("batch.complete");
+    if (from === "completed") return can("batch.reopen");
+    return (from === null && to === "planned") || can("batch.operate");
+  };
+  const lockedMeasure = (k) => (["current_temperature", "current_ph", "dissolved_oxygen"].includes(k) && !can("reading.add"))
+    || (["substrate_concentration", "biomass_concentration"].includes(k) && !can("sample.manage"));
+
   views.batchForm = async (id) => {
     const err = h("div"); let b = { batch_code: "", name: "", organism: "", status: "planned", notes: "", substrate_name: "", mode: "batch" };
     let orgs = [];
@@ -566,6 +578,7 @@
       if (orgSel.value) body.organism_ref = Number(orgSel.value);
       if (!body.batch_code || !body.name || !body.organism) return err.replaceChildren(errBox("Batch code, name and organism are required.", "batch_form_error_banner"));
       for (const [k, label, lo, hi] of NUMS.filter((n) => n[0] !== "product_yield").concat(SCI)) {
+        if (id && lockedMeasure(k)) continue;   // a measurement this account does not record: leave it untouched
         const v = num("bf_" + k);
         if (val("bf_" + k).trim() === "" || Number.isNaN(v) || v < lo || v > hi) return err.replaceChildren(errBox(`${label} must be a number between ${lo} and ${hi}.`, "batch_form_error_banner"));
         body[k] = v;
@@ -574,7 +587,7 @@
     } },
       field("Batch code", "bf_code", b.batch_code, { t: "batch_form_code_input" }), field("Name", "bf_name", b.name, { t: "batch_form_name_input" }),
       h("div", {}, h("label", { for: "bf_org_sel" }, "Organism preset"), orgSel), ranges,
-      field("Organism (name)", "bf_org", b.organism, { t: "batch_form_organism_input" }), select("Status", "bf_status", STATUSES.filter((s) => s !== "completed" || b.status === "completed" || can("batch.complete")).map((s) => [s, cap(s)]), b.status, "batch_form_status_dropdown"),
+      field("Organism (name)", "bf_org", b.organism, { t: "batch_form_organism_input" }), select("Status", "bf_status", STATUSES.filter((s) => s === b.status || mayMoveTo(s, id ? b.status : null)).map((s) => [s, cap(s)]), b.status, "batch_form_status_dropdown"),
       field("Substrate (name, e.g. glucose)", "bf_substrate_name", b.substrate_name, { t: "batch_form_substrate_name_input" }),
       select("Mode (only batch is modelled)", "bf_mode", [["batch", "Batch"], ["fed-batch", "Fed-batch (not modelled)"]], b.mode || "batch", "batch_form_mode_dropdown"),
       NUMS.filter((n) => n[0] !== "product_yield").map(([k, label, , , def, t]) => field(label, "bf_" + k, id ? b[k] : def, { num: true, t: `batch_form_${t}_input` })),
@@ -585,6 +598,7 @@
         h("button", { class: "btn ghost", type: "button", ...T("batch_form_cancel_btn"), onclick: () => history.back() }, "Cancel")));
     document.getElementById("bf").replaceChildren(form);
     document.getElementById("bf_product_yield").readOnly = true;
+    if (id) NUMS.filter((n) => lockedMeasure(n[0])).forEach(([k]) => { document.getElementById("bf_" + k).readOnly = true; });
     showRanges(cur);
   };
 
@@ -603,15 +617,25 @@
     const k = kp.kpis || {}, rows = sm.results || [], alerts = al.results || al;
     const canEdit = can("sample.manage") && String(b.status).toLowerCase() !== "completed";   // completed batches are locked: reopen to change samples
     const msg = h("div");
+    const mayDelete = can("sample.delete") && String(b.status).toLowerCase() !== "completed";
+    const mayVerify = can("qc.verify");
+    const anyActions = canEdit || mayDelete || mayVerify;
+    const badge = (r, i) => (r.qc_verified
+      ? h("span", { class: "chip", style: "--c:#2DD4BF", title: `${r.qc_verified_by} · ${new Date(r.qc_verified_at).toLocaleString()}`, ...T(`batch_detail_sample_${i}_verified_badge`) }, "✔ QC verified")
+      : h("span", { class: "muted" }, "–"));
+    const verify = (btn, r) => { btn.disabled = true; api.verifySample(id, r.id).then(() => rerun()).catch((x) => { btn.disabled = false; msg.replaceChildren(errBox(x.message, "batch_detail_sample_error_banner")); }); };
     const kpiGrid = h("div", { class: "grid", ...T("batch_detail_kpi_panel") }, KPI_ROWS.map(([key, label, unit, nd]) =>
       kpi(`${label} (${unit})`, f3(k[key], nd) + (key === "yx_s" && k.biomass_estimated ? " est." : ""), `batch_detail_kpi_${key}_card`, "#2DD4BF")));
     const table = rows.length
       ? h("div", { style: "overflow-x:auto" }, h("table", { class: "tbl", ...T("batch_detail_samples_table") },
-        h("thead", {}, h("tr", {}, ["Time (h)", "Biomass (g/L)", "Substrate (g/L)", "Product (g/L)", "OD600 (AU)"].concat(canEdit ? ["Actions"] : []).map((c) => h("th", {}, c)))),
+        h("thead", {}, h("tr", {}, ["Time (h)", "Biomass (g/L)", "Substrate (g/L)", "Product (g/L)", "OD600 (AU)", "QC"].concat(anyActions ? ["Actions"] : []).map((c) => h("th", {}, c)))),
         h("tbody", {}, rows.map((r, i) => h("tr", T(`batch_detail_sample_${i}_row`),
           h("td", {}, f3(r.time_h, 2)), h("td", {}, f3(r.biomass_value) + (r.biomass_estimated ? " (estimated)" : "")), h("td", {}, f3(r.substrate_g_l)), h("td", {}, f3(r.product_g_l)), h("td", {}, f3(r.od600)),
-          canEdit ? h("td", {}, h("button", { class: "btn ghost", type: "button", ...T(`batch_detail_sample_${i}_edit_btn`), onclick: () => startEdit(r) }, "Edit"), " ",
-            h("button", { class: "btn danger", type: "button", ...T(`batch_detail_sample_${i}_delete_btn`), onclick: (e) => confirmDelete(e.currentTarget, r, i) }, "Delete")) : null)))))
+          h("td", {}, badge(r, i)),
+          anyActions ? h("td", {},
+            canEdit ? h("button", { class: "btn ghost", type: "button", ...T(`batch_detail_sample_${i}_edit_btn`), onclick: () => startEdit(r) }, "Edit") : null, " ",
+            mayVerify && !r.qc_verified ? h("button", { class: "btn ghost", type: "button", ...T(`batch_detail_sample_${i}_verify_btn`), onclick: (e) => verify(e.currentTarget, r) }, "Verify") : null, " ",
+            mayDelete ? h("button", { class: "btn danger", type: "button", ...T(`batch_detail_sample_${i}_delete_btn`), onclick: (e) => confirmDelete(e.currentTarget, r, i) }, "Delete") : null) : null)))))
       : h("div", { class: "muted", ...T("batch_detail_samples_empty_text") }, "No samples yet.");
     let form = null, editing = null;
     const fillForm = (r) => { SAMPLE_FIELDS.forEach(([fk]) => { const el = document.getElementById("sm_" + fk); if (el) el.value = r && r[fk] != null ? r[fk] : ""; }); };
@@ -671,6 +695,33 @@
       h("h2", T("batch_detail_alerts_title_text"), "Open alerts"), alertBox);
   }
 
+  /* Probe readings (temperature, pH, DO): typed in or imported from CSV by whoever runs the batch. */
+  const READING_FIELDS = [["time_h", "Time (h)", 0, 5000], ["temperature_c", "Temperature (°C)", -10, 120], ["ph", "pH", 0, 14], ["do_pct", "Dissolved oxygen (%)", 0, 100]];
+  async function readingsSection(id, b, rerun) {
+    if (!can("reading.add") || String(b.status).toLowerCase() === "completed") return null;
+    const data = await api.readings(id), msg = h("div");
+    const fail = (x) => msg.replaceChildren(errBox(x.message || x, "batch_detail_reading_error_banner"));
+    const csvIn = h("input", { type: "file", accept: ".csv,text/csv", style: "display:none", ...T("batch_detail_reading_csv_input"), onchange: async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      try { await api.readingsCsv(id, f); rerun(); } catch (x) { fail(x); }
+    } });
+    return h("div", {},
+      h("h2", T("batch_detail_readings_title_text"), "Readings"),
+      h("div", { class: "muted", ...T("batch_detail_readings_count_text") }, `${data.count} reading(s) recorded`), msg, csvIn,
+      h("form", { class: "card", novalidate: true, ...T("batch_detail_reading_form"), onsubmit: async (e) => {
+        e.preventDefault(); msg.replaceChildren();
+        const body = {};
+        for (const [k, label, lo, hi] of READING_FIELDS) {
+          const t = val("rd_" + k).trim(), v = Number(t);
+          if (t === "" || Number.isNaN(v) || v < lo || v > hi) return fail(`${label} must be a number between ${lo} and ${hi}.`);
+          body[k] = v;
+        }
+        try { await api.addReading(id, body); rerun(); } catch (x) { fail(x); }
+      } }, READING_FIELDS.map(([k, label]) => field(label, "rd_" + k, "", { num: true, t: `batch_detail_reading_${k}_input` })),
+      h("div", { class: "row", style: "margin-top:10px" }, h("button", { class: "btn", type: "submit", ...T("batch_detail_reading_add_btn") }, "Add reading"),
+        h("button", { class: "btn ghost", type: "button", ...T("batch_detail_reading_import_btn"), onclick: () => csvIn.click() }, "Import CSV"))));
+  }
+
   let twinPreBatch = null;
   views.batchDetail = (id) => {
     const host = h("div");
@@ -692,6 +743,13 @@
       const setStatus = async (status) => {
         try { await api.patchBatch(id, { status }); run(); } catch (x) { msg.replaceChildren(errBox(x.message, "batch_detail_error_banner")); }
       };
+      const confirmAbort = () => {
+        const dlg = h("div", { class: "dialog", ...T("batch_detail_abort_dialog") }, h("div", { class: "card" }, h("p", {}, "Abort this batch?"), h("div", { class: "row" },
+          h("button", { class: "btn danger", ...T("batch_detail_abort_confirm_btn"), onclick: async () => { dlg.remove(); await setStatus("aborted"); } }, "Abort batch"),
+          h("button", { class: "btn ghost", ...T("batch_detail_abort_cancel_btn"), onclick: () => dlg.remove() }, "Cancel"))));
+        document.body.append(dlg);
+      };
+      const operate = can("batch.operate"), running = String(b.status).toLowerCase();
       addAll(el, h("div", { class: "row" }, h("button", { class: "btn ghost", ...T("batch_detail_back_btn"), onclick: () => { location.hash = "#/batches"; } }, "Back")), msg, photoIn,
         h("h1", T("batch_detail_code_text"), b.batch_code), h("div", { style: "font-weight:600", ...T("batch_detail_name_text") }, b.name),
         line("Organism", b.organism, "batch_detail_organism_text"),
@@ -705,6 +763,9 @@
         h("p", { class: "muted", ...T("batch_detail_science_text") }, [has_(b.substrate_name) ? `Substrate: ${b.substrate_name}` : null, has_(b.s0_g_l) ? `S0 ${b.s0_g_l} g/L` : null, has_(b.x0_g_l) ? `X0 ${b.x0_g_l} g/L` : null, has_(b.mode) ? `mode: ${b.mode}` : null].filter(Boolean).join(" · ") || "No science inputs recorded"),
         b.photo ? h("img", { src: /^https?:/.test(b.photo) ? b.photo : API.replace(/\/$/, "") + b.photo, alt: "Batch photo", style: "max-width:100%;border-radius:12px", ...T("batch_detail_photo_image") }) : null,
         h("div", { class: "row", style: "margin-top:12px" },
+          operate && (running === "planned" || running === "paused") ? h("button", { class: "btn", ...T("batch_detail_start_btn"), onclick: () => setStatus("active") }, running === "paused" ? "Resume" : "Start") : null,
+          operate && running === "active" ? h("button", { class: "btn ghost", ...T("batch_detail_pause_btn"), onclick: () => setStatus("paused") }, "Pause") : null,
+          operate && ["planned", "active", "paused"].includes(running) ? h("button", { class: "btn danger", ...T("batch_detail_abort_btn"), onclick: confirmAbort }, "Abort") : null,
           can("batch.edit_setpoints") ? h("button", { class: "btn", ...T("batch_detail_edit_btn"), onclick: () => { location.hash = `#/batches/${id}/edit`; } }, "Edit") : null,
           can("batch.create") || can("batch.edit_setpoints") ? h("button", { class: "btn ghost", ...T("batch_detail_upload_photo_btn"), onclick: () => photoIn.click() }, "Upload photo") : null,
           can("batch.complete") && b.status !== "completed" ? h("button", { class: "btn ghost", ...T("batch_detail_complete_btn"), onclick: () => setStatus("completed") }, "Mark completed") : null,
@@ -719,9 +780,10 @@
           } catch (x) { msg.replaceChildren(errBox(x.message, "batch_detail_report_error_banner")); } finally { btn.disabled = false; }
         } }, "Download report (PDF)")),
         !can("simulator.run") ? null : h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn ghost", ...T("batch_detail_simulate_btn"), onclick: () => { twinPreBatch = id; location.hash = "#/twin"; } }, "Open in Kinetic Simulator")),
+        await readingsSection(id, b, () => run(true)),
         await scienceSection(id, b, () => run(true)));
     }, () => run(), q === true);
-    liveFn = () => run(true);
+    liveFn = () => { if (![...host.querySelectorAll("form input:not([type=file])")].some((n) => n.value !== "")) run(true); };   // never wipe a half-typed form
     run();
   };
 
@@ -993,8 +1055,7 @@
         h("div", { class: "muted", ...T("profile_status_text") }, u.is_active ? "Active" : "Inactive"),
         row("Employee ID (set by an Admin)", u.employee_id, "profile_employee_id_text"), row("Joined", fmtDate(u.date_joined), "profile_joined_text"), row("Last login", fmtDate(u.last_login), "profile_last_login_text"),
         row("Phone", u.phone, "profile_phone_text"), row("Designation (set by an Admin)", u.designation, "profile_designation_text"), row("Department", u.department, "profile_department_text"),
-        row("Batches created", String(u.batches_created), "profile_batches_created_text"),
-        h("div", { class: "muted", style: "font-size:12px" }, "Samples added and alerts acknowledged are not counted: they carry no author yet (needs the audit log).")),
+        row("Batches created", String(u.batches_created), "profile_batches_created_text")),
         h("h2", T("profile_capabilities_title_text"), "What you can do"),
         h("ul", { class: "muted", ...T("profile_capabilities_list") }, (u.capabilities || []).map((c, i) => h("li", T(`profile_capability_${i}_text`), c))), msg,
         h("div", { class: "row", style: "margin-top:12px" }, h("button", { class: "btn ghost", ...T("profile_edit_toggle_btn"), onclick: () => { const f = document.getElementById("pf_form"); f.style.display = f.style.display === "none" ? "" : "none"; } }, "Edit profile"),
@@ -1024,7 +1085,8 @@
     run();
   };
 
-  const hasSettings = () => can("user.manage") || can("organism.manage");
+  const mayOrganisms = () => can("organism.manage") || can("alert.thresholds");
+  const hasSettings = () => can("user.manage") || mayOrganisms();
   /* Settings (the gear on Profile): accounts, roles and organism presets. */
   views.settings = () => {
     if (!hasSettings()) { location.hash = "#/profile"; return; }
@@ -1072,7 +1134,7 @@
         });
         el.append(card);
       }
-      if (can("organism.manage")) el.append(h("div", { style: "margin-top:12px" }, h("button", { class: "btn ghost", ...T("profile_organisms_btn"), onclick: () => { location.hash = "#/organisms"; } }, "Edit organism presets")));
+      if (mayOrganisms()) el.append(h("div", { style: "margin-top:12px" }, h("button", { class: "btn ghost", ...T("profile_organisms_btn"), onclick: () => { location.hash = "#/organisms"; } }, "Edit organism presets")));
     }, () => run(), q === true);
     let dirty = false;
     host.addEventListener("input", () => { dirty = true; });
@@ -1084,17 +1146,20 @@
     ["mu_max", "μmax (1/h)"], ["ks", "Ks (g/L)"], ["yxs", "Yxs (g/g)"], ["ypx", "Ypx (g/g)"], ["kd", "kd (1/h)"], ["m", "m (g/g/h)"], ["a", "a (g/g)"], ["b", "b (g/g/h)"], ["lag_lambda", "Lag λ (h)"], ["gdcw_per_od", "gDCW per OD600 (g/L)"]];
   views.organisms = () => {
     const host = h("div"), msg = h("div");
-    shell("profile", h("h1", T("organisms_title_text"), "Organism presets"), h("div", { class: "muted", ...T("organisms_note_text") }, "Typical textbook values used as defaults and alert limits. Edit them for your strain (Admin only)."),
+    shell("profile", h("h1", T("organisms_title_text"), "Organism presets"), h("div", { class: "muted", ...T("organisms_note_text") }, "Typical textbook values used as defaults and alert limits. Edit them for your strain."),
       h("div", { class: "row" }, h("button", { class: "btn ghost", ...T("organisms_back_btn"), onclick: () => { location.hash = "#/settings"; } }, "Back")), msg, host);
     loadInto(host, "organisms_loading_indicator", "organisms_error_banner", async (el) => {
       const d = await api.organisms();
+      const limits = ["t_min", "t_max", "ph_min", "ph_max", "do_min"];
+      const editable = ORG_FIELDS.filter(([k]) => can("organism.manage") || limits.includes(k));
       (d.results || d).forEach((o, i) => el.append(h("div", { class: "card", style: "margin-bottom:10px", ...T(`organisms_item_${i}_card`) }, h("h3", { style: "margin-top:0" }, o.name),
         ORG_FIELDS.map(([k, label]) => field(label, `og_${i}_${k}`, o[k], { num: true, t: `organisms_item_${i}_${k}_input` })),
         h("button", { class: "btn", style: "margin-top:8px", ...T(`organisms_item_${i}_save_btn`), onclick: async () => {
           const body = {};
-          for (const [k, label] of ORG_FIELDS) { const v = Number(val(`og_${i}_${k}`)); if (val(`og_${i}_${k}`).trim() === "" || Number.isNaN(v)) return msg.replaceChildren(errBox(`${label} must be a number.`, "organisms_error_banner")); body[k] = v; }
+          for (const [k, label] of editable) { const v = Number(val(`og_${i}_${k}`)); if (val(`og_${i}_${k}`).trim() === "" || Number.isNaN(v)) return msg.replaceChildren(errBox(`${label} must be a number.`, "organisms_error_banner")); body[k] = v; }
           try { await api.saveOrganism(o.id, body); msg.replaceChildren(h("div", { class: "ok", ...T("organisms_saved_text") }, `${o.name} saved.`)); } catch (x) { msg.replaceChildren(errBox(x.message, "organisms_error_banner")); }
         } }, "Save"))));
+      if (!can("organism.manage")) el.querySelectorAll("input").forEach((n) => { n.readOnly = !limits.some((k) => n.id.endsWith("_" + k)); });
     }, () => views.organisms());
   };
 
@@ -1145,7 +1210,7 @@
     if (!store.user || !store.user.permissions) { api.profile().then((u) => { rememberUser(u); route(); }).catch(() => { store.clear(); location.hash = "#/login"; }); return undefined; }   // session from before permissions
     if ((parts[0] === "afie" && !can("ai.recommend")) || (parts[0] === "twin" && !can("simulator.run"))) { location.hash = "#/dashboard"; return undefined; }
     if (parts[0] === "roles") return can("user.manage") ? views.roles() : (location.hash = "#/profile");
-    if (parts[0] === "organisms") return can("organism.manage") ? views.organisms() : (location.hash = "#/profile");
+    if (parts[0] === "organisms") return mayOrganisms() ? views.organisms() : (location.hash = "#/profile");
     if (parts[0] === "batches") {
       if (parts[1] === "new") return can("batch.create") ? views.batchForm(null) : (location.hash = "#/batches");
       if (parts[1] && parts[2] === "edit") return can("batch.edit_setpoints") ? views.batchForm(parts[1]) : (location.hash = "#/batches");
