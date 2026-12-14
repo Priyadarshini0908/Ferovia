@@ -68,11 +68,14 @@ def test_science_fields_reject_bad_numbers(fresh, field, bad):
     type_into(fresh, tid, bad); click(fresh, "batch_form_save_btn"); assert has(fresh, "batch_form_error_banner", 10)
 
 
-def test_blank_substrate_name_gives_a_clear_server_error(fresh):
-    """Known defect (documented): the server requires substrate_name but the form does not mark it required; the error must at least be shown."""
+def test_blank_substrate_name_saves_with_the_default(fresh):
+    """The substrate name is optional: left blank, the batch is saved and the server records its default, Glucose."""
     go(fresh, "batches/new", "engineer"); assert has(fresh, "batch_form_title_text", 40)
-    type_into(fresh, "batch_form_code_input", PFX + uuid.uuid4().hex[:8]); type_into(fresh, "batch_form_name_input", "n"); type_into(fresh, "batch_form_organism_input", "o")
-    click(fresh, "batch_form_save_btn"); assert has(fresh, "batch_form_error_banner", 30) and "substrate" in find(fresh, "batch_form_error_banner").text.lower()
+    code = PFX + uuid.uuid4().hex[:8]
+    type_into(fresh, "batch_form_code_input", code); type_into(fresh, "batch_form_name_input", "n"); type_into(fresh, "batch_form_organism_input", "o")
+    click(fresh, "batch_form_save_btn"); assert has(fresh, "batch_detail_code_text", 60)
+    found = api("GET", "api/batches/?search=" + code, "engineer").json()["results"]
+    assert [b["substrate_name"] for b in found] == ["Glucose"]
 
 
 def test_organism_preset_fills_setpoints(fresh):
