@@ -2,20 +2,20 @@
 
 | Field | Value |
 |---|---|
-| Build Number | 31 |
-| Execution Date | 2026-12-13 19:03 UTC |
-| Git Commit | 7aa60bcaeebe7b30bae27ff87f1c1aab56be8bce |
+| Build Number | 32 |
+| Execution Date | 2026-12-14 01:33 UTC |
+| Git Commit | fe7b13f9958dbcd9fd75f96b9597db92e9e17f78 |
 | Branch | main |
 | APK Version | 1.0.0 |
 | Device | sdk_gphone64_x86_64 |
 | Android Version | 14 |
 | Total / Executed | 400 / 397 |
-| Passed / Failed | 347 / 50 |
+| Passed / Failed | 383 / 14 |
 | Skipped / Blocked | 3 / 0 |
-| Pass % / Fail % | 87.41% / 12.59% |
-| Critical failures | 12 of 107 (11.21%) |
-| Duration (sum of shards) | 11779.1s |
-| **Gate** | **FAIL** - Critical failures 11.21% > 5.0%; Pass rate 87.41% < 95.0% |
+| Pass % / Fail % | 96.47% / 3.53% |
+| Critical failures | 6 of 107 (5.61%) |
+| Duration (sum of shards) | 9501.0s |
+| **Gate** | **FAIL** - Critical failures 5.61% > 5.0% |
 
 ## PASSED TESTS
 - ✓ TC_A11Y_001 - Touch target >=48dp: login_submit_btn
@@ -33,6 +33,7 @@
 - ✓ TC_A11Y_013 - Touch target >=48dp: batches_prev_btn
 - ✓ TC_A11Y_014 - Touch target >=48dp: twin_run_btn
 - ✓ TC_A11Y_015 - Touch target >=48dp: afie_evaluate_btn
+- ✓ TC_A11Y_016 - Touch target >=48dp: afie_ai_btn
 - ✓ TC_A11Y_017 - Touch target >=48dp: profile_save_btn
 - ✓ TC_A11Y_018 - Touch target >=48dp: profile_logout_btn
 - ✓ TC_A11Y_019 - Touch target >=48dp: profile_change_password_btn
@@ -130,6 +131,13 @@
 - ✓ TC_AUTH_030 - Wrong role password for another account rejected
 - ✓ TC_CRUD_001 - Batch list count equals backend count
 - ✓ TC_CRUD_002 - First row shows the newest batch
+- ✓ TC_CRUD_003 - Process Engineer creates a batch through the UI
+- ✓ TC_CRUD_004 - Admin creates a batch through the UI
+- ✓ TC_CRUD_005 - Create batch with status 'planned' persists that status
+- ✓ TC_CRUD_006 - Create batch with status 'active' persists that status
+- ✓ TC_CRUD_007 - Create batch with status 'paused' persists that status
+- ✓ TC_CRUD_008 - Create batch with status 'completed' persists that status
+- ✓ TC_CRUD_009 - Create batch with status 'aborted' persists that status
 - ✓ TC_CRUD_010 - Detail shows batch code
 - ✓ TC_CRUD_011 - Detail shows batch name
 - ✓ TC_CRUD_012 - Detail shows organism
@@ -192,6 +200,7 @@
 - ✓ TC_FILT_016 - Every visible row is 'planned' when filtering by planned
 - ✓ TC_FILT_017 - Every visible row is 'active' when filtering by active
 - ✓ TC_FILT_018 - Every visible row is 'paused' when filtering by paused
+- ✓ TC_FILT_019 - Every visible row is 'completed' when filtering by completed
 - ✓ TC_FILT_020 - Every visible row is 'aborted' when filtering by aborted
 - ✓ TC_NAV_001 - Navigate dashboard -> batches
 - ✓ TC_NAV_002 - Navigate dashboard -> twin
@@ -240,6 +249,7 @@
 - ✓ TC_NOTIF_003 - Severity filter 'critical' shows only critical
 - ✓ TC_NOTIF_004 - Severity filter 'warning' shows only warning
 - ✓ TC_NOTIF_005 - Severity filter 'info' shows only info
+- ✓ TC_NOTIF_006 - 'All' filter restores every severity
 - ✓ TC_NOTIF_009 - Alert flips to 'Read' after marking
 - ✓ TC_NOTIF_010 - Alert cards show severity chip and recommendation title
 - ✓ TC_NOTIF_011 - QC Analyst sees alerts but cannot acknowledge them
@@ -256,6 +266,7 @@
 - ✓ TC_PERF_007 - Tab 'profile' loads its screen
 - ✓ TC_PERF_008 - Tab 'dashboard' loads its screen
 - ✓ TC_PERF_009 - Batch detail opens
+- ✓ TC_PERF_010 - Digital Twin simulation round-trip
 - ✓ TC_PERF_011 - AFIE evaluation round-trip
 - ✓ TC_PERF_012 - Search results update
 - ✓ TC_PROF_001 - Profile shows the logged-in email
@@ -267,15 +278,21 @@
 - ✓ TC_PROF_007 - Change password: too short rejected
 - ✓ TC_PROF_008 - Change password: wrong current password rejected
 - ✓ TC_PROF_009 - Change password: empty fields rejected
+- ✓ TC_PROF_010 - Change password succeeds and new password logs in
 - ✓ TC_PROF_011 - Old password no longer works after change
 - ✓ TC_PROF_012 - Logout returns to the login screen
 - ✓ TC_PROF_013 - Admin sees the user-management list with role buttons
+- ✓ TC_REG_P0_001 - Full batch lifecycle: create -> search -> edit -> delete
+- ✓ TC_REG_P0_002 - QC Analyst cannot create, edit or delete batches in the UI
 - ✓ TC_REG_P0_003 - Login -> dashboard -> logout -> login round trip
 - ✓ TC_REG_P0_004 - Every main tab opens without an error banner
 - ✓ TC_REG_P0_005 - Seeded data is visible: 8+ batches, KPI and list agree
 - ✓ TC_REG_P0_006 - Digital Twin run works for Process Engineer; Operator has no tab
 - ✓ TC_REG_P0_007 - Permissions are also enforced by the backend (QC create)
 - ✓ TC_RESP_001 - Dashboard remains usable in landscape
+- ✓ TC_RESP_003 - Twin remains usable in landscape
+- ✓ TC_RESP_004 - Afie remains usable in landscape
+- ✓ TC_RESP_006 - Profile remains usable in landscape
 - ✓ TC_RESP_007 - Login form works in landscape
 - ✓ TC_RESP_008 - Rotation keeps the signed-in session
 - ✓ TC_RESP_009 - Small screen 720x1280 @ 240dpi renders dashboard
@@ -314,10 +331,14 @@
 - ✓ TC_TWIN_002 - Default parameters pre-filled
 - ✓ TC_TWIN_003 - Run simulation with defaults shows four result cards
 - ✓ TC_TWIN_004 - Simulation chart rendered after run
-- ✓ TC_TWIN_007 - Final biomass matches backend: low mu_max
+- ✓ TC_TWIN_005 - Final biomass matches backend: defaults
+- ✓ TC_TWIN_006 - Final biomass matches backend: high mu_max
+- ✓ TC_TWIN_008 - Final biomass matches backend: long duration
 - ✓ TC_TWIN_009 - Final biomass matches backend: fine step
+- ✓ TC_TWIN_010 - Final biomass matches backend: substrate rich
 - ✓ TC_TWIN_011 - Final biomass matches backend: substrate poor
 - ✓ TC_TWIN_012 - Final biomass matches backend: high Ks
+- ✓ TC_TWIN_013 - Final biomass matches backend: low yield Yxs
 - ✓ TC_TWIN_015 - Rejects invalid input: mu_max zero
 - ✓ TC_TWIN_016 - Rejects invalid input: mu_max above 5
 - ✓ TC_TWIN_017 - Rejects invalid input: Ks zero
@@ -329,7 +350,6 @@
 - ✓ TC_TWIN_023 - Rejects invalid input: S0 negative
 - ✓ TC_TWIN_024 - Rejects invalid input: S0 above 500
 - ✓ TC_TWIN_025 - Rejects invalid input: duration below 0.5
-- ✓ TC_TWIN_026 - Rejects invalid input: duration above 240
 - ✓ TC_TWIN_027 - Rejects invalid input: dt below 0.05
 - ✓ TC_TWIN_028 - Rejects invalid input: dt above 4
 - ✓ TC_TWIN_029 - Rejects invalid input: non-numeric mu_max
@@ -362,61 +382,41 @@
 - ✓ TC_VAL_020 - Form rejects: DO negative
 - ✓ TC_VAL_021 - Form rejects: substrate above 1000
 - ✓ TC_VAL_022 - Form rejects: biomass above 500
+- ✓ TC_VAL_023 - Form rejects: yield above 500
+- ✓ TC_VAL_024 - Form rejects: yield negative
 - ✓ TC_VAL_025 - Form rejects: temp with letters
 - ✓ TC_VAL_026 - Form rejects: pH with comma text
+- ✓ TC_VAL_027 - Form accepts boundary: pH exactly 0
+- ✓ TC_VAL_028 - Form accepts boundary: pH exactly 14
+- ✓ TC_VAL_029 - Form accepts boundary: DO exactly 0
+- ✓ TC_VAL_030 - Form accepts boundary: DO exactly 100
+- ✓ TC_VAL_031 - Form accepts boundary: volume minimum 0.1
+- ✓ TC_VAL_032 - Form accepts boundary: volume maximum 500000
+- ✓ TC_VAL_033 - Form accepts boundary: target temp 0
+- ✓ TC_VAL_034 - Form accepts boundary: target temp 100
+- ✓ TC_VAL_035 - Form accepts boundary: current temp -10
+- ✓ TC_VAL_036 - Form accepts boundary: current temp 120
+- ✓ TC_VAL_037 - Unicode batch name is stored intact
+- ✓ TC_VAL_038 - HTML in name is stored as inert text
+- ✓ TC_VAL_039 - SQL metacharacters in name are stored as text
+- ✓ TC_VAL_040 - 150-char name (max) accepted
 - ✓ TC_VAL_041 - Name longer than 150 chars is rejected by server
 
 ## FAILED TESTS
-- ✗ TC_A11Y_016 - Touch target >=48dp: afie_ai_btn - appium-tests/tests/test_accessibility.py:48: AssertionError
-- ✗ TC_CRUD_003 - Process Engineer creates a batch through the UI - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_CRUD_004 - Admin creates a batch through the UI - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_CRUD_005 - Create batch with status 'planned' persists that status - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_CRUD_006 - Create batch with status 'active' persists that status - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_CRUD_007 - Create batch with status 'paused' persists that status - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_CRUD_008 - Create batch with status 'completed' persists that status - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_CRUD_009 - Create batch with status 'aborted' persists that status - appium-tests/pages/base_page.py:84: TimeoutException
 - ✗ TC_CRUD_024 - Cancel in form does not create a batch - appium-tests/pages/base_page.py:84: TimeoutException
 - ✗ TC_ERR_005 - Twin server-side bound failure shown without crash - /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/selenium/webdriver/support/wait.py:121: TimeoutException
-- ✗ TC_FILT_019 - Every visible row is 'completed' when filtering by completed - appium-tests/tests/test_seeded_data.py:61: AssertionError
 - ✗ TC_NAV_040 - Add opens the batch form; Cancel returns - appium-tests/tests/test_navigation.py:69: AssertionError
-- ✗ TC_NOTIF_006 - 'All' filter restores every severity - appium-tests/tests/test_alerts.py:59: AssertionError
 - ✗ TC_NOTIF_007 - Unread badge equals backend unread count - appium-tests/tests/test_alerts.py:70: AssertionError
 - ✗ TC_NOTIF_008 - Marking an alert read decrements the badge - appium-tests/tests/test_alerts.py:80: AssertionError
 - ✗ TC_NOTIF_012 - New backend alert increases the badge after refresh - appium-tests/tests/test_alerts.py:122: AssertionError
 - ✗ TC_OFF_001 - Dashboard shows error banner and Retry when offline - appium-tests/pages/base_page.py:84: TimeoutException
 - ✗ TC_OFF_002 - Retry recovers once the network returns - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_PERF_010 - Digital Twin simulation round-trip - appium-tests/tests/test_performance_smoke.py:16: AssertionError
-- ✗ TC_PROF_010 - Change password succeeds and new password logs in - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_REG_P0_001 - Full batch lifecycle: create -> search -> edit -> delete - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_REG_P0_002 - QC Analyst cannot create, edit or delete batches in the UI - appium-tests/pages/base_page.py:84: TimeoutException
 - ✗ TC_REG_P0_008 - Alert badge, list and backend unread count agree - appium-tests/tests/test_regression.py:115: AssertionError
 - ✗ TC_RESP_002 - Batches remains usable in landscape - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_RESP_003 - Twin remains usable in landscape - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_RESP_004 - Afie remains usable in landscape - appium-tests/pages/base_page.py:84: TimeoutException
 - ✗ TC_RESP_005 - Alerts remains usable in landscape - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_RESP_006 - Profile remains usable in landscape - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_TWIN_005 - Final biomass matches backend: defaults - appium-tests/tests/test_digital_twin.py:80: AssertionError
-- ✗ TC_TWIN_006 - Final biomass matches backend: high mu_max - appium-tests/tests/test_digital_twin.py:80: AssertionError
-- ✗ TC_TWIN_008 - Final biomass matches backend: long duration - appium-tests/tests/test_digital_twin.py:80: AssertionError
-- ✗ TC_TWIN_010 - Final biomass matches backend: substrate rich - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_TWIN_013 - Final biomass matches backend: low yield Yxs - appium-tests/tests/test_digital_twin.py:80: AssertionError
-- ✗ TC_TWIN_014 - Final biomass matches backend: Ypx zero - appium-tests/tests/test_digital_twin.py:80: AssertionError
-- ✗ TC_VAL_023 - Form rejects: yield above 500 - appium-tests/tests/test_input_validation.py:65: AssertionError
-- ✗ TC_VAL_024 - Form rejects: yield negative - appium-tests/tests/test_input_validation.py:65: AssertionError
-- ✗ TC_VAL_027 - Form accepts boundary: pH exactly 0 - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_VAL_028 - Form accepts boundary: pH exactly 14 - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_VAL_029 - Form accepts boundary: DO exactly 0 - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_VAL_030 - Form accepts boundary: DO exactly 100 - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_VAL_031 - Form accepts boundary: volume minimum 0.1 - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_VAL_032 - Form accepts boundary: volume maximum 500000 - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_VAL_033 - Form accepts boundary: target temp 0 - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_VAL_034 - Form accepts boundary: target temp 100 - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_VAL_035 - Form accepts boundary: current temp -10 - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_VAL_036 - Form accepts boundary: current temp 120 - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_VAL_037 - Unicode batch name is stored intact - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_VAL_038 - HTML in name is stored as inert text - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_VAL_039 - SQL metacharacters in name are stored as text - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_VAL_040 - 150-char name (max) accepted - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_TWIN_007 - Final biomass matches backend: low mu_max - appium-tests/tests/test_digital_twin.py:80: AssertionError
+- ✗ TC_TWIN_014 - Final biomass matches backend: Ypx zero - appium-tests/tests/test_digital_twin.py:82: AssertionError
+- ✗ TC_TWIN_026 - Rejects invalid input: duration above 240 - appium-tests/pages/base_page.py:84: TimeoutException
 
 ## SKIPPED / BLOCKED TESTS
 - TC_A11Y_026 (Skipped) - Not measurable through Appium/UiAutomator2 (no rendered-pixel contrast API); theme colours are fixed in Color.kt and documented in docs/APPLICABILITY.md
@@ -424,6 +424,6 @@
 - TC_UPLD_007 (Skipped) - Blocked: same DocumentsUI limitation as TC_UPLD_006; CSV parsing/validation is covered by backend tests.
 
 ## Top failing modules
-- Input Validation: 16 failed- CRUD: 8 failed- Digital Twin: 6 failed- Responsive UI: 5 failed- Notifications: 4 failed
+- Digital Twin: 3 failed- Notifications: 3 failed- Offline Handling: 2 failed- Responsive UI: 2 failed- CRUD: 1 failed
 
-Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-31/execution-report.html
+Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-32/execution-report.html
