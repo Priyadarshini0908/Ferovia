@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Build Number | 33 |
-| Execution Date | 2026-12-14 03:58 UTC |
+| Build Number | 34 |
+| Execution Date | 2026-12-15 03:57 UTC |
 | Git Commit | 7c9f596ae479466827ee2e27d54b0cc914475468 |
 | Branch | main |
 | APK Version | 1.0.0 |
@@ -14,7 +14,7 @@
 | Skipped / Blocked | 3 / 0 |
 | Pass % / Fail % | 96.22% / 3.78% |
 | Critical failures | 7 of 107 (6.54%) |
-| Duration (sum of shards) | 9632.2s |
+| Duration (sum of shards) | 9349.0s |
 | **Gate** | **FAIL** - Critical failures 6.54% > 5.0% |
 
 ## PASSED TESTS
@@ -145,7 +145,6 @@
 - ✓ TC_CRUD_014 - Detail shows numeric telemetry from backend
 - ✓ TC_CRUD_015 - Operator edits a batch name
 - ✓ TC_CRUD_016 - Edit form is pre-populated with existing values
-- ✓ TC_CRUD_017 - Edit status via dropdown persists
 - ✓ TC_CRUD_018 - Delete confirmation dialog appears
 - ✓ TC_CRUD_019 - Cancelling delete keeps the batch
 - ✓ TC_CRUD_020 - Confirming delete removes the batch
@@ -278,7 +277,7 @@
 - ✓ TC_PROF_007 - Change password: too short rejected
 - ✓ TC_PROF_008 - Change password: wrong current password rejected
 - ✓ TC_PROF_009 - Change password: empty fields rejected
-- ✓ TC_PROF_010 - Change password succeeds and new password logs in
+- ✓ TC_PROF_011 - Old password no longer works after change
 - ✓ TC_PROF_012 - Logout returns to the login screen
 - ✓ TC_PROF_013 - Admin sees the user-management list with role buttons
 - ✓ TC_REG_P0_001 - Full batch lifecycle: create -> search -> edit -> delete
@@ -333,6 +332,7 @@
 - ✓ TC_TWIN_005 - Final biomass matches backend: defaults
 - ✓ TC_TWIN_006 - Final biomass matches backend: high mu_max
 - ✓ TC_TWIN_008 - Final biomass matches backend: long duration
+- ✓ TC_TWIN_009 - Final biomass matches backend: fine step
 - ✓ TC_TWIN_010 - Final biomass matches backend: substrate rich
 - ✓ TC_TWIN_011 - Final biomass matches backend: substrate poor
 - ✓ TC_TWIN_012 - Final biomass matches backend: high Ks
@@ -402,6 +402,7 @@
 - ✓ TC_VAL_041 - Name longer than 150 chars is rejected by server
 
 ## FAILED TESTS
+- ✗ TC_CRUD_017 - Edit status via dropdown persists - appium-tests/pages/base_page.py:84: TimeoutException
 - ✗ TC_CRUD_024 - Cancel in form does not create a batch - appium-tests/pages/base_page.py:84: TimeoutException
 - ✗ TC_ERR_005 - Twin server-side bound failure shown without crash - /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/selenium/webdriver/support/wait.py:121: TimeoutException
 - ✗ TC_NAV_040 - Add opens the batch form; Cancel returns - appium-tests/tests/test_navigation.py:69: AssertionError
@@ -410,12 +411,11 @@
 - ✗ TC_NOTIF_012 - New backend alert increases the badge after refresh - appium-tests/tests/test_alerts.py:122: AssertionError
 - ✗ TC_OFF_001 - Dashboard shows error banner and Retry when offline - appium-tests/pages/base_page.py:84: TimeoutException
 - ✗ TC_OFF_002 - Retry recovers once the network returns - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_PROF_011 - Old password no longer works after change - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_PROF_010 - Change password succeeds and new password logs in - appium-tests/pages/base_page.py:84: TimeoutException
 - ✗ TC_REG_P0_008 - Alert badge, list and backend unread count agree - appium-tests/tests/test_regression.py:115: AssertionError
 - ✗ TC_RESP_002 - Batches remains usable in landscape - appium-tests/pages/base_page.py:84: TimeoutException
 - ✗ TC_RESP_005 - Alerts remains usable in landscape - appium-tests/pages/base_page.py:84: TimeoutException
 - ✗ TC_TWIN_007 - Final biomass matches backend: low mu_max - appium-tests/tests/test_digital_twin.py:80: AssertionError
-- ✗ TC_TWIN_009 - Final biomass matches backend: fine step - appium-tests/pages/base_page.py:84: TimeoutException
 - ✗ TC_TWIN_014 - Final biomass matches backend: Ypx zero - appium-tests/tests/test_digital_twin.py:82: AssertionError
 
 ## SKIPPED / BLOCKED TESTS
@@ -424,6 +424,6 @@
 - TC_UPLD_007 (Skipped) - Blocked: same DocumentsUI limitation as TC_UPLD_006; CSV parsing/validation is covered by backend tests.
 
 ## Top failing modules
-- Digital Twin: 3 failed- Notifications: 3 failed- Offline Handling: 2 failed- Responsive UI: 2 failed- CRUD: 1 failed
+- Notifications: 3 failed- CRUD: 2 failed- Digital Twin: 2 failed- Offline Handling: 2 failed- Responsive UI: 2 failed
 
-Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-33/execution-report.html
+Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-34/execution-report.html
