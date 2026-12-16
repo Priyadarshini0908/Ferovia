@@ -1,6 +1,7 @@
-"""Builds "ferovia-all-test-reports" from the latest artifacts of the test workflows on main.
+"""Builds "ferovia-all-test-reports" from test artifacts.
 
 Usage (CI):  GH_TOKEN=... GITHUB_REPOSITORY=owner/repo python scripts/reports/aggregate_reports.py --out all-reports
+             add --current-run (all-tests.yml) to use only the artifacts of this run; without it, the newest ones on main
 Offline:     python scripts/reports/aggregate_reports.py --out all-reports --local <dir with one folder per suite>
 
 Only recorded results are reported. A suite without a usable artifact is "Not executed", never "Passed".
@@ -56,6 +57,38 @@ def fetch(key: str, dest: Path) -> dict | None:
             return {"date": run["run_started_at"], "commit": run["head_sha"][:7], "url": run["html_url"],
                     "number": run["run_number"], "conclusion": run["conclusion"]}
     return None
+
+
+def fetch_current(key: str, dest: Path) -> dict | None:
+    """Download this run's own artifact for the suite. No artifact means the suite is "Not executed"."""
+    pattern = SUITES[key][2]
+    repo, run_id = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_RUN_ID"]
+    arts = json.loads(gh("api", f"repos/{repo}/actions/runs/{run_id}/artifacts?per_page=100"))["artifacts"]
+    name = next((a["name"] for a in arts if re.fullmatch(pattern, a["name"]) and not a["expired"]), None)
+    if not name:
+        return None
+    gh("run", "download", run_id, "-R", repo, "-n", name, "-D", str(dest))
+    run = json.loads(gh("api", f"repos/{repo}/actions/runs/{run_id}"))
+    return {"date": run["run_started_at"], "commit": run["head_sha"][:7], "url": run["html_url"], "number": run["run_number"]}
+
+
+# k6 summary numbers for the load sheet
+LOAD_HEAD = ["Scenario", "Total requests", "Requests / s (RPS)", "Average (ms)", "Min (ms)", "Max (ms)", "p95 (ms)", "Error %", "Status"]
+SCENARIOS = ("baseline", "stress", "spike", "endurance")
+
+
+def load_metrics(folder: Path) -> list:
+    rows = []
+    for name in SCENARIOS:
+        p = first(folder, f"{name}.json")
+        try:
+            m = json.loads(p.read_text(encoding="utf-8"))["metrics"]
+            d = m["http_req_duration"]
+            rows.append([name, m["http_reqs"]["count"], round(m["http_reqs"]["rate"], 2), round(d["avg"], 2), round(d["min"], 2),
+                         round(d["max"], 2), round(d["p(95)"], 2), round(100 * m["http_req_failed"]["value"], 2), "Executed"])
+        except (AttributeError, KeyError, ValueError):   # no summary file from this run: no numbers
+            rows.append([name] + [None] * 7 + [NOT_EXECUTED])
+    return rows
 
 
 def first(folder: Path, pattern: str) -> Path | None:
@@ -202,7 +235,7 @@ def summarise(rows: list) -> dict:
     return c
 
 
-def build(results: dict, out: Path) -> list:
+def build(results: dict, out: Path, metrics: list) -> list:
     wb = Workbook()
     sm = wb.active
     sm.title = "Summary"
@@ -224,11 +257,21 @@ def build(results: dict, out: Path) -> list:
             link.hyperlink, link.style = run["url"], "Hyperlink"
 
         ws = wb.create_sheet(title[:31])
-        header(ws, DETAIL_HEAD, [44, 22, 50, 60, 36, 70, 14, 12])
+        if key == "load":   # the k6 numbers first, then the test cases below them
+            header(ws, LOAD_HEAD, [44, 22, 50, 60, 36, 70, 14, 12, 14])
+            for m in metrics:
+                append(ws, m)
+            ws.append([])
+            append(ws, DETAIL_HEAD)
+            for cell in ws[ws.max_row]:
+                cell.font = Font(bold=True)
+        else:
+            header(ws, DETAIL_HEAD, [44, 22, 50, 60, 36, 70, 14, 12])
+        first_case = ws.max_row
         for r in rows if rows is not None else [["-", "-", title, note, "", "", NOT_EXECUTED, None]]:
             append(ws, r)
             fill(ws.cell(ws.max_row, 7), r[6])
-        ws.auto_filter.ref = ws.dimensions
+        ws.auto_filter.ref = f"A{first_case}:H{ws.max_row}"
 
     grand = {k: sum(t[k] for t in totals) for k in ("total", PASSED, FAILED, SKIPPED, NOT_EXECUTED)}
     executed = grand[PASSED] + grand[FAILED]
@@ -259,6 +302,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
     ap.add_argument("--local", help="use already downloaded artifacts: <dir>/<suite>/ with a run.json (date, commit, url)")
+    ap.add_argument("--current-run", action="store_true", help="use only this GitHub Actions run's artifacts")
     args = ap.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -266,13 +310,14 @@ def main() -> None:
 
     results = {}
     for key in SUITES:
-        folder, run, rows, note = work / key, None, None, "no completed run on main with an unexpired artifact"
+        folder, run, rows, note = work / key, None, None, ("this run produced no artifact for the suite" if args.current_run
+                                                           else "no completed run on main with an unexpired artifact")
         try:
             if args.local:
                 info = folder / "run.json"
                 run = json.loads(info.read_text(encoding="utf-8")) if info.exists() else None
             else:
-                run = fetch(key, folder)
+                run = (fetch_current if args.current_run else fetch)(key, folder)
             if run:
                 rows, note = PARSERS[key](folder, run)
                 copy_excels(key, folder, out, rows is not None)
@@ -280,7 +325,7 @@ def main() -> None:
             rows, note = None, f"could not read the results: {type(exc).__name__}: {str(exc)[:200]}"
         results[key] = (rows, note, run)
 
-    table = build(results, out)
+    table = build(results, out, load_metrics(work / "load"))
     lines = ["| Suite | Total | Passed | Failed | Skipped | Not executed | Pass % | Commit |", "|---|---|---|---|---|---|---|---|"]
     lines += ["| " + " | ".join(str(x) for x in (r[:7] + [r[8]])) + " |" for r in table]
     print("\n".join(lines))

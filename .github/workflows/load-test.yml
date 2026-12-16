@@ -1,6 +1,7 @@
 name: Load Test (k6)
 
 on:
+  workflow_call: # run by all-tests.yml
   workflow_dispatch:
     inputs:
       scenario: { description: "baseline | stress | spike | endurance | all", default: "baseline", required: true }

@@ -1,17 +1,50 @@
-name: Ferovia - All Test Reports
+name: Ferovia - All Tests
 
-# Runs no tests itself: it collects the newest results of the test workflows on main into one artifact.
+# Runs all test suites by calling their own workflows, then puts every result into one Excel report.
+#   Selenium: login-tests.js (CI-local backend) and the Python suite (live site, as deploy-and-test.yml always does)
+#   Android E2E (emulator), Security Review, Load Test (CI-local backend: the called workflow gets no "target" input)
+# A suite that fails still gets reported; a suite that produced nothing is "Not executed".
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 5 * * *" # nightly, after the 02:00 Android E2E run
+    - cron: "0 5 * * *" # nightly
 
+concurrency:
+  group: all-tests
+  cancel-in-progress: false
+
+# the called workflows cannot get more permissions than these
 permissions:
-  contents: read
+  contents: write
   actions: read
+  pull-requests: read
 
 jobs:
-  collect:
+  selenium-login:
+    name: Selenium login-tests.js
+    uses: ./.github/workflows/login-tests.yml
+    secrets: inherit
+  selenium-web:
+    name: Selenium (Python)
+    uses: ./.github/workflows/deploy-and-test.yml
+    secrets: inherit
+  android:
+    name: Android E2E
+    uses: ./.github/workflows/android-e2e.yml
+    secrets: inherit
+  security:
+    name: Security
+    uses: ./.github/workflows/security-review.yml
+    secrets: inherit
+  load:
+    name: Load
+    uses: ./.github/workflows/load-test.yml
+    secrets: inherit
+
+  consolidated-report:
+    name: consolidated-report
+    needs: [selenium-login, selenium-web, android, security, load]
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -19,10 +52,10 @@ jobs:
       - uses: actions/setup-python@v7
         with: { python-version: "3.12" }
       - run: pip install openpyxl==3.1.5
-      - name: Download the latest artifacts and build Ferovia_Test_Report.xlsx
+      - name: Build Ferovia_Test_Report.xlsx from this run's artifacts
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python scripts/reports/aggregate_reports.py --out all-reports
+        run: python scripts/reports/aggregate_reports.py --current-run --out all-reports
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: ferovia-all-test-reports, path: all-reports, retention-days: 30, if-no-files-found: error }

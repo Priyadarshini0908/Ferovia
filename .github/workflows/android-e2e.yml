@@ -33,6 +33,7 @@ on:
       - ".github/workflows/load-test.yml"
       - ".github/workflows/web-pages.yml"
       - ".github/workflows/android-e2e.yml"
+  workflow_call: # run by all-tests.yml
   workflow_dispatch:
     inputs:
       tests:
@@ -264,7 +265,8 @@ jobs:
         uses: actions/upload-artifact@v7
         with: { name: "${{ env.TEST_IDS == '' && 'test-results-merged' || 'test-results-partial' }}", path: Test Results, retention-days: 30 }
       - name: 20-21 Publish to GitHub Pages (latest + history + trends)
-        if: env.TEST_IDS == '' && github.event_name != 'pull_request' && steps.build.outcome != 'skipped' && hashFiles('Test Results/JSON/history-index.json') != ''
+        # not from all-tests.yml: its run numbers would overwrite this workflow's history
+        if: env.TEST_IDS == '' && github.event_name != 'pull_request' && github.workflow != 'Ferovia - All Tests' && steps.build.outcome != 'skipped' && hashFiles('Test Results/JSON/history-index.json') != ''
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

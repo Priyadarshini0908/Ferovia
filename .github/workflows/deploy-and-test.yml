@@ -10,6 +10,7 @@ on:
   pull_request:
     paths: ["web/**", "selenium-tests/**", ".github/workflows/deploy-and-test.yml"]
   workflow_dispatch:
+  workflow_call: # run by all-tests.yml
 
 # Runs never overlap (they all hit the same Render backend): a newer run cancels an older one.
 concurrency:
@@ -123,7 +124,8 @@ jobs:
         run: |
           { echo "# Selenium web tests - build #${{ github.run_number }}"; cat selenium-tests/report-out/summary.md 2>/dev/null || echo "No results were recorded."; } >> "$GITHUB_STEP_SUMMARY"
       - name: Publish reports to gh-pages (reports/selenium/latest + history/build-N)
-        if: always() && github.ref == 'refs/heads/main'
+        # not from all-tests.yml: its run numbers would overwrite this workflow's history
+        if: always() && github.ref == 'refs/heads/main' && github.workflow != 'Ferovia - All Tests'
         run: |
           test -d selenium-tests/report-out || exit 0
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
