@@ -1,0 +1,1154 @@
+2026-12-16 02:41:38:621 [Appium] Welcome to Appium v4.1.0
+2026-12-16 02:41:38:623 [Appium] Non-default server args:
+2026-12-16 02:41:38:624 [Appium] { address: '127.0.0.1' }
+2026-12-16 02:41:38:625 [Appium] Attempting to load driver uiautomator2...
+2026-12-16 02:41:39:184 [HTTP] Appium REST http interface listener started on http://127.0.0.1:4723
+2026-12-16 02:41:39:185 [Appium] Available drivers:
+2026-12-16 02:41:39:190 [Appium]   - uiautomator2@10.8.6 (automationName 'UiAutomator2')
+2026-12-16 02:41:39:190 [Appium] No plugins have been installed. Use the "appium plugin" command to install the one(s) you want to use.
+2026-12-16 02:41:39:833 [HTTP] --> GET /status 
+2026-12-16 02:41:39:844 [HTTP] <-- GET /status 200 5 ms - 110
+2026-12-16 02:41:39:963 [HTTP] --> GET /status 
+2026-12-16 02:41:39:969 [HTTP] <-- GET /status 200 5 ms - 110
+2026-12-16 02:41:42:206 [HTTP] --> POST /session {"capabilities":{"firstMatch":[{}],"alwaysMatch":{"appium:automationName":"UiAutomator2","platformName":"Android","appium:udid":"emulator-5554","appium:deviceName":"emulator-5554","appium:app":"apk/app-debug.apk","appium:appPackage":"com.ferovia.app","appium:appWaitActivity":"*","appium:autoGrantPermissions":true,"appium:newCommandTimeout":300,"appium:noReset":true,"appium:uiautomator2ServerInstallTimeout":120000,"appium:adbExecTimeout":60000}}}
+2026-12-16 02:41:42:210 [Appium] Attempting to find matching driver for automationName 'UiAutomator2' and platformName 'Android'
+2026-12-16 02:41:42:210 [Appium] The 'uiautomator2' driver was installed and matched caps.
+2026-12-16 02:41:42:210 [Appium] Will require it at /home/runner/.appium/node_modules/appium-uiautomator2-driver
+2026-12-16 02:41:42:212 [AppiumDriver@9f3c] Appium v4.1.0 creating new AndroidUiautomator2Driver (v10.8.6) session
+2026-12-16 02:41:42:212 [AppiumDriver@9f3c] Checking BaseDriver versions for Appium and AndroidUiautomator2Driver
+2026-12-16 02:41:42:212 [AppiumDriver@9f3c] Appium's BaseDriver version is 11.0.3
+2026-12-16 02:41:42:212 [AppiumDriver@9f3c] AndroidUiautomator2Driver's BaseDriver version is 11.0.3
+2026-12-16 02:41:42:218 [a832571e][38;5;-126m[AndroidUiautomator2Driver@ab4d] Session created with session id: a832571e-a047-4462-be04-c7431ac25e4b
+2026-12-16 02:41:42:235 [a832571e][ADB] Found 6 'build-tools' folders under '/usr/local/lib/android/sdk' (newest first):
+2026-12-16 02:41:42:235 [a832571e][ADB]     /usr/local/lib/android/sdk/build-tools/37.0.0
+2026-12-16 02:41:42:235 [a832571e][ADB]     /usr/local/lib/android/sdk/build-tools/36.1.0
+2026-12-16 02:41:42:235 [a832571e][ADB]     /usr/local/lib/android/sdk/build-tools/36.0.0
+2026-12-16 02:41:42:235 [a832571e][ADB]     /usr/local/lib/android/sdk/build-tools/35.0.1
+2026-12-16 02:41:42:235 [a832571e][ADB]     /usr/local/lib/android/sdk/build-tools/35.0.0
+2026-12-16 02:41:42:235 [a832571e][ADB]     /usr/local/lib/android/sdk/build-tools/34.0.0
+2026-12-16 02:41:42:239 [a832571e][ADB] Using 'adb' from '/usr/local/lib/android/sdk/platform-tools/adb'
+2026-12-16 02:41:42:250 [a832571e][38;5;-126m[AndroidUiautomator2Driver@ab4d] Retrieving device list
+2026-12-16 02:41:42:259 [a832571e][38;5;-126m[AndroidUiautomator2Driver@ab4d] Using device: emulator-5554
+2026-12-16 02:41:42:260 [a832571e][BaseDriver] Subscribing ab4d9a97-a8e5-448c-9f34-b7261de0e55d to topic 'uiautomator2:sessionUdidClaimed'
+2026-12-16 02:41:42:260 [a832571e][BaseDriver] Subscribing ab4d9a97-a8e5-448c-9f34-b7261de0e55d to topic 'uiautomator2:sessionUdidContended'
+2026-12-16 02:41:42:261 [a832571e][BaseDriver] Subscribing ab4d9a97-a8e5-448c-9f34-b7261de0e55d to topic 'uiautomator2:sessionUdidReleased'
+2026-12-16 02:41:42:274 [a832571e][BaseDriver] Unsubscribing ab4d9a97-a8e5-448c-9f34-b7261de0e55d from topic 'uiautomator2:sessionUdidContended'
+2026-12-16 02:41:42:275 [a832571e][BaseDriver] Unsubscribing ab4d9a97-a8e5-448c-9f34-b7261de0e55d from topic 'uiautomator2:sessionUdidReleased'
+2026-12-16 02:41:42:277 [a832571e][ADB] Using 'adb' from '/usr/local/lib/android/sdk/platform-tools/adb'
+2026-12-16 02:41:42:288 [a832571e][BaseDriver] The current application path 'apk/app-debug.apk' is not absolute and has been rewritten to '/home/runner/work/Ferovia/Ferovia/apk/app-debug.apk'. Consider using absolute paths rather than relative
+2026-12-16 02:41:42:290 [a832571e][BaseDriver] Using local app '/home/runner/work/Ferovia/Ferovia/apk/app-debug.apk'
+2026-12-16 02:41:42:413 [a832571e][ADB] Getting device platform version
+2026-12-16 02:41:42:452 [a832571e][38;5;-126m[AndroidUiautomator2Driver@ab4d] Relaxing hidden api policy
+2026-12-16 02:41:42:469 [a832571e][ADB] Using 'aapt2' from '/usr/local/lib/android/sdk/build-tools/37.0.0/aapt2'
+2026-12-16 02:41:42:677 [a832571e][ADB] Package name: 'com.ferovia.app'
+2026-12-16 02:41:42:677 [a832571e][ADB] Main activity name: 'com.ferovia.app.MainActivity'
+2026-12-16 02:41:43:556 [a832571e][ADB] The installation of 'settings_apk-debug.apk' took 991ms
+2026-12-16 02:41:46:533 [a832571e][38;5;-126m[AndroidUiautomator2Driver@ab4d] Server packages are going to be (re)installed
+2026-12-16 02:41:48:359 [a832571e][ADB] The installation of 'appium-uiautomator2-server-debug-androidTest.apk' took 1799ms
+2026-12-16 02:41:49:153 [a832571e][ADB] The installation of 'appium-uiautomator2-server-v11.7.12.apk' took 2596ms
+2026-12-16 02:41:49:248 [a832571e][ADB] Adding packages ["io.appium.settings","io.appium.uiautomator2.server","io.appium.uiautomator2.server.test"] to Doze whitelist
+2026-12-16 02:41:49:890 [a832571e][38;5;-126m[AndroidUiautomator2Driver@ab4d] Starting UIAutomator2 server 11.7.12
+2026-12-16 02:41:49:890 [a832571e][38;5;-126m[AndroidUiautomator2Driver@ab4d] Using UIAutomator2 server from '/home/runner/.appium/node_modules/appium-uiautomator2-driver/node_modules/appium-uiautomator2-server/apks/appium-uiautomator2-server-v11.7.12.apk' and test from '/home/runner/.appium/node_modules/appium-uiautomator2-driver/node_modules/appium-uiautomator2-server/apks/appium-uiautomator2-server-debug-androidTest.apk'
+2026-12-16 02:41:49:890 [a832571e][38;5;-126m[AndroidUiautomator2Driver@ab4d] Waiting up to 30000ms for UiAutomator2 to be online...
+2026-12-16 02:41:49:933 [a832571e][38;5;-126m[AndroidUiautomator2Driver@ab4d] socket hang up
+2026-12-16 02:41:50:942 [a832571e][38;5;-126m[AndroidUiautomator2Driver@ab4d] socket hang up
+2026-12-16 02:41:51:949 [a832571e][38;5;-126m[AndroidUiautomator2Driver@ab4d] socket hang up
+2026-12-16 02:41:52:960 [a832571e][38;5;-126m[AndroidUiautomator2Driver@ab4d] socket hang up
+2026-12-16 02:41:54:195 [a832571e][38;5;-126m[AndroidUiautomator2Driver@ab4d] Screen already unlocked, doing nothing
+2026-12-16 02:41:54:196 [a832571e][38;5;-126m[AndroidUiautomator2Driver@ab4d] Starting 'com.ferovia.app/com.ferovia.app.MainActivityand waiting for 'com.ferovia.app/*'
+2026-12-16 02:41:57:288 [a832571e][BaseDriver] Unsubscribing ab4d9a97-a8e5-448c-9f34-b7261de0e55d from topic 'uiautomator2:sessionUdidClaimed'
+2026-12-16 02:41:57:288 [a832571e][BaseDriver] Subscribing ab4d9a97-a8e5-448c-9f34-b7261de0e55d to topic 'uiautomator2:sessionUdidClaimed'
+2026-12-16 02:41:57:289 [a832571e][AppiumDriver@9f3c] New AndroidUiautomator2Driver session created successfully, session a832571e-a047-4462-be04-c7431ac25e4b added to master session list
+2026-12-16 02:41:57:293 [HTTP] <-- POST /session 200 15084 ms - 1269
+2026-12-16 02:41:57:295 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/timeouts {"implicit":0}
+2026-12-16 02:41:57:307 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/timeouts 200 12 ms - 14
+2026-12-16 02:41:57:310 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/appium/settings {"settings":{"disableIdLocatorAutocompletion":true}}
+2026-12-16 02:41:57:376 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/appium/settings 200 66 ms - 14
+2026-12-16 02:41:57:380 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/orientation {"orientation":"PORTRAIT"}
+2026-12-16 02:41:57:381 [a832571e][38;5;-126m[AndroidUiautomator2Driver@ab4d] Driver proxy active, passing request on via HTTP proxy
+2026-12-16 02:41:57:470 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/orientation 200 90 ms - 20
+2026-12-16 02:41:57:473 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: terminateApp","args":[{"appId":"com.ferovia.app","bundleId":"com.ferovia.app"}]}
+2026-12-16 02:41:57:475 [a832571e][BaseDriver] The following arguments are not known and will be ignored: bundleId
+2026-12-16 02:41:57:479 [a832571e][38;5;-126m[AndroidUiautomator2Driver@ab4d] Terminating 'com.ferovia.app'
+2026-12-16 02:41:58:119 [a832571e][38;5;-126m[AndroidUiautomator2Driver@ab4d] Querying the state of 'com.ferovia.app'
+2026-12-16 02:41:58:908 [a832571e][38;5;-126m[AndroidUiautomator2Driver@ab4d] 'com.ferovia.app' has been successfully terminated
+2026-12-16 02:41:58:914 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 1437 ms - 14
+2026-12-16 02:41:58:917 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: clearApp","args":[{"appId":"com.ferovia.app"}]}
+2026-12-16 02:41:59:155 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 237 ms - 14
+2026-12-16 02:41:59:158 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: activateApp","args":[{"appId":"com.ferovia.app","bundleId":"com.ferovia.app"}]}
+2026-12-16 02:41:59:159 [a832571e][BaseDriver] The following arguments are not known and will be ignored: bundleId
+2026-12-16 02:41:59:401 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 241 ms - 14
+2026-12-16 02:41:59:407 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:00:175 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 770 ms - 12
+2026-12-16 02:42:00:429 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:01:003 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 574 ms - 12
+2026-12-16 02:42:01:258 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:01:313 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 54 ms - 12
+2026-12-16 02:42:01:564 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:01:588 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 24 ms - 12
+2026-12-16 02:42:01:840 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:01:957 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 117 ms - 12
+2026-12-16 02:42:01:959 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:02:263 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 303 ms - 12
+2026-12-16 02:42:02:265 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:42:02:735 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 468 ms - 15
+2026-12-16 02:42:02:736 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:02:776 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 40 ms - 12
+2026-12-16 02:42:02:781 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:42:02:823 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 42 ms - 12
+2026-12-16 02:42:03:079 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:03:171 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 92 ms - 12
+2026-12-16 02:42:03:427 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:03:708 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 279 ms - 12
+2026-12-16 02:42:03:958 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:03:983 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 25 ms - 12
+2026-12-16 02:42:04:236 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:04:295 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 59 ms - 12
+2026-12-16 02:42:04:547 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:04:569 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:42:04:821 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:04:844 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 23 ms - 12
+2026-12-16 02:42:05:096 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:05:130 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 34 ms - 12
+2026-12-16 02:42:05:383 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:05:412 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 29 ms - 12
+2026-12-16 02:42:05:665 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:05:685 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:42:05:937 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:05:960 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 23 ms - 12
+2026-12-16 02:42:05:962 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:05:983 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:42:05:984 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:42:06:136 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 152 ms - 15
+2026-12-16 02:42:06:137 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:06:160 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:42:06:161 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:42:06:186 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 25 ms - 12
+2026-12-16 02:42:06:440 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:06:471 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 31 ms - 12
+2026-12-16 02:42:06:725 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:06:751 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 26 ms - 12
+2026-12-16 02:42:07:003 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:07:025 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:42:07:277 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:07:315 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 38 ms - 12
+2026-12-16 02:42:07:567 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:07:592 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 24 ms - 12
+2026-12-16 02:42:07:845 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:07:890 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 45 ms - 12
+2026-12-16 02:42:08:146 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:08:197 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 51 ms - 12
+2026-12-16 02:42:08:451 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:08:488 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 36 ms - 12
+2026-12-16 02:42:08:750 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:09:482 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 732 ms - 12
+2026-12-16 02:42:09:483 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:09:504 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:42:09:505 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:42:09:665 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 160 ms - 15
+2026-12-16 02:42:09:667 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:09:711 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 43 ms - 12
+2026-12-16 02:42:09:714 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:42:09:762 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 48 ms - 12
+2026-12-16 02:42:10:015 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:10:044 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 29 ms - 12
+2026-12-16 02:42:10:298 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:10:323 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 25 ms - 12
+2026-12-16 02:42:10:574 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:10:597 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:42:10:848 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:10:871 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:42:11:122 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:11:144 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:42:11:396 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:11:416 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:42:11:668 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:11:689 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:42:11:941 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:11:973 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 32 ms - 12
+2026-12-16 02:42:12:226 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:12:249 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 23 ms - 12
+2026-12-16 02:42:12:501 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:12:523 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:42:12:775 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:12:795 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:42:12:796 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:12:815 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:42:12:816 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:42:12:952 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 136 ms - 15
+2026-12-16 02:42:12:954 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:12:974 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:42:12:976 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:42:12:997 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:42:13:250 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:13:278 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 28 ms - 12
+2026-12-16 02:42:13:531 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:13:570 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 40 ms - 12
+2026-12-16 02:42:13:824 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:13:875 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 51 ms - 12
+2026-12-16 02:42:14:128 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:14:180 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 53 ms - 12
+2026-12-16 02:42:14:433 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:14:503 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 70 ms - 12
+2026-12-16 02:42:14:757 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:14:821 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 64 ms - 12
+2026-12-16 02:42:15:073 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:15:112 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 37 ms - 12
+2026-12-16 02:42:15:363 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:15:397 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 34 ms - 12
+2026-12-16 02:42:15:651 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:15:715 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 64 ms - 12
+2026-12-16 02:42:15:969 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:16:010 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 38 ms - 12
+2026-12-16 02:42:16:011 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:16:045 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 34 ms - 12
+2026-12-16 02:42:16:046 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:42:16:210 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 164 ms - 15
+2026-12-16 02:42:16:214 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:16:259 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 45 ms - 12
+2026-12-16 02:42:16:265 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:42:16:291 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 26 ms - 12
+2026-12-16 02:42:16:544 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:16:586 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 42 ms - 12
+2026-12-16 02:42:16:839 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:16:886 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 47 ms - 12
+2026-12-16 02:42:17:140 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:17:174 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 34 ms - 12
+2026-12-16 02:42:17:426 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:17:491 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 65 ms - 12
+2026-12-16 02:42:17:744 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:17:777 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 33 ms - 12
+2026-12-16 02:42:18:030 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:18:064 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 34 ms - 12
+2026-12-16 02:42:18:316 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:18:360 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 44 ms - 12
+2026-12-16 02:42:18:613 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:18:679 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 66 ms - 12
+2026-12-16 02:42:18:932 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:19:002 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 70 ms - 12
+2026-12-16 02:42:19:257 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:19:317 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 60 ms - 12
+2026-12-16 02:42:19:318 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:19:357 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 39 ms - 12
+2026-12-16 02:42:19:360 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:42:19:945 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 584 ms - 15
+2026-12-16 02:42:19:947 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:19:994 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 46 ms - 12
+2026-12-16 02:42:19:997 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:42:20:028 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 30 ms - 12
+2026-12-16 02:42:20:283 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:20:366 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 83 ms - 12
+2026-12-16 02:42:20:619 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:20:699 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 80 ms - 12
+2026-12-16 02:42:20:953 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:21:037 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 84 ms - 12
+2026-12-16 02:42:21:290 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:21:351 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 60 ms - 12
+2026-12-16 02:42:21:605 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:21:663 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 57 ms - 12
+2026-12-16 02:42:21:914 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:21:958 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 44 ms - 12
+2026-12-16 02:42:22:210 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:22:812 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 602 ms - 12
+2026-12-16 02:42:23:065 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:23:154 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 90 ms - 12
+2026-12-16 02:42:23:158 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:23:200 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 42 ms - 12
+2026-12-16 02:42:23:203 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:42:23:629 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 426 ms - 15
+2026-12-16 02:42:23:630 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:23:664 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 33 ms - 12
+2026-12-16 02:42:23:664 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:42:23:711 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 46 ms - 12
+2026-12-16 02:42:23:965 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:24:006 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 41 ms - 12
+2026-12-16 02:42:24:261 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:24:329 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 67 ms - 12
+2026-12-16 02:42:24:581 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:24:635 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 53 ms - 12
+2026-12-16 02:42:24:889 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:24:923 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 34 ms - 12
+2026-12-16 02:42:25:177 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:25:219 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 41 ms - 12
+2026-12-16 02:42:25:474 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:25:561 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 86 ms - 12
+2026-12-16 02:42:25:812 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:25:848 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 36 ms - 12
+2026-12-16 02:42:26:100 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:26:126 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 24 ms - 12
+2026-12-16 02:42:26:377 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:26:410 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 33 ms - 12
+2026-12-16 02:42:26:665 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:26:708 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 42 ms - 12
+2026-12-16 02:42:26:959 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:27:080 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 121 ms - 12
+2026-12-16 02:42:27:085 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:27:288 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 203 ms - 12
+2026-12-16 02:42:27:290 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:42:27:773 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 481 ms - 15
+2026-12-16 02:42:27:775 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:27:831 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 56 ms - 12
+2026-12-16 02:42:27:834 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:42:27:888 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 55 ms - 12
+2026-12-16 02:42:28:141 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:28:197 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 56 ms - 12
+2026-12-16 02:42:28:453 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:28:504 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 51 ms - 12
+2026-12-16 02:42:28:758 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:28:809 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 51 ms - 12
+2026-12-16 02:42:29:061 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:29:082 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:42:29:334 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:29:378 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 44 ms - 12
+2026-12-16 02:42:29:630 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:29:652 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:42:29:711 [a832571e][HTTP] --> GET /session/a832571e-a047-4462-be04-c7431ac25e4b/screenshot 
+2026-12-16 02:42:30:245 [HTTP] <-- GET /session/a832571e-a047-4462-be04-c7431ac25e4b/screenshot 200 533 ms - 149148
+2026-12-16 02:42:31:251 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/orientation {"orientation":"PORTRAIT"}
+2026-12-16 02:42:31:252 [a832571e][38;5;-126m[AndroidUiautomator2Driver@ab4d] Driver proxy active, passing request on via HTTP proxy
+2026-12-16 02:42:31:273 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/orientation 200 21 ms - 20
+2026-12-16 02:42:31:275 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: terminateApp","args":[{"appId":"com.ferovia.app","bundleId":"com.ferovia.app"}]}
+2026-12-16 02:42:31:276 [a832571e][BaseDriver] The following arguments are not known and will be ignored: bundleId
+2026-12-16 02:42:31:276 [a832571e][38;5;-126m[AndroidUiautomator2Driver@ab4d] Terminating 'com.ferovia.app'
+2026-12-16 02:42:31:401 [a832571e][38;5;-126m[AndroidUiautomator2Driver@ab4d] Querying the state of 'com.ferovia.app'
+2026-12-16 02:42:31:853 [a832571e][38;5;-126m[AndroidUiautomator2Driver@ab4d] 'com.ferovia.app' has been successfully terminated
+2026-12-16 02:42:31:856 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 581 ms - 14
+2026-12-16 02:42:31:858 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: clearApp","args":[{"appId":"com.ferovia.app"}]}
+2026-12-16 02:42:32:533 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 675 ms - 14
+2026-12-16 02:42:32:538 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: activateApp","args":[{"appId":"com.ferovia.app","bundleId":"com.ferovia.app"}]}
+2026-12-16 02:42:32:539 [a832571e][BaseDriver] The following arguments are not known and will be ignored: bundleId
+2026-12-16 02:42:32:946 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 407 ms - 14
+2026-12-16 02:42:32:951 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:33:021 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 69 ms - 12
+2026-12-16 02:42:33:277 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:33:362 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 85 ms - 12
+2026-12-16 02:42:33:615 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:33:641 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 25 ms - 12
+2026-12-16 02:42:33:892 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:33:915 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 23 ms - 12
+2026-12-16 02:42:34:169 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:34:207 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 37 ms - 12
+2026-12-16 02:42:34:459 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:34:516 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 56 ms - 12
+2026-12-16 02:42:34:770 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:34:902 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 131 ms - 12
+2026-12-16 02:42:35:154 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:35:179 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 24 ms - 12
+2026-12-16 02:42:35:432 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:35:482 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 50 ms - 12
+2026-12-16 02:42:35:484 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:35:510 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 26 ms - 12
+2026-12-16 02:42:35:513 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:42:35:830 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 316 ms - 15
+2026-12-16 02:42:35:831 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:35:898 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 67 ms - 12
+2026-12-16 02:42:35:905 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:42:36:110 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 204 ms - 12
+2026-12-16 02:42:36:363 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:36:391 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 28 ms - 12
+2026-12-16 02:42:36:643 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:36:675 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 31 ms - 12
+2026-12-16 02:42:36:927 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:36:948 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:42:37:199 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:37:221 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:42:37:473 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:37:500 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 27 ms - 12
+2026-12-16 02:42:37:752 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:37:773 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:42:38:024 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:38:046 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:42:38:298 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:38:319 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:42:38:570 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:38:590 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:42:38:842 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:38:861 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:42:39:113 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:39:134 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:42:39:135 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:39:153 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:42:39:154 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:42:39:366 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 211 ms - 15
+2026-12-16 02:42:39:367 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:39:407 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 40 ms - 12
+2026-12-16 02:42:39:409 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:42:39:447 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 38 ms - 12
+2026-12-16 02:42:39:701 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:39:736 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 34 ms - 12
+2026-12-16 02:42:39:987 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:40:029 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 42 ms - 12
+2026-12-16 02:42:40:283 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:40:320 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 37 ms - 12
+2026-12-16 02:42:40:576 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:40:625 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 49 ms - 12
+2026-12-16 02:42:40:880 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:40:937 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 56 ms - 12
+2026-12-16 02:42:41:188 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:41:224 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 35 ms - 12
+2026-12-16 02:42:41:475 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:41:515 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 40 ms - 12
+2026-12-16 02:42:41:768 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:41:814 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 47 ms - 12
+2026-12-16 02:42:42:068 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:42:108 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 41 ms - 12
+2026-12-16 02:42:42:362 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:42:400 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 38 ms - 12
+2026-12-16 02:42:42:652 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:42:689 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 37 ms - 12
+2026-12-16 02:42:42:690 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:42:727 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 37 ms - 12
+2026-12-16 02:42:42:729 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:42:43:023 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 293 ms - 15
+2026-12-16 02:42:43:024 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:43:045 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:42:43:049 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:42:43:082 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 33 ms - 12
+2026-12-16 02:42:43:335 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:43:376 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 41 ms - 12
+2026-12-16 02:42:43:635 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:43:671 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 37 ms - 12
+2026-12-16 02:42:43:922 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:43:951 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 29 ms - 12
+2026-12-16 02:42:44:204 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:44:235 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 31 ms - 12
+2026-12-16 02:42:44:489 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:44:509 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:42:44:761 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:44:788 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 26 ms - 12
+2026-12-16 02:42:45:040 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:45:059 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:42:45:312 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:45:337 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 26 ms - 12
+2026-12-16 02:42:45:589 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:45:612 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:42:45:866 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:45:895 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 29 ms - 12
+2026-12-16 02:42:46:149 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:46:181 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 30 ms - 12
+2026-12-16 02:42:46:181 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:46:215 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 34 ms - 12
+2026-12-16 02:42:46:217 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:42:46:439 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 219 ms - 15
+2026-12-16 02:42:46:439 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:46:464 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 24 ms - 12
+2026-12-16 02:42:46:465 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:42:46:491 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 26 ms - 12
+2026-12-16 02:42:46:746 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:46:776 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 30 ms - 12
+2026-12-16 02:42:47:028 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:47:068 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 39 ms - 12
+2026-12-16 02:42:47:320 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:47:349 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 28 ms - 12
+2026-12-16 02:42:47:601 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:47:664 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 63 ms - 12
+2026-12-16 02:42:47:917 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:47:950 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 32 ms - 12
+2026-12-16 02:42:48:203 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:48:281 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 78 ms - 12
+2026-12-16 02:42:48:532 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:48:553 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:42:48:805 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:48:822 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 17 ms - 12
+2026-12-16 02:42:49:073 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:49:093 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:42:49:345 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:49:363 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:42:49:615 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:49:638 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 23 ms - 12
+2026-12-16 02:42:49:639 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:49:660 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:42:49:661 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:42:49:835 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 173 ms - 15
+2026-12-16 02:42:49:836 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:49:867 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 31 ms - 12
+2026-12-16 02:42:49:869 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:42:49:891 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:42:50:142 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:50:164 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:42:50:417 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:50:437 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:42:50:689 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:50:708 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:42:50:960 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:50:979 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:42:51:231 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:51:253 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:42:51:504 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:51:525 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:42:51:777 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:51:804 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 28 ms - 12
+2026-12-16 02:42:52:057 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:52:087 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 30 ms - 12
+2026-12-16 02:42:52:338 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:52:742 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 403 ms - 12
+2026-12-16 02:42:52:994 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:53:012 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:42:53:014 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:53:035 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:42:53:038 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:42:53:308 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 269 ms - 15
+2026-12-16 02:42:53:309 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:53:343 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 34 ms - 12
+2026-12-16 02:42:53:346 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:42:53:390 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 43 ms - 12
+2026-12-16 02:42:53:642 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:53:670 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 28 ms - 12
+2026-12-16 02:42:53:923 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:53:952 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 28 ms - 12
+2026-12-16 02:42:54:207 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:54:248 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 41 ms - 12
+2026-12-16 02:42:54:502 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:54:537 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 34 ms - 12
+2026-12-16 02:42:54:789 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:54:840 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 52 ms - 12
+2026-12-16 02:42:55:092 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:55:136 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 44 ms - 12
+2026-12-16 02:42:55:388 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:55:437 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 49 ms - 12
+2026-12-16 02:42:55:692 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:55:732 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 40 ms - 12
+2026-12-16 02:42:55:985 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:56:017 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 30 ms - 12
+2026-12-16 02:42:56:267 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:56:291 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 24 ms - 12
+2026-12-16 02:42:56:543 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:56:564 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:42:56:565 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:56:581 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 16 ms - 12
+2026-12-16 02:42:56:584 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:42:56:836 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 252 ms - 15
+2026-12-16 02:42:56:840 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:56:868 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 28 ms - 12
+2026-12-16 02:42:56:871 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:42:56:901 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 30 ms - 12
+2026-12-16 02:42:57:156 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:57:188 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 34 ms - 12
+2026-12-16 02:42:57:441 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:57:490 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 47 ms - 12
+2026-12-16 02:42:57:741 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:57:762 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:42:58:015 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:58:047 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 31 ms - 12
+2026-12-16 02:42:58:300 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:58:336 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 36 ms - 12
+2026-12-16 02:42:58:587 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:58:620 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 32 ms - 12
+2026-12-16 02:42:58:872 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:58:947 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 75 ms - 12
+2026-12-16 02:42:59:200 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:59:231 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 31 ms - 12
+2026-12-16 02:42:59:483 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:59:510 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 28 ms - 12
+2026-12-16 02:42:59:764 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:42:59:789 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 25 ms - 12
+2026-12-16 02:43:00:040 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:00:067 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 26 ms - 12
+2026-12-16 02:43:00:068 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:00:090 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:43:00:093 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:43:00:291 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 197 ms - 15
+2026-12-16 02:43:00:291 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:00:915 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 624 ms - 12
+2026-12-16 02:43:00:918 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:43:00:951 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 33 ms - 12
+2026-12-16 02:43:01:203 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:01:225 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:43:01:477 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:01:499 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:43:01:750 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:01:772 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:43:02:023 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:02:042 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:02:294 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:02:328 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 34 ms - 12
+2026-12-16 02:43:02:580 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:02:600 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:02:852 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:02:871 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:03:123 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:03:146 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 23 ms - 12
+2026-12-16 02:43:03:159 [a832571e][HTTP] --> GET /session/a832571e-a047-4462-be04-c7431ac25e4b/screenshot 
+2026-12-16 02:43:03:494 [HTTP] <-- GET /session/a832571e-a047-4462-be04-c7431ac25e4b/screenshot 200 334 ms - 150268
+2026-12-16 02:43:03:504 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/orientation {"orientation":"PORTRAIT"}
+2026-12-16 02:43:03:505 [a832571e][38;5;-126m[AndroidUiautomator2Driver@ab4d] Driver proxy active, passing request on via HTTP proxy
+2026-12-16 02:43:03:516 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/orientation 200 11 ms - 20
+2026-12-16 02:43:03:517 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: terminateApp","args":[{"appId":"com.ferovia.app","bundleId":"com.ferovia.app"}]}
+2026-12-16 02:43:03:517 [a832571e][BaseDriver] The following arguments are not known and will be ignored: bundleId
+2026-12-16 02:43:03:517 [a832571e][38;5;-126m[AndroidUiautomator2Driver@ab4d] Terminating 'com.ferovia.app'
+2026-12-16 02:43:03:617 [a832571e][38;5;-126m[AndroidUiautomator2Driver@ab4d] Querying the state of 'com.ferovia.app'
+2026-12-16 02:43:04:168 [a832571e][38;5;-126m[AndroidUiautomator2Driver@ab4d] 'com.ferovia.app' has been successfully terminated
+2026-12-16 02:43:04:169 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 652 ms - 14
+2026-12-16 02:43:04:172 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: clearApp","args":[{"appId":"com.ferovia.app"}]}
+2026-12-16 02:43:04:429 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 257 ms - 14
+2026-12-16 02:43:04:431 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: activateApp","args":[{"appId":"com.ferovia.app","bundleId":"com.ferovia.app"}]}
+2026-12-16 02:43:04:431 [a832571e][BaseDriver] The following arguments are not known and will be ignored: bundleId
+2026-12-16 02:43:04:537 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 106 ms - 14
+2026-12-16 02:43:04:545 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:04:610 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 65 ms - 12
+2026-12-16 02:43:04:863 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:04:905 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 42 ms - 12
+2026-12-16 02:43:05:157 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:05:177 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:05:429 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:05:447 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:05:698 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:05:760 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 60 ms - 12
+2026-12-16 02:43:06:012 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:06:053 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 42 ms - 12
+2026-12-16 02:43:06:311 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:06:331 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:06:583 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:06:601 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:06:853 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:06:894 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 41 ms - 12
+2026-12-16 02:43:07:145 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:07:163 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:07:164 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:07:184 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:07:185 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:43:07:349 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 163 ms - 15
+2026-12-16 02:43:07:352 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:07:378 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 26 ms - 12
+2026-12-16 02:43:07:380 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:43:07:402 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:43:07:653 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:07:675 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:43:07:926 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:07:947 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:08:198 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:08:219 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:43:08:471 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:08:493 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:43:08:745 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:08:767 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:43:09:018 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:09:037 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:09:289 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:09:311 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:43:09:563 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:09:585 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:43:09:836 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:09:855 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:10:107 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:10:126 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:10:378 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:10:399 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:43:10:651 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:10:672 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:43:10:673 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:10:691 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:10:692 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:43:10:867 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 175 ms - 15
+2026-12-16 02:43:10:869 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:10:892 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 23 ms - 12
+2026-12-16 02:43:10:893 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:43:10:913 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:11:164 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:11:184 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:11:436 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:11:457 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:43:11:708 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:11:728 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:11:980 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:12:000 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:12:252 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:12:273 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:43:12:524 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:12:543 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:12:795 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:12:813 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:13:064 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:13:082 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:13:334 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:13:352 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:13:604 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:13:624 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:43:13:876 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:13:895 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:14:147 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:14:170 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 23 ms - 12
+2026-12-16 02:43:14:171 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:14:191 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:14:191 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:43:14:342 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 150 ms - 15
+2026-12-16 02:43:14:343 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:14:364 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:43:14:365 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:43:14:386 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:43:14:637 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:14:659 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:43:14:911 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:14:935 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 24 ms - 12
+2026-12-16 02:43:15:186 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:15:207 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:15:458 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:15:482 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 23 ms - 12
+2026-12-16 02:43:15:733 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:15:753 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:16:005 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:16:023 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:16:275 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:16:293 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:16:545 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:16:564 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:16:816 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:16:836 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:17:087 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:17:105 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:17:357 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:17:374 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 17 ms - 12
+2026-12-16 02:43:17:626 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:17:647 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:43:17:648 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:17:670 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:43:17:671 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:43:17:819 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 148 ms - 15
+2026-12-16 02:43:17:820 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:17:842 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:43:17:843 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:43:17:865 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:43:18:116 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:18:137 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:18:388 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:18:407 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:18:658 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:18:680 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:43:18:931 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:18:950 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:19:201 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:19:223 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:43:19:474 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:19:497 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 23 ms - 12
+2026-12-16 02:43:19:749 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:19:766 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 17 ms - 12
+2026-12-16 02:43:20:017 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:20:038 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:43:20:290 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:20:312 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 23 ms - 12
+2026-12-16 02:43:20:564 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:20:586 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:43:20:838 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:20:870 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 33 ms - 12
+2026-12-16 02:43:20:874 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:20:907 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 34 ms - 12
+2026-12-16 02:43:20:909 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:43:21:088 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 179 ms - 15
+2026-12-16 02:43:21:089 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:21:108 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:21:109 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:43:21:128 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:21:380 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:21:398 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:21:650 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:21:670 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:21:921 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:21:941 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:22:192 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:22:215 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:43:22:466 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:22:487 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:43:22:739 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:22:759 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:23:011 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:23:031 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:23:282 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:23:302 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:23:554 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:23:574 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:23:826 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:23:845 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:24:096 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:24:115 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:24:367 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:24:390 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 23 ms - 12
+2026-12-16 02:43:24:391 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:24:408 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 17 ms - 12
+2026-12-16 02:43:24:409 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:43:24:565 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 156 ms - 15
+2026-12-16 02:43:24:566 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:24:587 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:43:24:588 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:43:24:611 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 23 ms - 12
+2026-12-16 02:43:24:863 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:24:886 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 23 ms - 12
+2026-12-16 02:43:25:138 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:25:159 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:43:25:410 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:25:431 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:25:682 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:25:702 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:25:954 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:25:976 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:43:26:228 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:26:250 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:43:26:502 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:26:526 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 24 ms - 12
+2026-12-16 02:43:26:777 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:26:798 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:27:049 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:27:068 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:27:320 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:27:342 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:43:27:593 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:27:612 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:27:613 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:27:633 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:27:634 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:43:27:796 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 163 ms - 15
+2026-12-16 02:43:27:797 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:27:820 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:43:27:821 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:43:27:841 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:28:093 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:28:114 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:43:28:365 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:28:386 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:28:637 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:28:661 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 24 ms - 12
+2026-12-16 02:43:28:913 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:28:934 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:43:29:186 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:29:204 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:29:456 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:29:479 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 23 ms - 12
+2026-12-16 02:43:29:730 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:29:752 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:43:30:004 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:30:022 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:30:274 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:30:291 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 17 ms - 12
+2026-12-16 02:43:30:543 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:30:562 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:30:814 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:30:836 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:43:31:087 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:31:106 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:31:107 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:31:127 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:31:128 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:43:31:287 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 159 ms - 15
+2026-12-16 02:43:31:288 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:31:307 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:31:308 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:43:31:329 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:43:31:581 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:31:611 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 30 ms - 12
+2026-12-16 02:43:31:864 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:31:898 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 34 ms - 12
+2026-12-16 02:43:32:151 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:32:214 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 63 ms - 12
+2026-12-16 02:43:32:469 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:32:534 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 65 ms - 12
+2026-12-16 02:43:32:787 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:32:804 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:33:057 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:33:082 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 25 ms - 12
+2026-12-16 02:43:33:333 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:33:351 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:33:603 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:33:633 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 30 ms - 12
+2026-12-16 02:43:33:884 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:33:904 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:34:156 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:34:176 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:34:427 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:34:448 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:34:449 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:34:467 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:34:468 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:43:34:622 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 153 ms - 15
+2026-12-16 02:43:34:623 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:34:643 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:34:643 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:43:34:663 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:34:916 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:34:973 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 57 ms - 12
+2026-12-16 02:43:34:994 [a832571e][HTTP] --> GET /session/a832571e-a047-4462-be04-c7431ac25e4b/screenshot 
+2026-12-16 02:43:35:340 [HTTP] <-- GET /session/a832571e-a047-4462-be04-c7431ac25e4b/screenshot 200 346 ms - 150268
+2026-12-16 02:43:36:344 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/orientation {"orientation":"PORTRAIT"}
+2026-12-16 02:43:36:344 [a832571e][38;5;-126m[AndroidUiautomator2Driver@ab4d] Driver proxy active, passing request on via HTTP proxy
+2026-12-16 02:43:36:358 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/orientation 200 14 ms - 20
+2026-12-16 02:43:36:359 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: terminateApp","args":[{"appId":"com.ferovia.app","bundleId":"com.ferovia.app"}]}
+2026-12-16 02:43:36:359 [a832571e][BaseDriver] The following arguments are not known and will be ignored: bundleId
+2026-12-16 02:43:36:359 [a832571e][38;5;-126m[AndroidUiautomator2Driver@ab4d] Terminating 'com.ferovia.app'
+2026-12-16 02:43:36:477 [a832571e][38;5;-126m[AndroidUiautomator2Driver@ab4d] Querying the state of 'com.ferovia.app'
+2026-12-16 02:43:36:917 [a832571e][38;5;-126m[AndroidUiautomator2Driver@ab4d] 'com.ferovia.app' has been successfully terminated
+2026-12-16 02:43:36:918 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 559 ms - 14
+2026-12-16 02:43:36:920 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: clearApp","args":[{"appId":"com.ferovia.app"}]}
+2026-12-16 02:43:37:133 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 213 ms - 14
+2026-12-16 02:43:37:136 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: activateApp","args":[{"appId":"com.ferovia.app","bundleId":"com.ferovia.app"}]}
+2026-12-16 02:43:37:137 [a832571e][BaseDriver] The following arguments are not known and will be ignored: bundleId
+2026-12-16 02:43:37:317 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 181 ms - 14
+2026-12-16 02:43:37:319 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:37:520 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 201 ms - 12
+2026-12-16 02:43:37:776 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:37:829 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 52 ms - 12
+2026-12-16 02:43:38:081 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:38:099 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:38:350 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:38:407 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 56 ms - 12
+2026-12-16 02:43:38:665 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:38:696 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 31 ms - 12
+2026-12-16 02:43:38:951 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:38:994 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 43 ms - 12
+2026-12-16 02:43:39:245 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:39:266 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:39:521 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:39:551 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 29 ms - 12
+2026-12-16 02:43:39:802 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:39:837 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 35 ms - 12
+2026-12-16 02:43:39:842 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:39:915 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 72 ms - 12
+2026-12-16 02:43:39:919 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:43:40:215 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 295 ms - 15
+2026-12-16 02:43:40:216 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:40:271 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 55 ms - 12
+2026-12-16 02:43:40:274 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:43:40:314 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 40 ms - 12
+2026-12-16 02:43:40:568 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:40:628 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 60 ms - 12
+2026-12-16 02:43:40:881 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:40:929 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 47 ms - 12
+2026-12-16 02:43:41:185 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:41:228 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 44 ms - 12
+2026-12-16 02:43:41:480 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:41:501 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:41:753 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:41:771 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:42:022 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:42:042 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:42:293 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:42:313 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:42:565 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:42:582 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 17 ms - 12
+2026-12-16 02:43:42:833 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:42:853 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:43:105 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:43:125 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:43:377 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:43:397 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:43:398 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:43:439 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 41 ms - 12
+2026-12-16 02:43:43:441 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:43:43:599 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 157 ms - 15
+2026-12-16 02:43:43:600 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:43:620 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:43:621 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:43:43:642 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:43:43:894 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:43:915 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:43:44:166 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:44:184 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:44:435 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:44:454 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:44:706 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:44:724 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:44:975 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:44:995 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:45:246 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:45:266 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:45:517 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:45:538 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:43:45:789 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:45:809 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:46:061 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:46:077 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 17 ms - 12
+2026-12-16 02:43:46:329 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:46:351 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:43:46:603 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:46:622 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:46:873 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:46:893 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:46:894 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:46:912 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 17 ms - 12
+2026-12-16 02:43:46:913 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:43:47:078 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 166 ms - 15
+2026-12-16 02:43:47:079 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:47:099 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:47:100 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:43:47:119 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:47:371 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:47:389 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:47:640 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:47:658 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 17 ms - 12
+2026-12-16 02:43:47:909 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:47:930 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:43:48:182 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:48:197 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 16 ms - 12
+2026-12-16 02:43:48:449 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:48:468 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:48:719 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:48:738 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:48:989 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:49:009 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:49:260 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:49:282 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:43:49:534 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:49:551 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 17 ms - 12
+2026-12-16 02:43:49:803 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:49:822 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:50:073 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:50:092 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:50:343 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:50:364 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:43:50:365 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:50:381 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 16 ms - 12
+2026-12-16 02:43:50:382 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:43:50:535 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 153 ms - 15
+2026-12-16 02:43:50:536 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:50:556 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:50:556 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:43:50:578 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:43:50:829 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:50:847 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:51:099 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:51:120 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:43:51:371 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:51:397 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 25 ms - 12
+2026-12-16 02:43:51:648 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:51:667 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:51:918 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:51:940 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:43:52:191 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:52:209 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:52:461 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:52:483 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:43:52:734 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:52:752 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:53:004 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:53:027 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 23 ms - 12
+2026-12-16 02:43:53:278 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:53:297 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:53:548 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:53:568 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:53:820 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:53:840 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:53:841 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:53:861 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:53:862 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:43:54:015 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 153 ms - 15
+2026-12-16 02:43:54:016 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:54:036 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:54:037 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:43:54:059 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:43:54:310 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:54:329 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:54:581 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:54:601 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:54:852 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:54:868 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 16 ms - 12
+2026-12-16 02:43:55:120 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:55:139 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:55:390 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:55:412 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:43:55:663 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:55:686 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:43:55:937 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:55:958 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:56:209 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:56:228 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:56:480 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:56:499 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:56:750 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:56:768 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:57:020 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:57:040 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:57:291 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:57:312 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:43:57:313 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:57:333 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:57:334 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:43:57:485 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 151 ms - 15
+2026-12-16 02:43:57:486 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:57:505 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:57:506 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:43:57:529 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 23 ms - 12
+2026-12-16 02:43:57:781 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:57:809 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 28 ms - 12
+2026-12-16 02:43:58:060 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:58:077 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 17 ms - 12
+2026-12-16 02:43:58:329 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:58:349 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:43:58:600 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:58:617 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 17 ms - 12
+2026-12-16 02:43:58:868 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:58:887 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:43:59:139 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:59:163 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 24 ms - 12
+2026-12-16 02:43:59:414 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:59:432 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:59:684 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:59:702 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:43:59:954 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:43:59:978 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 24 ms - 12
+2026-12-16 02:44:00:230 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:44:00:256 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 27 ms - 12
+2026-12-16 02:44:00:508 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:44:00:876 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 368 ms - 12
+2026-12-16 02:44:00:877 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:44:00:895 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:44:00:896 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:44:01:038 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 142 ms - 15
+2026-12-16 02:44:01:039 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:44:01:059 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:44:01:060 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:44:01:078 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:44:01:330 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:44:01:348 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:44:01:600 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:44:01:619 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:44:01:870 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:44:01:890 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:44:02:141 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:44:02:163 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:44:02:414 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:44:02:435 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:44:02:686 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:44:02:704 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:44:02:956 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:44:02:974 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:44:03:226 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:44:03:247 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:44:03:499 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:44:03:518 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:44:03:769 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:44:03:789 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:44:04:041 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:44:04:060 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:44:04:311 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:44:04:334 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 22 ms - 12
+2026-12-16 02:44:04:335 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:44:04:351 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 16 ms - 12
+2026-12-16 02:44:04:352 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync {"script":"mobile: isKeyboardShown","args":[]}
+2026-12-16 02:44:04:487 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/execute/sync 200 135 ms - 15
+2026-12-16 02:44:04:488 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:44:04:508 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:44:04:509 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"-android uiautomator","value":"new UiSelector().scrollable(true)"}
+2026-12-16 02:44:04:530 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:44:04:781 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:44:04:800 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:44:05:051 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:44:05:069 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:44:05:321 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:44:05:342 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 21 ms - 12
+2026-12-16 02:44:05:593 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:44:05:612 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:44:05:864 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:44:05:882 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 18 ms - 12
+2026-12-16 02:44:06:134 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:44:06:153 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:44:06:404 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:44:06:428 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 24 ms - 12
+2026-12-16 02:44:06:680 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:44:06:698 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:44:06:950 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:44:06:969 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:44:07:221 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:44:07:240 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 19 ms - 12
+2026-12-16 02:44:07:492 [a832571e][HTTP] --> POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements {"using":"id","value":"login_title_text"}
+2026-12-16 02:44:07:511 [HTTP] <-- POST /session/a832571e-a047-4462-be04-c7431ac25e4b/elements 200 20 ms - 12
+2026-12-16 02:44:07:512 [a832571e][HTTP] --> GET /session/a832571e-a047-4462-be04-c7431ac25e4b/source 
+2026-12-16 02:44:07:513 [a832571e][38;5;-126m[AndroidUiautomator2Driver@ab4d] Driver proxy active, passing request on via HTTP proxy
+2026-12-16 02:44:07:555 [HTTP] <-- GET /session/a832571e-a047-4462-be04-c7431ac25e4b/source 200 43 ms - 8685
+2026-12-16 02:44:09:583 [a832571e][Logcat] Logcat terminated with code 255, signal null
