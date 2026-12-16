@@ -23,6 +23,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--base", default=os.getenv("FEROVIA_BASE_URL", "https://ferovia-backend-knl6.onrender.com/"))
 ap.add_argument("--roles", action="store_true")
 ap.add_argument("--json")
+ap.add_argument("--read-only", action="store_true", help="sign in and GET only: nothing is created, changed or deleted")
 args = ap.parse_args()
 BASE = args.base.rstrip("/") + "/"
 ACCOUNTS = ("admin", "operator", "qc", "engineer")
@@ -366,8 +367,40 @@ def main():
     rec("refresh token blacklisted after logout (401)", r is not None and r.status_code == 401, getattr(r, "status_code", None))
 
 
+def read_only():
+    """Safe on the live site: apart from signing in, every request is a GET."""
+    check("health", "GET", "api/health/")
+    check("batches require auth (401)", "GET", "api/batches/", expect=(401,))
+    check("sync requires auth (401)", "GET", "api/sync/", expect=(401,))
+    tokens = {}
+    for role in ACCOUNTS:
+        r = check(f"login {role}", "POST", "api/auth/login/", json={"email": EMAIL[role], "password": PASS[role]})
+        if not r:
+            continue
+        u = r.json()["user"]
+        tokens[role] = r.json()["access"]
+        rec(f"login {role}: account type", u["role"] == ("admin" if role == "admin" else "employee"), u.get("role"))
+        rec(f"login {role}: designation is {DESIGNATION[role]}", role == "admin" or u.get("designation") == DESIGNATION[role], u.get("designation"))
+        rec(f"login {role}: permission codes", set(u.get("permissions") or []) == EXPECTED[role], sorted(u.get("permissions") or []))
+    for role, tok in tokens.items():
+        for path in ("api/auth/profile/", "api/dashboard/summary/", "api/dashboard/analytics/", "api/organisms/", "api/glossary/",
+                     "api/batches/", "api/alerts/", "api/alerts/unread-count/", "api/sync/"):
+            check(f"{role}: GET {path}", "GET", path, tok)
+    if "admin" in tokens:
+        check("admin: GET users", "GET", "api/auth/users/", tokens["admin"])
+        check("admin: GET designations", "GET", "api/auth/designations/", tokens["admin"])
+    if "operator" in tokens:
+        check("operator: GET users forbidden (403)", "GET", "api/auth/users/", tokens["operator"], expect=(403,))
+    if "qc" in tokens:
+        r = check("qc: search FERM-2026-001", "GET", "api/batches/?search=FERM-2026-001", tokens["qc"])
+        if r and r.json()["results"]:
+            bid = r.json()["results"][0]["id"]
+            for path in ("", "readings/", "samples/", "kpis/"):
+                check(f"qc: GET seeded batch {path or 'detail'}", "GET", f"api/batches/{bid}/{path}", tokens["qc"])
+
+
 try:
-    main()
+    read_only() if args.read_only else main()
 finally:
     for bid in created:  # cleanup everything we created
         try:

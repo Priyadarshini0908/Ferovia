@@ -4,6 +4,8 @@ from helpers import BASE_URL, API_URL, go, has, text
 
 ASSETS = [("", "text/html"), ("index.html", "text/html"), ("app.js", "javascript"), ("styles.css", "css"), ("config.js", "javascript"),
           ("favicon.svg", "svg"), ("img/ill_login_header.svg", "svg")]
+# HTTPS is a property of the deployment: a copy served from this laptop cannot have it, so there the check is skipped, not passed
+needs_https = pytest.mark.skipif(BASE_URL.startswith("http://127.0.0.1"), reason="local copy over http: HTTPS can only be checked on the live site")
 
 
 @pytest.mark.critical
@@ -18,6 +20,7 @@ def test_asset_not_empty(path):
     assert len(requests.get(BASE_URL + path, timeout=30).content) > 40
 
 
+@needs_https
 def test_https_enforced():
     assert BASE_URL.startswith("https://")
 
@@ -26,6 +29,7 @@ def test_unknown_path_is_404_not_500():
     assert requests.get(BASE_URL + "no-such-file-xyz.html", timeout=30).status_code == 404
 
 
+@needs_https
 def test_config_points_to_https_backend():
     assert API_URL.startswith("https://")
 

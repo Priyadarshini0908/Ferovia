@@ -1,6 +1,7 @@
 """Page objects for every screen. Locators come from docs/TEST_IDS.md (testTag == resource-id)."""
 import re
 
+from appium.webdriver.common.appiumby import AppiumBy
 from selenium.common.exceptions import TimeoutException
 
 from pages.base_page import BasePage
@@ -72,9 +73,11 @@ class NavBar(BasePage):
         self.wait_visible("settings_title_text")
 
     def badge_count(self):
-        """The unread number, from the Alerts tab's description (the badge itself is hidden from accessibility)."""
-        desc = self.wait_visible(self.TABS["alerts"]).get_attribute("content-desc") or ""
-        found = re.search(r"(\d+) unread", desc)
+        """The unread number, from the Alerts tab's description "Alerts, N unread" (the badge itself is hidden from accessibility).
+        Compose puts that description on a node inside the tagged tab, not on the tab node. No description means nothing unread."""
+        self.wait_visible(self.TABS["alerts"])
+        inside = self.d.find_elements(AppiumBy.XPATH, f'//*[@resource-id="{self.TABS["alerts"]}"]//*[contains(@content-desc, " unread")]')
+        found = re.search(r"(\d+) unread", inside[0].get_attribute("content-desc")) if inside else None
         return int(found.group(1)) if found else 0
 
 

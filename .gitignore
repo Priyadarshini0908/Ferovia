@@ -57,3 +57,5 @@ backend/smoke-local.sqlite3
 Test Results/JSON/shards/*.json
 selenium-tests/node_modules/
 selenium-tests/report-out-login/
+test-reports/
+.tools/

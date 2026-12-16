@@ -1,3 +1,6 @@
+import os
+import subprocess
+
 import pytest
 
 from pages.screens import BatchesPage, DashboardPage, LoginPage, NavBar
@@ -7,6 +10,11 @@ M = "Offline Handling"
 
 
 def _net(app, on: bool):
+    udid = os.getenv("USB_REVERSE_DEVICE")
+    if udid:  # real phone using "adb reverse": the backend is reached over the cable, so that is what gets cut
+        rule = ["tcp:8000", "tcp:8000"] if on else ["--remove", "tcp:8000"]
+        subprocess.run(["adb", "-s", udid, "reverse", *rule], check=True, capture_output=True, timeout=30)
+        return
     app.execute_script("mobile: setConnectivity", {"wifi": on, "data": on})
 
 
