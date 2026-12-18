@@ -1,0 +1,207 @@
+import 'package:flutter/material.dart';
+
+import '../models/phase3.dart';
+import '../policy/role_policy.dart';
+import '../state/batch_detail_controller.dart';
+import '../state/samples_logic.dart';
+import '../theme.dart';
+import 'charts.dart';
+import 'common.dart';
+
+/// Offline samples of one batch: table, QC verify, add / edit / delete.
+class SamplesSection extends StatefulWidget {
+  final BatchDetailController ctrl;
+  final Set<String> perms;
+  final String status;
+  const SamplesSection({super.key, required this.ctrl, required this.perms, required this.status});
+  @override
+  State<SamplesSection> createState() => _SamplesSectionState();
+}
+
+class _SamplesSectionState extends State<SamplesSection> {
+  final _vals = {for (final f in sampleFields) f.key: TextEditingController()};
+  int? _editing;
+  int? _confirmDelete;
+
+  @override
+  void dispose() {
+    for (final c in _vals.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _clear() {
+    for (final c in _vals.values) {
+      c.clear();
+    }
+    setState(() => _editing = null);
+  }
+
+  void _startEdit(Sample s) {
+    String f(double? v) => v == null ? '' : (v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString());
+    _vals['time_h']!.text = f(s.timeH);
+    _vals['biomass_g_l']!.text = f(s.biomassGL);
+    _vals['od600']!.text = f(s.od600);
+    _vals['substrate_g_l']!.text = f(s.substrateGL);
+    _vals['product_g_l']!.text = f(s.productGL);
+    widget.ctrl.sampleError = null;
+    setState(() => _editing = s.id);
+  }
+
+  Future<void> _save() async {
+    final ok = await widget.ctrl.saveSample({for (final e in _vals.entries) e.key: e.value.text}, sampleId: _editing);
+    if (ok && mounted) {
+      showMessage(context, _editing == null ? 'Sample added.' : 'Sample saved.');
+      _clear();
+    }
+  }
+
+  Future<void> _verify(Sample s) async {
+    final err = await widget.ctrl.verifySample(s.id);
+    if (mounted) showMessage(context, err ?? 'Sample verified.', error: err != null);
+  }
+
+  Future<void> _delete(Sample s) async {
+    if (_confirmDelete != s.id) {
+      setState(() => _confirmDelete = s.id);
+      return;
+    }
+    setState(() => _confirmDelete = null);
+    final err = await widget.ctrl.deleteSample(s.id);
+    if (mounted) showMessage(context, err ?? 'Sample deleted.', error: err != null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.ctrl;
+    final p = widget.perms;
+    final canChange = RolePolicy.canChangeSamples(p, widget.status);
+    final canDelete = RolePolicy.canDeleteSamples(p, widget.status);
+    final canVerify = RolePolicy.canVerifySamples(p);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const SectionTitle('Samples (offline measurements)', 'batch_detail_samples_title_text'),
+      if (c.samples.isEmpty)
+        const EmptyState(
+          icon: Icons.biotech_outlined,
+          message: 'No samples yet.',
+          hint: 'Lab measurements of biomass, substrate and product appear here.',
+          tag: 'batch_detail_samples_empty',
+        )
+      else
+        Column(key: const Key('batch_detail_samples_table'), children: [
+          for (var i = 0; i < c.samples.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: AppCard(
+                accent: c.samples[i].qcVerified ? statusSuccess : null,
+                tag: 'batch_detail_sample_${i}_row',
+                label: 'Sample at ${c.samples[i].timeH} hours',
+                padding: const EdgeInsets.all(14),
+                child: _row(context, c.samples[i], i, canChange, canDelete, canVerify),
+              ),
+            ),
+        ]),
+      if (c.samples.length >= 2) ...[
+        const SizedBox(height: 4),
+        FeroviaXYChart(
+          tag: 'batch_detail_samples_chart',
+          names: const ['Biomass', 'Substrate', 'Product'],
+          colors: const [tealPrimary, amberAccent, violetAccent],
+          series: [
+            [for (final s in c.samples) if ((s.biomassValue ?? s.biomassGL) != null) spotXY(s.timeH, (s.biomassValue ?? s.biomassGL)!)],
+            [for (final s in c.samples) if (s.substrateGL != null) spotXY(s.timeH, s.substrateGL!)],
+            [for (final s in c.samples) if (s.productGL != null) spotXY(s.timeH, s.productGL!)],
+          ],
+        ),
+      ],
+      if (canChange) ...[
+        const SizedBox(height: 12),
+        AppCard(
+          tag: 'batch_detail_sample_form',
+          label: _editing == null ? 'Add a sample' : 'Edit sample',
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            tagged('batch_detail_sample_form_title_text',
+                Text(_editing == null ? 'Add a sample' : 'Edit sample', style: Theme.of(context).textTheme.titleMedium)),
+            const SizedBox(height: 10),
+            if (c.sampleError != null) ...[ErrorBanner(c.sampleError!, tag: 'batch_detail_sample_error_banner'), const SizedBox(height: 10)],
+            for (final f in sampleFields) ...[
+              FeroviaTextField(
+                controller: _vals[f.key]!,
+                label: f.label,
+                tag: 'batch_detail_sample_${f.key}_input',
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              ),
+              const SizedBox(height: 10),
+            ],
+            const LegendText('Biomass or OD600 is required; one is enough.', tag: 'batch_detail_sample_hint'),
+            const SizedBox(height: 10),
+            PrimaryButton(
+              text: _editing == null ? 'Add sample' : 'Save changes',
+              tag: 'batch_detail_sample_add_btn',
+              icon: _editing == null ? Icons.add : Icons.save,
+              loading: c.busy,
+              onPressed: _save,
+            ),
+            if (_editing != null) ...[
+              const SizedBox(height: 8),
+              SecondaryButton(text: 'Cancel edit', tag: 'batch_detail_sample_cancel_btn', onPressed: _clear),
+            ],
+          ]),
+        ),
+      ] else if (p.contains(RolePolicy.sampleManage))
+        const Padding(
+          padding: EdgeInsets.only(top: 6),
+          child: LegendText('This batch is completed: samples are locked.', tag: 'batch_detail_samples_locked_text'),
+        ),
+    ]);
+  }
+
+  Widget _row(BuildContext context, Sample s, int i, bool canChange, bool canDelete, bool canVerify) {
+    final fx = context.fx;
+    String v(double? x) => x == null ? '–' : x.toStringAsFixed(2);
+    final bio = s.biomassValue ?? s.biomassGL;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Text('t = ${s.timeH.toStringAsFixed(1)} h', style: const TextStyle(fontWeight: FontWeight.w700)),
+        const Spacer(),
+        if (s.qcVerified)
+          tagged(
+            'batch_detail_sample_${i}_verified_badge',
+            const PillChip('QC verified', color: statusSuccess, icon: Icons.verified),
+            label: 'QC verified${s.qcVerifiedBy == null ? '' : ' by ${s.qcVerifiedBy}'}',
+          ),
+      ]),
+      const SizedBox(height: 8),
+      Wrap(spacing: 18, runSpacing: 6, children: [
+        _cell(fx, 'Biomass${s.biomassEstimated ? ' (est.)' : ''}', v(bio)),
+        _cell(fx, 'Substrate', v(s.substrateGL)),
+        _cell(fx, 'Product', v(s.productGL)),
+      ]),
+      if (s.qcVerified && s.qcVerifiedBy != null)
+        Padding(padding: const EdgeInsets.only(top: 6), child: Text('Verified by ${s.qcVerifiedBy}', style: TextStyle(fontSize: 11, color: fx.textMuted))),
+      if (canVerify && !s.qcVerified || canChange || canDelete) const SizedBox(height: 8),
+      Wrap(spacing: 8, children: [
+        if (canVerify && !s.qcVerified)
+          SizedBox(width: 120, child: SecondaryButton(text: 'Verify', tag: 'batch_detail_sample_${i}_verify_btn', icon: Icons.verified_outlined, onPressed: () => _verify(s))),
+        if (canChange)
+          SizedBox(width: 100, child: SecondaryButton(text: 'Edit', tag: 'batch_detail_sample_${i}_edit_btn', onPressed: () => _startEdit(s))),
+        if (canDelete)
+          SizedBox(
+            width: 150,
+            child: SecondaryButton(
+              text: _confirmDelete == s.id ? 'Really delete?' : 'Delete',
+              tag: 'batch_detail_sample_${i}_delete_btn',
+              color: statusCritical,
+              onPressed: () => _delete(s),
+            ),
+          ),
+      ]),
+    ]);
+  }
+
+  Widget _cell(FxColors fx, String label, String value) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: TextStyle(fontSize: 11, color: fx.textMuted)),
+        Text(value, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: fx.text)),
+      ]);
+}

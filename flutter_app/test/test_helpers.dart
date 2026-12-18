@@ -1,0 +1,236 @@
+import 'dart:convert';
+
+import 'package:ferovia_flutter/api/api_client.dart';
+import 'package:ferovia_flutter/api/token_store.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+Map<String, dynamic> userJson({
+  String role = 'employee',
+  String designation = 'Engineer',
+  List<String> permissions = const ['batch.view', 'batch.create'],
+  bool mustChange = false,
+}) =>
+    {
+      'id': 7,
+      'email': 'eng@example.com',
+      'full_name': 'Eng Ineer',
+      'role': role,
+      'designation': designation,
+      'permissions': permissions,
+      'must_change_password': mustChange,
+    };
+
+Map<String, dynamic> dashboardJson() => {
+      'total_batches': 12,
+      'active_batches': 4,
+      'completed_batches': 6,
+      'status_breakdown': {'planned': 1, 'active': 4, 'completed': 6, 'aborted': 1},
+      'temperature_trend': [
+        {'batch_code': 'B1', 'target_temperature': 30, 'current_temperature': 30.4},
+        {'batch_code': 'B2', 'target_temperature': 32, 'current_temperature': 31.5},
+      ],
+      'ph_trend': [
+        {'batch_code': 'B1', 'target_ph': 5.5, 'current_ph': 5.6},
+      ],
+      'yield_trend': [
+        {'batch_code': 'B1', 'product_yield': 20.1, 'biomass_concentration': 8.2},
+      ],
+    };
+
+Map<String, dynamic> analyticsJson() => {
+      'variable': 'product_g_l',
+      'organisms': [
+        {
+          'organism': 'Saccharomyces cerevisiae',
+          'summary': {
+            'titre': {'mean': 41.2, 'n': 3},
+            'mean_abs_dev_temperature': {'mean': 0.35, 'n': 3},
+            'mean_abs_dev_ph': {'mean': 0.08, 'n': 3},
+          },
+        },
+      ],
+    };
+
+http.Response jsonResponse(Object body, [int status = 200]) =>
+    http.Response(jsonEncode(body), status, headers: {'content-type': 'application/json'});
+
+List<Map<String, dynamic>> _allBatches() => [
+      {
+        'id': 1, 'batch_code': 'B-100', 'name': 'Yeast run', 'organism': 'Saccharomyces cerevisiae', 'status': 'active',
+        'volume_liters': 50, 'target_temperature': 30, 'current_temperature': 30.4, 'target_ph': 5.5, 'current_ph': 5.6,
+        'dissolved_oxygen': 40, 'biomass_concentration': 8.2, 'product_yield': 20.1, 'substrate_concentration': 12,
+      },
+      {
+        'id': 2, 'batch_code': 'B-200', 'name': 'E. coli pilot', 'organism': 'Escherichia coli', 'status': 'planned',
+        'volume_liters': 10, 'target_temperature': 37, 'current_temperature': 37, 'target_ph': 7, 'current_ph': 7,
+      },
+      {
+        'id': 3, 'batch_code': 'B-300', 'name': 'Old run', 'organism': 'Escherichia coli', 'status': 'completed',
+        'volume_liters': 10, 'target_temperature': 37, 'current_temperature': 37, 'target_ph': 7, 'current_ph': 7,
+      },
+    ];
+
+/// A fake backend. Records every request so tests can check what was sent.
+class FakeBackend {
+  final List<http.Request> requests = [];
+  Map<String, dynamic> user = userJson();
+  bool loginOk = true;
+  bool mustChange = false;
+  bool noAlerts = false;
+  bool noReadings = false;
+  bool reportFails = false;
+  List<Map<String, dynamic>> samples = [
+    {'id': 21, 'time_h': 0, 'biomass_g_l': 1.0, 'biomass_value': 1.0, 'substrate_g_l': 25, 'product_g_l': 0, 'qc_verified': false},
+    {'id': 22, 'time_h': 6, 'biomass_g_l': 3.2, 'biomass_value': 3.2, 'substrate_g_l': 15, 'product_g_l': 4, 'qc_verified': true, 'qc_verified_by': 'Q. Analyst'},
+  ];
+  List<Map<String, dynamic>> alerts = [
+    {'id': 11, 'batch_code': 'B-100', 'severity': 'critical', 'title': 'Temperature too high', 'message': '33 C is above the limit',
+     'recommendation': 'Check cooling', 'is_read': false, 'state': 'open', 'occurrences': 3},
+    {'id': 12, 'batch_code': 'B-100', 'severity': 'warning', 'title': 'pH drifting', 'message': '', 'is_read': true, 'state': 'open'},
+  ];
+  final List<Map<String, dynamic>> readings = [
+    {'time_h': 0, 'temperature_c': 30, 'ph': 5.5, 'do_pct': 60, 'source': 'manual'},
+    {'time_h': 1, 'temperature_c': 30.5, 'ph': 5.6, 'do_pct': 55, 'source': 'manual'},
+    {'time_h': 2, 'temperature_c': 31, 'ph': 5.7, 'do_pct': 50, 'source': 'csv'},
+  ];
+
+  List<http.Request> where(bool Function(http.Request) f) => requests.where(f).toList();
+  List<http.Request> posts(String suffix) =>
+      requests.where((r) => r.method == 'POST' && r.url.path.endsWith(suffix)).toList();
+
+  http.Client get client => MockClient((req) async {
+        requests.add(req);
+        final path = req.url.path;
+        final q = req.url.queryParameters;
+        if (path.endsWith('/auth/login/')) {
+          if (!loginOk) return jsonResponse({'detail': 'No active account found with the given credentials'}, 401);
+          return jsonResponse({'user': {...user, 'must_change_password': mustChange}, 'access': 'acc1', 'refresh': 'ref1'});
+        }
+        if (path.endsWith('/auth/profile/')) return jsonResponse({...user, 'must_change_password': false});
+        if (path.endsWith('/auth/change-password/')) return jsonResponse({'detail': 'Password updated.'});
+        if (path.endsWith('/auth/logout/')) return jsonResponse({'detail': 'Logged out.'});
+        if (path.endsWith('/dashboard/summary/')) return jsonResponse(dashboardJson());
+        if (path.endsWith('/dashboard/analytics/')) return jsonResponse(analyticsJson());
+        if (path.endsWith('/api/sync/')) return jsonResponse({'token': 't1'}, 200);
+        if (path.endsWith('/api/batches/') && req.method == 'POST') {
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          if (body['batch_code'] == 'DUP') return jsonResponse({'batch_code': ['A batch with this code already exists.']}, 400);
+          return jsonResponse({'id': 99, ...body}, 201);
+        }
+        if (path.endsWith('/organisms/')) {
+          return jsonResponse({'count': 2, 'results': [
+            {'id': 1, 'name': 'Saccharomyces cerevisiae'},
+            {'id': 2, 'name': 'Escherichia coli'},
+          ]});
+        }
+        if (path.endsWith('/digital-twin/v2/presets/')) {
+          return jsonResponse({'presets': [
+            {'key': 'yeast', 'label': 'Yeast', 'organism': 'S. cerevisiae', 'description': '', 'params': {'mu_opt': 0.4, 'ks': 1.5, 'y_xs': 0.45, 'alpha': 0.3, 's0': 100, 'x0': 0.5, 'duration_hours': 30, 'dt': 0.5}},
+          ]});
+        }
+        if (path.endsWith('/digital-twin/v2/simulate/')) {
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          return jsonResponse({
+            'time_hours': [0, 12, 24], 'biomass_X': [1, 5, 9], 'substrate_S': [25, 10, 1], 'product_P': [0, 3, 7],
+            'summary': {'titre': 7.0, 'productivity': 0.29, 'yp_s': 0.29, 'peak_growth_rate': body['mu_opt'], 'time_to_95pct_substrate_h': 22.5},
+          });
+        }
+        if (path.endsWith('/afie/evaluate/')) {
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          final hot = (body['current_temperature'] as num) > 33;
+          return jsonResponse({
+            'overall_status': hot ? 'critical' : 'nominal', 'findings_count': hot ? 1 : 0,
+            'findings': hot ? [{'severity': 'critical', 'category': 'temperature', 'title': 'Temperature too high', 'message': 'Above the limit', 'recommendation': 'Cool the vessel'}] : [],
+          });
+        }
+        if (path.endsWith('/ai/recommend/')) {
+          return jsonResponse({'source': 'fallback', 'model': '', 'risk_level': 'medium', 'predicted_yield_gain_pct': 4.5, 'summary': 'Slightly warm.', 'recommendations': ['Lower the temperature by 1 C']});
+        }
+        if (path.endsWith('/api/batches/')) {
+          var list = _allBatches();
+          final search = (q['search'] ?? '').toLowerCase();
+          if (search.isNotEmpty) {
+            list = list.where((b) => '${b['batch_code']} ${b['name']} ${b['organism']}'.toLowerCase().contains(search)).toList();
+          }
+          if ((q['status'] ?? '').isNotEmpty) list = list.where((b) => b['status'] == q['status']).toList();
+          if (q['mine'] == 'true') list = list.take(1).toList();
+          return jsonResponse({'count': list.length, 'next': null, 'previous': null, 'results': list});
+        }
+        final m = RegExp(r'/api/batches/(\d+)/(.*)$').firstMatch(path);
+        if (m != null) {
+          final id = int.parse(m.group(1)!);
+          final rest = m.group(2)!;
+          final b = _allBatches().firstWhere((e) => e['id'] == id, orElse: () => {});
+          if (rest.isEmpty) {
+            if (req.method == 'PATCH') {
+              final body = jsonDecode(req.body) as Map<String, dynamic>;
+              return jsonResponse({...b, ...body});
+            }
+            return jsonResponse(b);
+          }
+          if (rest == 'kpis/') {
+            return jsonResponse({
+              'kpis': {'titre': 41.5, 'yp_s': 0.42, 'yx_s': 0.11, 'productivity': 1.2, 'pct_of_theoretical': 82.5,
+                       'check_data': true, 'check_data_reasons': ['Biomass looks too low for this substrate.'], 'frozen': false},
+              'spec': {'pct_in_spec_overall': 96.4},
+            });
+          }
+          if (rest == 'readings/') {
+            if (req.method == 'POST') return jsonResponse(jsonDecode(req.body), 201);
+            return jsonResponse({'batch_id': id, 'count': noReadings ? 0 : readings.length, 'results': noReadings ? [] : readings});
+          }
+          if (rest == 'samples/') {
+            if (req.method == 'POST') {
+              final body = jsonDecode(req.body) as Map<String, dynamic>;
+              samples.add({'id': 30 + samples.length, ...body, 'biomass_value': body['biomass_g_l'], 'qc_verified': false});
+              return jsonResponse(samples.last, 201);
+            }
+            return jsonResponse({'count': samples.length, 'results': samples});
+          }
+          final ms = RegExp(r'^samples/(\d+)/(verify/)?$').firstMatch(rest);
+          if (ms != null) {
+            final sid = int.parse(ms.group(1)!);
+            final smp = samples.firstWhere((e) => e['id'] == sid);
+            if (ms.group(2) != null) {
+              smp['qc_verified'] = true;
+              smp['qc_verified_by'] = 'Q. Analyst';
+              return jsonResponse(smp);
+            }
+            if (req.method == 'DELETE') {
+              samples.removeWhere((e) => e['id'] == sid);
+              return http.Response('', 204);
+            }
+            smp.addAll(jsonDecode(req.body) as Map<String, dynamic>);
+            return jsonResponse(smp);
+          }
+          if (rest == 'report.pdf') {
+            if (reportFails) return jsonResponse({'detail': 'Report generation failed.'}, 500);
+            return http.Response.bytes([37, 80, 68, 70, 45, 49], 200, headers: {'content-type': 'application/pdf'});
+          }
+          if (rest == 'readings/import-csv/') {
+            if (!req.headers['content-type']!.startsWith('multipart/form-data')) return jsonResponse({'detail': 'bad'}, 400);
+            return jsonResponse({'created_count': 3}, 201);
+          }
+        }
+        if (path.endsWith('/alerts/unread-count/')) {
+          return jsonResponse({'unread_count': noAlerts ? 0 : alerts.where((a) => a['is_read'] != true).length});
+        }
+        final mr = RegExp(r'/alerts/(\d+)/mark-read/').firstMatch(path);
+        if (mr != null) {
+          final a = alerts.firstWhere((e) => e['id'] == int.parse(mr.group(1)!));
+          a['is_read'] = true;
+          return jsonResponse(a);
+        }
+        if (path.endsWith('/api/alerts/')) {
+          var list = noAlerts ? <Map<String, dynamic>>[] : alerts;
+          if ((q['severity'] ?? '').isNotEmpty) list = list.where((a) => a['severity'] == q['severity']).toList();
+          if (q['batch'] != null) list = list.where((a) => a['state'] == (q['state'] ?? a['state'])).toList();
+          return jsonResponse({'count': list.length, 'results': list});
+        }
+        return jsonResponse({'detail': 'Not found.'}, 404);
+      });
+
+  ApiClient api([TokenStore? store]) =>
+      ApiClient(baseUrl: 'http://test.local/', tokens: store ?? MemoryTokenStore(), client: client);
+}

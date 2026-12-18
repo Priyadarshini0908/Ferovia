@@ -1,0 +1,233 @@
+import 'package:flutter/foundation.dart';
+
+import '../api/api_client.dart';
+import '../api/file_saver.dart';
+import '../models/batch.dart';
+import '../models/phase3.dart';
+import 'samples_logic.dart';
+
+/// One batch: its data, KPIs, readings (for the charts) and open alerts, plus the actions on them.
+class BatchDetailController extends ChangeNotifier {
+  final ApiClient api;
+  final int batchId;
+  Batch? batch;
+  BatchKpis? kpis;
+  List<Reading> readings = const [];
+  List<AlertItem> alerts = const [];
+  List<Sample> samples = const [];
+  String? sampleError;
+  bool reportBusy = false;
+  bool loading = true;
+  String? error;
+  String? readingError;
+  bool busy = false;
+
+  BatchDetailController(this.api, this.batchId);
+
+  Future<void> load() async {
+    error = null;
+    if (batch == null) loading = true;
+    notifyListeners();
+    try {
+      final j = await api.get('api/batches/$batchId/', fallback: 'Failed to load batch.');
+      batch = Batch.fromJson(j as Map<String, dynamic>);
+    } on ApiException catch (e) {
+      error = e.message;
+      loading = false;
+      notifyListeners();
+      return;
+    }
+    // the rest is best effort: a missing KPI must not hide the batch
+    await Future.wait([_kpis(), _readings(), _alerts(), _samples()]);
+    loading = false;
+    notifyListeners();
+  }
+
+  Future<void> _kpis() async {
+    try {
+      kpis = BatchKpis.fromJson(await api.get('api/batches/$batchId/kpis/') as Map<String, dynamic>);
+    } catch (_) {}
+  }
+
+  Future<void> _readings() async {
+    try {
+      final j = await api.get('api/batches/$batchId/readings/') as Map<String, dynamic>;
+      readings = ((j['results'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => Reading.fromJson(e.cast<String, dynamic>()))
+          .toList()
+        ..sort((a, b) => a.timeH.compareTo(b.timeH));
+    } catch (_) {}
+  }
+
+  Future<void> _alerts() async {
+    try {
+      final j = await api.get('api/alerts/', query: {'batch': '$batchId', 'state': 'open'}) as Map<String, dynamic>;
+      alerts = ((j['results'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => AlertItem.fromJson(e.cast<String, dynamic>()))
+          .toList();
+    } catch (_) {}
+  }
+
+  Future<void> _samples() async {
+    try {
+      final j = await api.get('api/batches/$batchId/samples/') as Map<String, dynamic>;
+      samples = ((j['results'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => Sample.fromJson(e.cast<String, dynamic>()))
+          .toList()
+        ..sort((a, b) => a.timeH.compareTo(b.timeH));
+    } catch (_) {}
+  }
+
+  /// Adds (or, with [sampleId], edits) a sample. Returns true when saved; otherwise [sampleError] says why.
+  Future<bool> saveSample(Map<String, String> values, {int? sampleId}) async {
+    final check = validateSample(values, forEdit: sampleId != null);
+    if (check.error != null) {
+      sampleError = check.error;
+      notifyListeners();
+      return false;
+    }
+    busy = true;
+    sampleError = null;
+    notifyListeners();
+    try {
+      if (sampleId == null) {
+        await api.post('api/batches/$batchId/samples/', body: check.body, fallback: 'Could not add the sample.');
+      } else {
+        await api.patch('api/batches/$batchId/samples/$sampleId/', body: check.body, fallback: 'Could not save the sample.');
+      }
+      await load();
+      return true;
+    } on ApiException catch (e) {
+      sampleError = e.message;
+      return false;
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<String?> deleteSample(int id) async {
+    try {
+      await api.delete('api/batches/$batchId/samples/$id/', fallback: 'Could not delete the sample.');
+      await load();
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    }
+  }
+
+  /// QC sign-off of one sample (needs qc.verify). Returns an error text or null.
+  Future<String?> verifySample(int id) async {
+    try {
+      await api.post('api/batches/$batchId/samples/$id/verify/', fallback: 'Could not verify the sample.');
+      await load();
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    }
+  }
+
+  /// "Ferovia_<batch_code>_report.pdf": only letters, digits, dot, dash and underscore survive (the code is user text).
+  static String reportFileName(String batchCode) {
+    final safe = batchCode.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '_').replaceAll(RegExp(r'^_+|_+$'), '');
+    return 'Ferovia_${safe.isEmpty ? 'batch' : safe}_report.pdf';
+  }
+
+  /// Downloads the PDF report and lets the user save it. Returns a message (and whether it is an error).
+  Future<(String, bool)> downloadReport(FileSaver saver) async {
+    reportBusy = true;
+    notifyListeners();
+    try {
+      final bytes = await api.getBytes('api/batches/$batchId/report.pdf', fallback: 'Could not create the report.');
+      final where = await saver.save(reportFileName(batch?.batchCode ?? ''), bytes);
+      return where == null ? ('Report not saved.', true) : ('Report saved.', false);
+    } on ApiException catch (e) {
+      return (e.message, true);
+    } finally {
+      reportBusy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Checks one manual reading the same way the Kotlin app does. Returns an error text, or null when fine.
+  static String? validateReading(Map<String, String> v) {
+    const ranges = {
+      'time_h': (0.0, 5000.0, 'Time (h)'),
+      'temperature_c': (-10.0, 120.0, 'Temperature'),
+      'ph': (0.0, 14.0, 'pH'),
+      'do_pct': (0.0, 100.0, 'Dissolved oxygen'),
+    };
+    for (final e in ranges.entries) {
+      final raw = (v[e.key] ?? '').trim().replaceAll(',', '.');
+      final n = double.tryParse(raw);
+      if (n == null) return '${e.value.$3} must be a number.';
+      if (n < e.value.$1 || n > e.value.$2) {
+        return '${e.value.$3} must be between ${e.value.$1.toStringAsFixed(0)} and ${e.value.$2.toStringAsFixed(0)}.';
+      }
+    }
+    return null;
+  }
+
+  Future<bool> addReading(Map<String, String> v) async {
+    final problem = validateReading(v);
+    if (problem != null) {
+      readingError = problem;
+      notifyListeners();
+      return false;
+    }
+    double n(String k) => double.parse(v[k]!.trim().replaceAll(',', '.'));
+    busy = true;
+    readingError = null;
+    notifyListeners();
+    try {
+      await api.post('api/batches/$batchId/readings/',
+          body: {'time_h': n('time_h'), 'temperature_c': n('temperature_c'), 'ph': n('ph'), 'do_pct': n('do_pct')},
+          fallback: 'Could not add the reading.');
+      await load();
+      return true;
+    } on ApiException catch (e) {
+      readingError = e.message;
+      return false;
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Returns how many rows were imported, or throws [ApiException].
+  Future<int> importReadingsCsv(List<int> bytes, String filename) async {
+    busy = true;
+    readingError = null;
+    notifyListeners();
+    try {
+      final j = await api.postFile('api/batches/$batchId/readings/import-csv/', bytes, filename,
+          fallback: 'Could not import the CSV file.');
+      await load();
+      return ((j as Map?)?['created_count'] as num?)?.toInt() ?? 0;
+    } on ApiException catch (e) {
+      readingError = e.message;
+      rethrow;
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<String?> setStatus(String status) async {
+    busy = true;
+    notifyListeners();
+    try {
+      await api.patch('api/batches/$batchId/', body: {'status': status}, fallback: 'Could not change the status.');
+      await load();
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+}

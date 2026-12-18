@@ -1,0 +1,426 @@
+import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../api/api_client.dart';
+import '../api/csv_picker.dart';
+import '../api/file_saver.dart';
+import '../models/batch.dart';
+import '../policy/role_policy.dart';
+import '../state/auth_controller.dart';
+import '../state/batch_detail_controller.dart';
+import '../state/sync_controller.dart';
+import '../theme.dart';
+import '../widgets/charts.dart';
+import '../widgets/common.dart';
+import '../widgets/samples_section.dart';
+import 'batch_form_screen.dart';
+
+/// Opens a batch. A pushed page is not below the home screen's providers, so the sync controller is handed over here.
+Future<void> openBatch(BuildContext context, int batchId) {
+  final sync = context.read<SyncController>();
+  return Navigator.of(context).push(MaterialPageRoute(
+    builder: (_) => ChangeNotifierProvider<SyncController>.value(value: sync, child: BatchDetailScreen(batchId: batchId)),
+  ));
+}
+
+class BatchDetailScreen extends StatelessWidget {
+  final int batchId;
+  const BatchDetailScreen({super.key, required this.batchId});
+
+  @override
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (c) => BatchDetailController(c.read<ApiClient>(), batchId)..load(),
+      child: const _DetailBody(),
+    );
+  }
+}
+
+class _DetailBody extends StatefulWidget {
+  const _DetailBody();
+  @override
+  State<_DetailBody> createState() => _DetailBodyState();
+}
+
+class _DetailBodyState extends State<_DetailBody> {
+  late final SyncController _sync;
+  final _vals = {for (final k in ['time_h', 'temperature_c', 'ph', 'do_pct']) k: TextEditingController()};
+
+  @override
+  void initState() {
+    super.initState();
+    _sync = context.read<SyncController>()..addOnChange(_onSync);
+  }
+
+  void _onSync() {
+    if (mounted) context.read<BatchDetailController>().load();
+  }
+
+  @override
+  void dispose() {
+    _sync.removeOnChange(_onSync);
+    for (final c in _vals.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _addReading() async {
+    final c = context.read<BatchDetailController>();
+    final ok = await c.addReading({for (final e in _vals.entries) e.key: e.value.text});
+    if (ok && mounted) {
+      for (final t in _vals.values) {
+        t.clear();
+      }
+      showMessage(context, 'Reading added.');
+    }
+  }
+
+  Future<void> _importCsv() async {
+    final c = context.read<BatchDetailController>();
+    final picked = await context.read<CsvPicker>().pick();
+    if (picked == null) return;
+    try {
+      final n = await c.importReadingsCsv(picked.bytes, picked.name);
+      if (mounted) showMessage(context, 'Imported $n reading${n == 1 ? '' : 's'}.');
+    } on ApiException catch (e) {
+      if (mounted) showMessage(context, e.message, error: true);
+    }
+  }
+
+  Future<void> _setStatus(String status, {bool confirm = false}) async {
+    final c = context.read<BatchDetailController>();
+    if (confirm) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (d) => AlertDialog(
+          key: const Key('batch_detail_abort_dialog'),
+          title: const Text('Abort this batch?'),
+          content: const Text('An aborted batch cannot be started again.'),
+          actions: [
+            TextButton(key: const Key('batch_detail_abort_cancel_btn'), onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
+            TextButton(
+                key: const Key('batch_detail_abort_confirm_btn'),
+                onPressed: () => Navigator.pop(d, true),
+                child: const Text('Abort batch', style: TextStyle(color: statusCritical))),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    final err = await c.setStatus(status);
+    if (mounted) showMessage(context, err ?? 'Status is now $status.', error: err != null);
+  }
+
+  Future<void> _report() async {
+    final c = context.read<BatchDetailController>();
+    final (msg, isErr) = await c.downloadReport(context.read<FileSaver>());
+    if (mounted) showMessage(context, msg, error: isErr);
+  }
+
+  Future<void> _edit() async {
+    final c = context.read<BatchDetailController>();
+    final saved = await Navigator.of(context).push<Batch>(MaterialPageRoute(builder: (_) => BatchFormScreen(batch: c.batch)));
+    if (saved != null && mounted) c.load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.watch<BatchDetailController>();
+    final perms = context.watch<AuthController>().permissions;
+    final fx = context.fx;
+    final b = c.batch;
+    return Scaffold(
+      appBar: AppBar(
+        leading: tagged('batch_detail_back_btn', BackButton(onPressed: () => Navigator.of(context).maybePop())),
+        title: tagged('batch_detail_code_text', Text(b?.batchCode ?? 'Batch')),
+        actions: const [ThemeToggle()],
+      ),
+      body: RefreshIndicator(
+        color: fx.accent,
+        backgroundColor: fx.surface,
+        onRefresh: c.load,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+          children: [
+            if (b == null)
+              LoadState(loading: c.loading, error: c.error, prefix: 'batch_detail', onRetry: c.load)
+            else ...[
+              _Header(batch: b),
+              const SizedBox(height: 14),
+              _ParamGrid(batch: b),
+              if (c.kpis != null) ...[const SectionTitle('Yield and quality', 'batch_detail_kpi_title_text'), _KpiPanel(k: c.kpis!)],
+              const SectionTitle('Readings', 'batch_detail_charts_title_text'),
+              _Charts(readings: c.readings),
+              if (RolePolicy.canAddReadings(perms, b.status)) _ReadingForm(vals: _vals, onAdd: _addReading, onImport: _importCsv, ctrl: c),
+              SamplesSection(ctrl: c, perms: perms, status: b.status),
+              const SectionTitle('Open alerts', 'batch_detail_alerts_title_text'),
+              if (c.alerts.isEmpty)
+                const EmptyState(icon: Icons.verified_outlined, message: 'No open alerts for this batch.', tag: 'batch_detail_alerts_empty')
+              else
+                for (final a in c.alerts)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: AppCard(
+                      accent: severityColor(a.severity),
+                      tag: 'batch_detail_alert_${a.id}_card',
+                      label: a.title,
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Row(children: [
+                          Expanded(child: Text(a.title, style: const TextStyle(fontWeight: FontWeight.w600))),
+                          PillChip(a.severity.toUpperCase(), color: severityColor(a.severity)),
+                        ]),
+                        if (a.message.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(a.message, style: TextStyle(fontSize: 13, color: fx.textSecondary))),
+                        if (a.occurrences > 1) tagged('batch_detail_alert_${a.id}_count_text', Text('seen ${a.occurrences}×', style: TextStyle(fontSize: 12, color: fx.textMuted))),
+                      ]),
+                    ),
+                  ),
+              _Actions(batch: b, perms: perms, busy: c.busy, onStatus: _setStatus, onReport: _report, onEdit: _edit, reportBusy: c.reportBusy),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  final Batch batch;
+  const _Header({required this.batch});
+  @override
+  Widget build(BuildContext context) {
+    final fx = context.fx;
+    final col = statusColor(batch.status);
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [col.withValues(alpha: fx.dark ? 0.40 : 0.22), fx.surface],
+        ),
+        border: Border.all(color: col.withValues(alpha: 0.5)),
+        boxShadow: [BoxShadow(color: fx.shadow, blurRadius: 20, offset: const Offset(0, 8))],
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: tagged('batch_detail_name_text', Text(batch.name, style: Theme.of(context).textTheme.titleLarge))),
+          StatusChip(batch.status, tag: 'batch_detail_status_text'),
+        ]),
+        const SizedBox(height: 6),
+        tagged('batch_detail_organism_text', Text('Organism: ${batch.organism}', style: TextStyle(color: fx.textSecondary))),
+        if (batch.substrateName.isNotEmpty) Text('Substrate: ${batch.substrateName}', style: TextStyle(color: fx.textSecondary, fontSize: 13)),
+        if (batch.phase != null && batch.phase!.isNotEmpty)
+          tagged('batch_detail_phase_text', Text('Phase: ${batch.phase}', style: TextStyle(color: fx.textMuted, fontSize: 12))),
+        if (batch.notes.isNotEmpty)
+          tagged('batch_detail_notes_text', Padding(padding: const EdgeInsets.only(top: 6), child: Text(batch.notes, style: TextStyle(color: fx.textMuted, fontSize: 12)))),
+      ]),
+    );
+  }
+}
+
+/// Current vs target tiles: green when close, amber a bit off, red far off.
+class _ParamGrid extends StatelessWidget {
+  final Batch batch;
+  const _ParamGrid({required this.batch});
+
+  static Color _tone(double diff, double warn, double bad) => diff >= bad ? statusCritical : diff >= warn ? statusWarning : statusSuccess;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = batch;
+    final t = _tone((b.currentTemperature - b.targetTemperature).abs(), 0.5, 1.5);
+    final p = _tone((b.currentPh - b.targetPh).abs(), 0.2, 0.5);
+    final doTone = b.dissolvedOxygen >= 30 ? statusSuccess : b.dissolvedOxygen >= 15 ? statusWarning : statusCritical;
+    Widget tile(String tag, String label, String value, String sub, Color color, IconData icon) => Expanded(
+          child: tagged(
+            tag,
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: context.fx.card(accent: color),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [Icon(icon, size: 16, color: color), const SizedBox(width: 6), Text(label, style: TextStyle(fontSize: 11, color: context.fx.textSecondary))]),
+                const SizedBox(height: 6),
+                Text(value, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: context.fx.text)),
+                Text(sub, style: TextStyle(fontSize: 11, color: context.fx.textMuted)),
+              ]),
+            ),
+            label: '$label $value $sub',
+            container: true,
+          ),
+        );
+    return Column(children: [
+      Row(children: [
+        tile('batch_detail_temp_text', 'Temperature', '${b.currentTemperature.toStringAsFixed(1)} °C', 'target ${b.targetTemperature.toStringAsFixed(1)}', t, Icons.thermostat),
+        const SizedBox(width: 10),
+        tile('batch_detail_ph_text', 'pH', b.currentPh.toStringAsFixed(2), 'target ${b.targetPh.toStringAsFixed(2)}', p, Icons.water_drop_outlined),
+        const SizedBox(width: 10),
+        tile('batch_detail_do_text', 'Dissolved O₂', '${b.dissolvedOxygen.toStringAsFixed(0)} %', 'oxygen', doTone, Icons.bubble_chart_outlined),
+      ]),
+      const SizedBox(height: 10),
+      Row(children: [
+        tile('batch_detail_volume_text', 'Volume', '${b.volumeLiters.toStringAsFixed(0)} L', 'working volume', skySecondary, Icons.science_outlined),
+        const SizedBox(width: 10),
+        tile('batch_detail_metrics_text', 'Biomass', '${b.biomassConcentration.toStringAsFixed(1)} g/L', 'substrate ${b.substrateConcentration.toStringAsFixed(1)}', violetAccent, Icons.grass),
+        const SizedBox(width: 10),
+        tile('batch_detail_science_text', 'Product', '${b.productYield.toStringAsFixed(1)} g/L', 'yield', amberAccent, Icons.local_drink_outlined),
+      ]),
+    ]);
+  }
+}
+
+class _KpiPanel extends StatelessWidget {
+  final BatchKpis k;
+  const _KpiPanel({required this.k});
+  @override
+  Widget build(BuildContext context) {
+    final fx = context.fx;
+    final rows = <(String, String)>[
+      ('Titre (g/L)', fmt(k.titre, 2)),
+      ('Yp/s (g/g)', fmt(k.ypS, 3)),
+      ('Yx/s (g/g)', fmt(k.yxS, 3)),
+      ('Productivity (g/L/h)', fmt(k.productivity, 3)),
+      ('% of theoretical', fmt(k.pctOfTheoretical, 1)),
+      ('Time in spec (%)', fmt(k.pctInSpec, 1)),
+      ('Max μ (1/h)', fmt(k.maxMu, 3)),
+      ('Doubling time (h)', fmt(k.doublingTimeH, 2)),
+    ];
+    return AppCard(
+      tag: 'batch_detail_kpi_panel',
+      label: 'Batch KPIs',
+      child: Column(children: [
+        if (k.checkData)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: tagged(
+              'batch_detail_check_data_banner',
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: statusWarning.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12), border: Border.all(color: statusWarning)),
+                child: Row(children: [
+                  const Icon(Icons.warning_amber_rounded, color: statusWarning, size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(k.checkDataReasons.isEmpty ? 'Check the data: some values look inconsistent.' : k.checkDataReasons.first, style: const TextStyle(fontSize: 12, color: statusWarning))),
+                ]),
+              ),
+            ),
+          ),
+        Wrap(runSpacing: 10, children: [
+          for (final r in rows)
+            FractionallySizedBox(
+              widthFactor: 0.5,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(r.$1, style: TextStyle(fontSize: 11, color: fx.textMuted)),
+                Text(r.$2, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: fx.text)),
+              ]),
+            ),
+        ]),
+        if (k.frozen) Padding(padding: const EdgeInsets.only(top: 10), child: Row(children: [Icon(Icons.lock_outline, size: 14, color: fx.textMuted), const SizedBox(width: 4), Text('Final values (batch completed)', style: TextStyle(fontSize: 11, color: fx.textMuted))])),
+      ]),
+    );
+  }
+}
+
+class _Charts extends StatelessWidget {
+  final List<Reading> readings;
+  const _Charts({required this.readings});
+  @override
+  Widget build(BuildContext context) {
+    if (readings.isEmpty) {
+      return const EmptyState(
+        icon: Icons.show_chart,
+        message: 'No readings yet.',
+        hint: 'Add a reading or import a CSV file and the charts will appear.',
+        tag: 'batch_detail_readings_empty',
+      );
+    }
+    List<FlSpot> s(double Function(Reading) f) => [for (final r in readings) FlSpot(r.timeH, f(r))];
+    return Column(children: [
+      FeroviaXYChart(tag: 'batch_detail_temp_chart', names: const ['Temperature °C'], colors: const [coralAccent], series: [s((r) => r.temperatureC)]),
+      const SizedBox(height: 10),
+      FeroviaXYChart(tag: 'batch_detail_ph_chart', names: const ['pH'], colors: const [violetAccent], series: [s((r) => r.ph)]),
+      const SizedBox(height: 10),
+      FeroviaXYChart(tag: 'batch_detail_do_chart', names: const ['Dissolved oxygen %'], colors: const [tealPrimary], series: [s((r) => r.doPct)]),
+      const SizedBox(height: 4),
+      LegendText('${readings.length} reading${readings.length == 1 ? '' : 's'} · time in hours', tag: 'batch_detail_readings_count_text'),
+    ]);
+  }
+}
+
+class _ReadingForm extends StatelessWidget {
+  final Map<String, TextEditingController> vals;
+  final VoidCallback onAdd, onImport;
+  final BatchDetailController ctrl;
+  const _ReadingForm({required this.vals, required this.onAdd, required this.onImport, required this.ctrl});
+
+  @override
+  Widget build(BuildContext context) {
+    const labels = {'time_h': 'Time (h)', 'temperature_c': 'Temperature (°C)', 'ph': 'pH', 'do_pct': 'Dissolved oxygen (%)'};
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: AppCard(
+        tag: 'batch_detail_reading_form',
+        label: 'Add a reading',
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Add a reading', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 10),
+          if (ctrl.readingError != null) ...[ErrorBanner(ctrl.readingError!, tag: 'batch_detail_reading_error_banner'), const SizedBox(height: 10)],
+          for (final e in labels.entries) ...[
+            FeroviaTextField(
+              controller: vals[e.key]!,
+              label: e.value,
+              tag: 'batch_detail_reading_${e.key}_input',
+              keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+            ),
+            const SizedBox(height: 10),
+          ],
+          PrimaryButton(text: 'Add reading', tag: 'batch_detail_reading_add_btn', icon: Icons.add, loading: ctrl.busy, onPressed: onAdd),
+          const SizedBox(height: 10),
+          SecondaryButton(text: 'Import CSV', tag: 'batch_detail_reading_import_btn', icon: Icons.upload_file, onPressed: ctrl.busy ? null : onImport),
+          const SizedBox(height: 6),
+          const LegendText('CSV columns: time_h, temperature_c, ph, do_pct (all rows are checked first; one bad row rejects the file).', tag: 'batch_detail_reading_csv_hint'),
+        ]),
+      ),
+    );
+  }
+}
+
+class _Actions extends StatelessWidget {
+  final Batch batch;
+  final Set<String> perms;
+  final bool busy;
+  final Future<void> Function(String status, {bool confirm}) onStatus;
+  final VoidCallback onReport, onEdit;
+  final bool reportBusy;
+  const _Actions({required this.batch, required this.perms, required this.busy, required this.onStatus, required this.onReport, required this.onEdit, required this.reportBusy});
+  @override
+  Widget build(BuildContext context) {
+    final s = batch.status;
+    final buttons = <Widget>[
+      if (RolePolicy.canDownloadReport(perms))
+        reportBusy
+            ? const Center(key: Key('batch_detail_report_progress'), child: Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator()))
+            : SecondaryButton(text: 'Download PDF report', tag: 'batch_detail_report_btn', icon: Icons.picture_as_pdf_outlined, onPressed: onReport),
+      if (RolePolicy.canEditBatch(perms))
+        SecondaryButton(text: 'Edit batch', tag: 'batch_detail_edit_btn', icon: Icons.edit_outlined, onPressed: onEdit),
+      if (RolePolicy.canStart(perms, s))
+        SecondaryButton(text: s == 'paused' ? 'Resume' : 'Start', tag: 'batch_detail_start_btn', icon: Icons.play_arrow, onPressed: busy ? null : () => onStatus('active')),
+      if (RolePolicy.canPause(perms, s))
+        SecondaryButton(text: 'Pause', tag: 'batch_detail_pause_btn', icon: Icons.pause, onPressed: busy ? null : () => onStatus('paused')),
+      if (RolePolicy.canComplete(perms, s))
+        SecondaryButton(text: 'Complete', tag: 'batch_detail_complete_btn', icon: Icons.check_circle_outline, onPressed: busy ? null : () => onStatus('completed')),
+      if (RolePolicy.canReopen(perms, s))
+        SecondaryButton(text: 'Reopen', tag: 'batch_detail_reopen_btn', icon: Icons.lock_open, onPressed: busy ? null : () => onStatus('active')),
+      if (RolePolicy.canAbort(perms, s))
+        SecondaryButton(text: 'Abort', tag: 'batch_detail_abort_btn', icon: Icons.cancel_outlined, color: statusCritical, onPressed: busy ? null : () => onStatus('aborted', confirm: true)),
+    ];
+    if (buttons.isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const SectionTitle('Actions', 'batch_detail_actions_title_text'),
+      for (final b in buttons) Padding(padding: const EdgeInsets.only(bottom: 10), child: b),
+    ]);
+  }
+}
