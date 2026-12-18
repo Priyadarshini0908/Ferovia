@@ -1,0 +1,319 @@
+{
+  "version": "1.0",
+  "trained_at": "2026-12-18T16:53:57+00:00",
+  "seed": 20261218,
+  "n_simulated": 4000,
+  "split": {
+    "train": 2800,
+    "calibration": 600,
+    "test": 600
+  },
+  "noise": {
+    "strain_sigma_lognormal": 0.25,
+    "input_noise": {
+      "s0": 0.03,
+      "x0": 0.05,
+      "temperature": 0.3
+    },
+    "target_noise_relative": 0.05
+  },
+  "versions": {
+    "scikit_learn": "1.10.0",
+    "numpy": "2.5.5"
+  },
+  "holdout": {
+    "titre": {
+      "vs_noisy_test_labels": {
+        "r2": 0.9005,
+        "mae": 5.3159,
+        "rmse": 13.6709
+      },
+      "vs_noise_free_simulator": {
+        "r2": 0.896,
+        "mae": 5.1715,
+        "rmse": 14.1154
+      },
+      "baseline_mean_predictor": {
+        "r2": -0.0003,
+        "mae": 28.8315,
+        "rmse": 43.3534
+      },
+      "baseline_ridge_regression": {
+        "r2": 0.7274,
+        "mae": 13.7772,
+        "rmse": 22.6303
+      },
+      "test_label_mean": 25.39,
+      "test_label_std": 43.346
+    },
+    "yp_s": {
+      "vs_noisy_test_labels": {
+        "r2": 0.9645,
+        "mae": 0.0516,
+        "rmse": 0.1177
+      },
+      "vs_noise_free_simulator": {
+        "r2": 0.9675,
+        "mae": 0.0463,
+        "rmse": 0.1121
+      },
+      "baseline_mean_predictor": {
+        "r2": -0.0001,
+        "mae": 0.4374,
+        "rmse": 0.6247
+      },
+      "baseline_ridge_regression": {
+        "r2": 0.8669,
+        "mae": 0.1328,
+        "rmse": 0.2279
+      },
+      "test_label_mean": 0.44,
+      "test_label_std": 0.625
+    }
+  },
+  "leave_one_organism_out": {
+    "titre": {
+      "r2_per_fold": [
+        0.6988,
+        0.2803,
+        -0.2107,
+        0.6112,
+        -0.4835,
+        -5.6335
+      ],
+      "r2_mean": -0.7896,
+      "mae_mean": 15.5619,
+      "rmse_mean": 19.7421
+    },
+    "yp_s": {
+      "r2_per_fold": [
+        0.5017,
+        -2.3237,
+        -3.047,
+        0.4114,
+        -1.8782,
+        -22.9999
+      ],
+      "r2_mean": -4.8893,
+      "mae_mean": 0.2562,
+      "rmse_mean": 0.3001
+    }
+  },
+  "anomaly": {
+    "model": "IsolationForest(200 trees) on [log(titre obs/pred), log(Yp/s obs/pred), temperature position]",
+    "trained_on_healthy_runs": 600,
+    "threshold_decision_function": -0.0691,
+    "target_false_positive_rate": 0.05,
+    "false_positive_rate_on_healthy_test": 0.065,
+    "synthetic_fault_detection_rate": {
+      "growth_stalled (mu_max x0.3: contamination, inhibition)": {
+        "n": 578,
+        "detected": 0.355
+      },
+      "product_failure (product formation x0.25)": {
+        "n": 600,
+        "detected": 1.0
+      },
+      "substrate_error (start substrate mis-recorded x1.8; sim runs with real one)": {
+        "n": 600,
+        "detected": 0.073
+      },
+      "wasteful_metabolism (biomass yield x0.4)": {
+        "n": 600,
+        "detected": 0.897
+      },
+      "severe_cold_or_heat (T moved to t_min+2 C / t_max-1 C)": {
+        "n": 475,
+        "detected": 0.68
+      },
+      "mild_drift (mu_max x0.8, product x0.85)": {
+        "n": 598,
+        "detected": 0.087
+      }
+    },
+    "caveat": "faults are injected into the simulator, so this measures sensitivity to those fault types only; no real contaminated batch was available"
+  },
+  "real_batches_external_check": {
+    "n_batches": 16,
+    "batches": [
+      {
+        "batch": "GOLD-BSU-B",
+        "status": "completed",
+        "titre_obs": 2.344,
+        "titre_pred": 1.67,
+        "yp_s_obs": 0.1001,
+        "yp_s_pred": 0.0668,
+        "flagged_unusual": false
+      },
+      {
+        "batch": "GOLD-BSU-A",
+        "status": "completed",
+        "titre_obs": 2.388,
+        "titre_pred": 1.645,
+        "yp_s_obs": 0.1014,
+        "yp_s_pred": 0.0668,
+        "flagged_unusual": false
+      },
+      {
+        "batch": "GOLD-LPL-B",
+        "status": "completed",
+        "titre_obs": 28.985,
+        "titre_pred": 60.655,
+        "yp_s_obs": 0.8907,
+        "yp_s_pred": 1.4181,
+        "flagged_unusual": false
+      },
+      {
+        "batch": "GOLD-LPL-A",
+        "status": "completed",
+        "titre_obs": 30.148,
+        "titre_pred": 61.396,
+        "yp_s_obs": 0.8862,
+        "yp_s_pred": 1.4146,
+        "flagged_unusual": false
+      },
+      {
+        "batch": "GOLD-ANI-B",
+        "status": "completed",
+        "titre_obs": 42.716,
+        "titre_pred": 7.059,
+        "yp_s_obs": 0.7037,
+        "yp_s_pred": 0.259,
+        "flagged_unusual": true
+      },
+      {
+        "batch": "GOLD-ANI-A",
+        "status": "completed",
+        "titre_obs": 44.206,
+        "titre_pred": 7.099,
+        "yp_s_obs": 0.6956,
+        "yp_s_pred": 0.259,
+        "flagged_unusual": true
+      },
+      {
+        "batch": "GOLD-ECO-B",
+        "status": "completed",
+        "titre_obs": 9.869,
+        "titre_pred": 1.812,
+        "yp_s_obs": 0.2555,
+        "yp_s_pred": 0.0445,
+        "flagged_unusual": true
+      },
+      {
+        "batch": "GOLD-ECO-A",
+        "status": "completed",
+        "titre_obs": 9.936,
+        "titre_pred": 1.812,
+        "yp_s_obs": 0.2496,
+        "yp_s_pred": 0.0445,
+        "flagged_unusual": true
+      },
+      {
+        "batch": "GOLD-SCE-B",
+        "status": "completed",
+        "titre_obs": 19.277,
+        "titre_pred": 23.273,
+        "yp_s_obs": 0.4446,
+        "yp_s_pred": 0.4747,
+        "flagged_unusual": false
+      },
+      {
+        "batch": "GOLD-SCE-A",
+        "status": "completed",
+        "titre_obs": 19.935,
+        "titre_pred": 23.273,
+        "yp_s_obs": 0.4399,
+        "yp_s_pred": 0.4747,
+        "flagged_unusual": false
+      },
+      {
+        "batch": "FERM-2026-008",
+        "status": "active",
+        "titre_obs": 4.613,
+        "titre_pred": 18.515,
+        "yp_s_obs": 0.2332,
+        "yp_s_pred": 0.4528,
+        "flagged_unusual": true
+      },
+      {
+        "batch": "FERM-2026-007",
+        "status": "aborted",
+        "titre_obs": 1.075,
+        "titre_pred": 1.683,
+        "yp_s_obs": 0.1049,
+        "yp_s_pred": 0.0668,
+        "flagged_unusual": false
+      },
+      {
+        "batch": "FERM-2026-004",
+        "status": "completed",
+        "titre_obs": 30.012,
+        "titre_pred": 60.655,
+        "yp_s_obs": 0.8922,
+        "yp_s_pred": 1.4181,
+        "flagged_unusual": false
+      },
+      {
+        "batch": "FERM-2026-003",
+        "status": "completed",
+        "titre_obs": 42.8,
+        "titre_pred": 7.059,
+        "yp_s_obs": 0.7015,
+        "yp_s_pred": 0.259,
+        "flagged_unusual": true
+      },
+      {
+        "batch": "FERM-2026-002",
+        "status": "active",
+        "titre_obs": 3.654,
+        "titre_pred": 1.539,
+        "yp_s_obs": 0.1716,
+        "yp_s_pred": 0.0371,
+        "flagged_unusual": true
+      },
+      {
+        "batch": "FERM-2026-001",
+        "status": "active",
+        "titre_obs": 17.388,
+        "titre_pred": 21.534,
+        "yp_s_obs": 0.4105,
+        "yp_s_pred": 0.4652,
+        "flagged_unusual": false
+      }
+    ],
+    "note": "model trained on simulated data only for this check. The app's seeded batches are SYNTHETIC demo curves (backend/batches/seed_series.py), not plant measurements.",
+    "titre": {
+      "r2": -1.0085,
+      "mae": 15.4856,
+      "rmse": 21.2405
+    },
+    "yp_s": {
+      "r2": -0.1836,
+      "mae": 0.2438,
+      "rmse": 0.3142
+    }
+  },
+  "final_fit": {
+    "rows_total": 4016,
+    "rows_real": 16,
+    "importance": {
+      "titre": {
+        "beta": 0.281,
+        "t_min": 0.244,
+        "s0": 0.189,
+        "alpha": 0.134,
+        "duration_h": 0.064,
+        "y_xs": 0.06
+      },
+      "yp_s": {
+        "t_min": 0.366,
+        "beta": 0.317,
+        "alpha": 0.172,
+        "y_xs": 0.081,
+        "duration_h": 0.044,
+        "x0": 0.005
+      }
+    }
+  },
+  "serving_note": "The served regressors are the ones trained on 70 % of the simulated data (the same forests the hold-out numbers, the anomaly detector and its threshold were computed with). The real batches enter the final-fit importance check above and the external check; they are not mixed into the served forests, because with 16 completed batches against thousands of simulated ones they would not change the model and would invalidate the anomaly calibration."
+}

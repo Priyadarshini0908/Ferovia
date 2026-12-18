@@ -2,6 +2,7 @@
 
 from django.urls import path
 
+from .ml_views import MlPredictView
 from .views import (
     AfieEvaluateBatchView,
     AfieEvaluateView,
@@ -24,6 +25,7 @@ urlpatterns = [
     path("afie/rules/", AfieRulesView.as_view(), name="afie-rules"),
     path("afie/evaluate-batch/<int:pk>/", AfieEvaluateBatchView.as_view(), name="afie-evaluate-batch"),
     path("afie/evaluate/", AfieEvaluateView.as_view(), name="afie-evaluate"),
+    path("ml/predict/", MlPredictView.as_view(), name="ml-predict"),
     path("ai/recommend/", AiRecommendView.as_view(), name="ai-recommend"),
     path("alerts/", AlertListView.as_view(), name="alert-list"),
     path("alerts/unread-count/", AlertUnreadCountView.as_view(), name="alert-unread-count"),
