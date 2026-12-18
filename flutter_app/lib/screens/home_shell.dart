@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../policy/role_policy.dart';
 import '../state/alerts_controller.dart';
 import '../state/auth_controller.dart';
+import '../state/prefs_controller.dart';
 import '../state/sync_controller.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -51,7 +52,12 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
       ..addOnChange(_onSync);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      context.read<AlertsController>().refreshUnread();
+      final alerts = context.read<AlertsController>();
+      alerts.onNewAlerts = (n) {
+        if (!mounted || !context.read<PrefsController>().alertPopups) return;
+        showMessage(context, n == 1 ? 'A new alert came in.' : '$n new alerts came in.', error: true);
+      };
+      alerts.refreshUnread();
       context.read<AuthController>().refreshProfile();
     });
   }

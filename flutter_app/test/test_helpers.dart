@@ -52,6 +52,8 @@ Map<String, dynamic> analyticsJson() => {
       ],
     };
 
+const tinyPng = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
 http.Response jsonResponse(Object body, [int status = 200]) =>
     http.Response(jsonEncode(body), status, headers: {'content-type': 'application/json'});
 
@@ -80,6 +82,24 @@ class FakeBackend {
   bool noAlerts = false;
   bool noReadings = false;
   bool reportFails = false;
+  List<Map<String, dynamic>> certs = [
+    {'id': 1, 'user': 7, 'kind': 'training', 'name': 'Aseptic technique', 'issuer': 'QA dept', 'valid_until': '2099-01-01', 'days_left': 5000, 'expired': false, 'state': 'valid'},
+    {'id': 2, 'user': 7, 'kind': 'certification', 'name': 'Autoclave licence', 'issuer': 'Safety', 'valid_until': '2020-01-01', 'days_left': -2000, 'expired': true, 'state': 'expired'},
+  ];
+  List<Map<String, dynamic>> activityRows = [
+    {'id': 1, 'action': 'report_generated', 'text': 'Generated the report of B-100', 'at': '2026-12-18T10:00:00Z'},
+  ];
+  Map<String, dynamic>? signature; // {'image': dataUrl}
+  String? lastSignatureBody;
+  int signatureStatus = 200;
+  List<Map<String, dynamic>> accounts = [
+    {'id': 7, 'email': 'eng@example.com', 'full_name': 'Eng Ineer', 'role': 'admin', 'designation': '', 'designation_id': null, 'employee_id': 'E-7', 'is_active': true},
+    {'id': 8, 'email': 'op@example.com', 'full_name': 'Op Erator', 'role': 'employee', 'designation': 'Process Operator', 'designation_id': 2, 'employee_id': '', 'is_active': true},
+  ];
+  List<Map<String, dynamic>> designationRows = [
+    {'id': 1, 'name': 'QC Analyst', 'permissions': ['batch.view', 'qc.verify']},
+    {'id': 2, 'name': 'Process Operator', 'permissions': ['batch.view', 'batch.operate']},
+  ];
   List<Map<String, dynamic>> samples = [
     {'id': 21, 'time_h': 0, 'biomass_g_l': 1.0, 'biomass_value': 1.0, 'substrate_g_l': 25, 'product_g_l': 0, 'qc_verified': false},
     {'id': 22, 'time_h': 6, 'biomass_g_l': 3.2, 'biomass_value': 3.2, 'substrate_g_l': 15, 'product_g_l': 4, 'qc_verified': true, 'qc_verified_by': 'Q. Analyst'},
@@ -108,6 +128,74 @@ class FakeBackend {
           return jsonResponse({'user': {...user, 'must_change_password': mustChange}, 'access': 'acc1', 'refresh': 'ref1'});
         }
         if (path.endsWith('/auth/profile/')) return jsonResponse({...user, 'must_change_password': false});
+        if (path.endsWith('/auth/certifications/')) {
+          if (req.method == 'POST') {
+            final body = jsonDecode(req.body) as Map<String, dynamic>;
+            if ((body['name'] as String?)?.isEmpty ?? true) return jsonResponse({'name': ['This field may not be blank.']}, 400);
+            certs.add({'id': 50 + certs.length, ...body, 'expired': false, 'state': 'valid'});
+            return jsonResponse(certs.last, 201);
+          }
+          return jsonResponse({'count': certs.length, 'results': certs});
+        }
+        final mc = RegExp(r'/auth/certifications/(\d+)/').firstMatch(path);
+        if (mc != null && req.method == 'DELETE') {
+          certs.removeWhere((c) => c['id'] == int.parse(mc.group(1)!));
+          return http.Response('', 204);
+        }
+        if (path.endsWith('/auth/activity/')) return jsonResponse({'count': activityRows.length, 'results': activityRows});
+        if (path.endsWith('/auth/stats/')) {
+          return jsonResponse({'batches': 3, 'samples': 5, 'samples_verified': 2, 'alerts_handled': 4, 'reports': 6, 'since': '2026-12-01T00:00:00Z'});
+        }
+        if (path.endsWith('/auth/signature/')) {
+          if (req.method == 'PUT') {
+            if (signatureStatus != 200) return jsonResponse({'image': ['The signature must be a PNG image.']}, 400);
+            lastSignatureBody = req.body;
+            signature = {'image': (jsonDecode(req.body) as Map<String, dynamic>)['image']};
+            return jsonResponse({'has_signature': true, ...signature!});
+          }
+          if (req.method == 'DELETE') {
+            signature = null;
+            return http.Response('', 204);
+          }
+          return jsonResponse({'has_signature': signature != null, 'image': signature?['image']});
+        }
+        if (path.endsWith('/auth/permissions/')) {
+          return jsonResponse({'results': [
+            {'code': 'batch.view', 'label': 'View the dashboard, batches, samples, KPIs and alerts'},
+            {'code': 'qc.verify', 'label': 'Mark lab results QC verified'},
+            {'code': 'batch.operate', 'label': 'Start, pause and abort batches'},
+          ]});
+        }
+        if (path.endsWith('/auth/designations/')) {
+          if (req.method == 'POST') {
+            final body = jsonDecode(req.body) as Map<String, dynamic>;
+            designationRows.add({'id': 9, ...body});
+            return jsonResponse(designationRows.last, 201);
+          }
+          return jsonResponse(designationRows);
+        }
+        final md = RegExp(r'/auth/designations/(\d+)/').firstMatch(path);
+        if (md != null && req.method == 'PATCH') {
+          final row = designationRows.firstWhere((d) => d['id'] == int.parse(md.group(1)!));
+          row.addAll(jsonDecode(req.body) as Map<String, dynamic>);
+          return jsonResponse(row);
+        }
+        if (path.endsWith('/auth/users/')) {
+          if (req.method == 'POST') {
+            final body = jsonDecode(req.body) as Map<String, dynamic>;
+            if (body['email'] == 'op@example.com') return jsonResponse({'email': ['user with this email address already exists.']}, 400);
+            accounts.add({'id': 20, 'role': 'employee', 'designation': '', 'is_active': true, ...body});
+            return jsonResponse({...accounts.last, 'temporary_password': 'Tmp-Pass-123'}, 201);
+          }
+          return jsonResponse({'count': accounts.length, 'results': accounts});
+        }
+        final mu = RegExp(r'/auth/users/(\d+)/(reset-password/)?$').firstMatch(path);
+        if (mu != null) {
+          final acc = accounts.firstWhere((a) => a['id'] == int.parse(mu.group(1)!));
+          if (mu.group(2) != null) return jsonResponse({...acc, 'temporary_password': 'Reset-Pass-456'});
+          if (req.method == 'PATCH') acc.addAll(jsonDecode(req.body) as Map<String, dynamic>);
+          return jsonResponse(acc);
+        }
         if (path.endsWith('/auth/change-password/')) return jsonResponse({'detail': 'Password updated.'});
         if (path.endsWith('/auth/logout/')) return jsonResponse({'detail': 'Logged out.'});
         if (path.endsWith('/dashboard/summary/')) return jsonResponse(dashboardJson());
@@ -188,6 +276,10 @@ class FakeBackend {
             }
             return jsonResponse({'count': samples.length, 'results': samples});
           }
+          if (RegExp(r'^samples/22/signature/$').hasMatch(rest)) {
+            return jsonResponse({'verified': true, 'signed_by': 'Q. Analyst', 'image': 'data:image/png;base64,$tinyPng'});
+          }
+          if (RegExp(r'^samples/\d+/signature/$').hasMatch(rest)) return jsonResponse({'verified': false, 'signed_by': '', 'image': null});
           final ms = RegExp(r'^samples/(\d+)/(verify/)?$').firstMatch(rest);
           if (ms != null) {
             final sid = int.parse(ms.group(1)!);

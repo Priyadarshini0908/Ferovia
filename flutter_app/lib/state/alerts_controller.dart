@@ -11,6 +11,10 @@ class AlertsController extends ChangeNotifier {
   String? error;
   String severity = ''; // '' = all
   int unread = 0;
+  bool _unreadKnown = false;
+
+  /// Called with the number of new unread alerts when the count goes up after it was known (the open app shows a message).
+  void Function(int newCount)? onNewAlerts;
 
   AlertsController(this.api);
 
@@ -39,10 +43,14 @@ class AlertsController extends ChangeNotifier {
     try {
       final j = await api.get('api/alerts/unread-count/') as Map<String, dynamic>;
       final n = (j['unread_count'] as num?)?.toInt() ?? 0;
+      final grew = _unreadKnown && n > unread;
+      final before = unread;
+      _unreadKnown = true;
       if (n != unread) {
         unread = n;
         notifyListeners();
       }
+      if (grew) onNewAlerts?.call(n - before);
     } catch (_) {}
   }
 
@@ -67,6 +75,7 @@ class AlertsController extends ChangeNotifier {
   void clear() {
     items = const [];
     unread = 0;
+    _unreadKnown = false;
     loadedOnce = false;
     notifyListeners();
   }

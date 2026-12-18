@@ -8,3 +8,6 @@ const String kApiBaseUrl = String.fromEnvironment(
 
 /// Sync poll interval (the web and the Kotlin app poll every 5 seconds).
 const Duration kSyncInterval = Duration(seconds: 5);
+
+/// Shown on the Profile page; keep in step with `version:` in pubspec.yaml.
+const String kAppVersion = '1.0.0 (build 1)';

@@ -16,6 +16,7 @@ dependencies:
   flutter_svg: ^2.0.10+1
   shared_preferences: ^2.3.2
   file_picker: ^13.6.3
+  qr_flutter: ^4.1.0
 
 dev_dependencies:
   flutter_test:

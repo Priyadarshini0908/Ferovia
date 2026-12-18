@@ -32,6 +32,30 @@ class RolePolicy {
 
   static bool isViewOnly(Set<String> p) => p.every((c) => c == batchView || c == 'device.view');
   static bool canCreateBatch(Set<String> p) => p.contains(batchCreate);
+  /// Every permission code with its plain-words label (same wording as the server; the server's list is Admin-only).
+  static const permissionLabels = <String, String>{
+    'batch.view': 'View the dashboard, batches, samples, KPIs and alerts',
+    'batch.create': 'Create batches (also CSV import and photos)',
+    'batch.edit_setpoints': 'Edit batch details and setpoints',
+    'batch.operate': 'Start, pause and abort batches',
+    'batch.complete': 'Mark a batch Completed',
+    'batch.reopen': 'Reopen a Completed batch',
+    'batch.delete': 'Delete batches',
+    'reading.add': 'Add sensor readings (manual and CSV)',
+    'sample.manage': 'Add and edit lab results (samples)',
+    'sample.delete': 'Delete samples',
+    'qc.verify': 'Mark lab results QC verified',
+    'alert.acknowledge': 'Acknowledge alerts',
+    'simulator.run': 'Run the Kinetic Simulator',
+    'ai.recommend': 'Run AFIE evaluations and AI recommendations',
+    'report.generate': 'Download batch reports (PDF)',
+    'device.view': 'View devices',
+    'device.manage': 'Manage devices',
+    'alert.thresholds': 'Edit alert thresholds',
+    'organism.manage': 'Edit organism presets',
+    'user.manage': 'Manage users and their designations',
+  };
+
   static bool canManageUsers(Set<String> p) => p.contains(users);
   static bool canEditOrganisms(Set<String> p) => p.contains(organisms) || p.contains(alertThresholds);
   static bool hasSettings(Set<String> p) => canManageUsers(p) || canEditOrganisms(p);

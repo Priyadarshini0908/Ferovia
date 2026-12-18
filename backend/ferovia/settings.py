@@ -63,6 +63,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "core.activity.ActivityLogMiddleware",   # last: it sees the finished response and the authenticated user
 ]
 
 ROOT_URLCONF = "ferovia.urls"

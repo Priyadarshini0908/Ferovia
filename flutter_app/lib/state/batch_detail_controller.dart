@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
 import '../api/api_client.dart';
@@ -15,6 +17,7 @@ class BatchDetailController extends ChangeNotifier {
   List<Reading> readings = const [];
   List<AlertItem> alerts = const [];
   List<Sample> samples = const [];
+  final Map<int, Uint8List> signatures = {}; // sample id -> the verifier's drawn signature (PNG)
   String? sampleError;
   bool reportBusy = false;
   bool loading = true;
@@ -79,6 +82,14 @@ class BatchDetailController extends ChangeNotifier {
           .toList()
         ..sort((a, b) => a.timeH.compareTo(b.timeH));
     } catch (_) {}
+    // the drawn signature of whoever verified a sample (only where that person saved one)
+    for (final s in samples.where((s) => s.qcVerified && !signatures.containsKey(s.id))) {
+      try {
+        final j = await api.get('api/batches/$batchId/samples/${s.id}/signature/') as Map<String, dynamic>;
+        final img = j['image'] as String?;
+        if (img != null) signatures[s.id] = base64Decode(img.substring(img.indexOf(',') + 1));
+      } catch (_) {}
+    }
   }
 
   /// Adds (or, with [sampleId], edits) a sample. Returns true when saved; otherwise [sampleError] says why.

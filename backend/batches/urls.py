@@ -3,6 +3,8 @@
 from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 
+from core.profile_extras import SampleSignatureView
+
 from .views import (
     BatchCsvImportView,
     BatchKpiView,
@@ -35,6 +37,7 @@ urlpatterns = [
     path("batches/<int:pk>/samples/", BatchSamplesView.as_view(), name="batch-samples"),
     path("batches/<int:pk>/samples/<int:sid>/", BatchSampleDetailView.as_view(), name="batch-sample-detail"),
     path("batches/<int:pk>/samples/<int:sid>/verify/", BatchSampleVerifyView.as_view(), name="batch-sample-verify"),
+    path("batches/<int:pk>/samples/<int:sid>/signature/", SampleSignatureView.as_view(), name="batch-sample-signature"),
     path("batches/<int:pk>/samples/import-csv/", BatchSamplesCsvImportView.as_view(), name="batch-samples-import"),
     path("batches/<int:pk>/golden-compare/", BatchGoldenCompareView.as_view(), name="batch-golden-compare"),
     path("batches/<int:pk>/fits/", BatchFitsView.as_view(), name="batch-fits"),

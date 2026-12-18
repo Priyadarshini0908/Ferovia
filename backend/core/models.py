@@ -114,3 +114,57 @@ class User(AbstractUser):
     def title(self) -> str:
         """What the "Signed in as <name> · <title>" badge shows."""
         return self.designation_name or "No designation yet"
+
+
+class Certification(models.Model):
+    """A training course or certification held by an employee, with its validity. Managed by an Admin (user.manage)."""
+
+    KINDS = [("training", "Training"), ("certification", "Certification")]
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="certifications")
+    kind = models.CharField(max_length=14, choices=KINDS, default="certification")
+    name = models.CharField(max_length=150)
+    issuer = models.CharField(max_length=150, blank=True)
+    issued_on = models.DateField(null=True, blank=True)
+    valid_until = models.DateField(null=True, blank=True, help_text="Empty = does not expire")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["valid_until", "name", "id"]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.user_id})"
+
+    @property
+    def days_left(self):
+        from django.utils import timezone
+
+        if self.valid_until is None:
+            return None
+        return (self.valid_until - timezone.localdate()).days
+
+    @property
+    def expired(self) -> bool:
+        d = self.days_left
+        return d is not None and d < 0
+
+
+class UserSignature(models.Model):
+    """The employee's drawn signature (PNG, stored as base64 text), shown on the samples they QC-verify and in PDF reports."""
+
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="signature")
+    image_png_b64 = models.TextField()
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class ActivityLog(models.Model):
+    """Who did what, newest first (filled by core.activity.ActivityLogMiddleware; it never blocks a request)."""
+
+    user = models.ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name="activities")
+    action = models.CharField(max_length=40)
+    text = models.CharField(max_length=200)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [models.Index(fields=["user", "-created_at"])]

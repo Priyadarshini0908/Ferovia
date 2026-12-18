@@ -14,6 +14,8 @@ import 'state/batches_controller.dart';
 import 'state/dashboard_controller.dart';
 import 'state/sync_controller.dart';
 import 'state/twin_controller.dart';
+import 'state/prefs_controller.dart';
+import 'state/profile_controller.dart';
 import 'state/theme_controller.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
@@ -21,6 +23,7 @@ import 'widgets/common.dart';
 class FeroviaApp extends StatelessWidget {
   final ApiClient api;
   final ThemeController theme;
+  final PrefsController prefs;
   final CsvPicker csvPicker;
   final FileSaver fileSaver;
   final Duration syncInterval;
@@ -28,10 +31,12 @@ class FeroviaApp extends StatelessWidget {
     super.key,
     required this.api,
     ThemeController? theme,
+    PrefsController? prefs,
     CsvPicker? csvPicker,
     FileSaver? fileSaver,
     this.syncInterval = const Duration(seconds: 5),
   })  : theme = theme ?? ThemeController(),
+        prefs = prefs ?? PrefsController(),
         csvPicker = csvPicker ?? SystemCsvPicker(),
         fileSaver = fileSaver ?? SystemFileSaver();
 
@@ -43,6 +48,7 @@ class FeroviaApp extends StatelessWidget {
         Provider<CsvPicker>.value(value: csvPicker),
         Provider<FileSaver>.value(value: fileSaver),
         ChangeNotifierProvider<ThemeController>.value(value: theme),
+        ChangeNotifierProvider<PrefsController>.value(value: prefs),
         ChangeNotifierProvider(create: (_) => AuthController(api)..restore()),
       ],
       child: Consumer<ThemeController>(
@@ -99,6 +105,7 @@ class _SignedIn extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => AlertsController(api)),
         ChangeNotifierProvider(create: (_) => TwinController(api)),
         ChangeNotifierProvider(create: (_) => AdviceController(api)),
+        ChangeNotifierProvider(create: (_) => ProfileController(api)..load()),
       ],
       child: const HomeShell(),
     );

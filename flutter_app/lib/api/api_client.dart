@@ -158,6 +158,9 @@ class ApiClient {
     return _json(res, fallback);
   }
 
+  Future<dynamic> put(String path, {Object? body, String fallback = 'Request failed.'}) async =>
+      _json(await _send('PUT', path, body: body ?? const {}), fallback);
+
   /// Downloads a binary file (the PDF report). `Accept: */*` because the server answers 406 to application/pdf.
   Future<List<int>> getBytes(String path, {String fallback = 'Download failed.'}) async {
     final r = await _send('GET', path, headers: {'Accept': '*/*'});

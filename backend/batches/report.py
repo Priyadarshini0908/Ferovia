@@ -217,7 +217,24 @@ def _qc_cell(sample, style):
     if not sample.qc_verified:
         return "–"
     when = sample.qc_verified_at.strftime("%Y-%m-%d %H:%M UTC")
-    return Paragraph(f'<font name="ZapfDingbats">4</font> QC verified<br/>{escape(sample.qc_verified_by_name)}, {when}', style)
+    text = Paragraph(f'<font name="ZapfDingbats">4</font> QC verified<br/>{escape(sample.qc_verified_by_name)}, {when}', style)
+    sig = _signature_image(sample)
+    return [text, sig] if sig is not None else text
+
+
+def _signature_image(sample):
+    """The verifier's drawn signature (small), or None when they have not saved one. A bad image never breaks the report."""
+    try:
+        import base64
+
+        sig = getattr(sample.qc_verified_by, "signature", None) if sample.qc_verified_by_id else None
+        if sig is None:
+            return None
+        img = Image(io.BytesIO(base64.b64decode(sig.image_png_b64)))
+        img.drawHeight, img.drawWidth = 8 * mm, 8 * mm * img.imageWidth / max(img.imageHeight, 1)
+        return img
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def _table(rows, widths, header=True, zebra=True):

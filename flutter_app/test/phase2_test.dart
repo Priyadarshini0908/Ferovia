@@ -295,6 +295,7 @@ void main() {
       await openTab(t, 'nav_batches_tab');
       expect(find.text('B-100'), findsOneWidget);
       await openTab(t, 'nav_profile_tab');
+      await scrollTo(t, 'profile_logout_btn');
       await t.tap(byTag('profile_logout_btn'));
       await t.pumpAndSettle();
       expect(byTag('login_submit_btn'), findsOneWidget);

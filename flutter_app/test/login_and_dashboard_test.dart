@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'test_helpers.dart';
+import 'phase3_test.dart' show scrollTo;
 
 Finder byTag(String tag) => find.byKey(Key(tag));
 
@@ -149,6 +150,7 @@ void main() {
     await t.tap(byTag('nav_profile_tab'));
     await t.pumpAndSettle();
     expect(byTag('profile_title_text'), findsOneWidget);
+    await scrollTo(t, 'profile_logout_btn');
     await t.tap(byTag('profile_logout_btn'));
     await t.pumpAndSettle();
 
