@@ -27,6 +27,8 @@ Where each feature lives. `android/` below means `app/app/src/main/java/com/fero
 | AI recommendation | `backend/intelligence/ai_service.py` | AI advice, with a rule-based fallback. |
 | PDF report | `backend/batches/report.py` | `build_report`: the batch PDF. |
 | Sync | `backend/core/views.py` (`SyncView`) | `/api/sync/`: tells clients what changed, using ETag. |
+| Certificates, signature, activity log, stats | `backend/core/profile_extras.py`, `backend/core/activity.py` | `/api/auth/certifications/`, `/signature/`, `/activity/`, `/stats/`; the middleware that records actions. Models `Certification`, `UserSignature`, `ActivityLog` in `core/models.py`. |
+| ML prediction | `backend/intelligence/ml_views.py`, `ml_service.py`, `ml_features.py` | `POST /api/ml/predict/`: titre and Yp/s (random forest) and an anomaly check (isolation forest). Model file in `backend/intelligence/ml_model/`. |
 | Demo data | `backend/core/management/commands/seed_demo.py` | Creates the demo accounts and batches. |
 
 ## Web (`web/`, plain JavaScript)
@@ -61,6 +63,24 @@ Where each feature lives. `android/` below means `app/app/src/main/java/com/fero
 | Alerts | `android/ui/screens/alerts/AlertsScreen.kt` | Alert list and mark as read. |
 | Profile, roles, settings | `android/ui/screens/profile/` | Account, user management, settings. |
 | Sync chip | `android/ui/components/SyncComponents.kt` | Shows sync status. |
+
+## Flutter app (`flutter_app/`)
+
+| Feature | File | What it does |
+|---|---|---|
+| Start, providers, sign-in switch | `lib/main.dart`, `lib/app.dart` | Builds the app, the signed-in controllers, shows Login or the tabs. |
+| API client | `lib/api/api_client.dart` | JWT, refresh on 401, errors in plain words. Base URL: `lib/config.dart` (`--dart-define=API_BASE_URL`). |
+| Permissions | `lib/policy/role_policy.dart` | Which buttons and tabs exist, by permission code. |
+| Theme | `lib/theme.dart`, `lib/state/theme_controller.dart` | Ferovia colours, dark and light. |
+| Shared widgets and test ids | `lib/widgets/common.dart` | `tagged()` gives each key widget a Key and a Semantics identifier for Appium. |
+| Screens | `lib/screens/` | Login, dashboard, batches, batch detail and form, alerts, simulator, AFIE and AI, profile, settings. |
+| State | `lib/state/` | One controller per screen area (ChangeNotifier). |
+| Signature pad | `lib/widgets/signature_pad.dart` | Draws and exports the PNG. |
+| Tests | `flutter_app/test/` | Widget and logic tests with a fake backend (`test_helpers.dart`). |
+
+## ML (`ml/`)
+
+`ml/train_model.py` trains the models, `ml/reports/metrics.json` holds the scores, `docs/ML_MODEL.md` is the model card.
 
 ## Tests
 
