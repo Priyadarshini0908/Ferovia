@@ -2,13 +2,13 @@
 
 Backup before any of this: tag **`demo-safe-v6`** (on `6922e78`, pushed). To go back to it: `git revert` the three work commits below (newest first), or check the tag out.
 
-## !! Live backend outage (not caused by tonight's push) - read first
+## Live backend outage 00:07 to 02:10 IST (resolved; not caused by tonight's push)
 
-From **00:07 IST** the live backend answers **502** (`x-render-routing: no-deploy`). Render's own status page has an open incident since **23:01 IST**:
-"Free services not spinning up and delayed deploys" (all regions, free tier). Evidence that it is not my push: the version I pushed at 22:42 ran fine for 85 minutes, through the full Appium and Selenium runs (they finished at ~00:05); the only push after that (00:08) changed documentation only; and the failure matches what Render describes (an idle free service that cannot start again).
-I did **not** revert: a revert would not fix a platform fault and would queue one more deploy behind the delayed ones. Nothing I can do from here restarts it.
-What to do: open the Render dashboard, check the service `ferovia-api` (Events tab). If it still shows "deploying" or "suspended" once Render's incident is closed, press **Manual Deploy > Deploy latest commit**. If you ever want the pre-tonight state: `git revert f95b627 dd91544 4c2b2ea` (or deploy tag `demo-safe-v6`).
-The last check on this PC before writing this note: still 502 at 00:28.
+From **00:07 IST** the live backend answered **502** (`x-render-routing: no-deploy`) for about 2 hours. Render's own status page had an open incident since **23:01 IST**: "Free services not spinning up and delayed deploys" (all regions, free tier; still listed as open at 02:15).
+Why I believe it was not my push: the version pushed at 22:42 ran fine for 85 minutes, through the full Appium and Selenium runs; the only pushes after that changed documentation only; and the failure matches what Render describes (an idle free service that cannot start again).
+I did not revert (a revert would not fix a platform fault). At 01:57 I pushed one more documentation-only commit, which made Render start a fresh deploy; the backend answered 200 again at **02:10**. I cannot tell whether the redeploy or Render's recovery brought it back.
+After recovery (02:10 to 02:16): health 200, CORS for the Pages origin OK, the new endpoints answer 401 without a token, and the **Selenium suite on the live Pages site and live backend passed again** (run 50384049049).
+Lesson for the demo: the free Render service sleeps when idle, so open the site once a few minutes before you present.
 
 ## What is done and pushed to `main` (22:42, commits `4c2b2ea`, `dd91544`, `f95b627`)
 
