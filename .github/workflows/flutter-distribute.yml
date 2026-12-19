@@ -1,0 +1,75 @@
+name: Flutter - Firebase App Distribution
+
+# Builds the Flutter release APK and uploads it to Firebase App Distribution, so testers install it
+# through a link / QR code instead of being handed an APK file.
+# Manual only (Actions -> this workflow -> Run workflow), so it never touches the other pipelines.
+# The app talks to the same Render backend as the web app (flutter_app/lib/config.dart), so mobile and
+# web stay in sync; nothing about the backend changes here.
+#
+# One-time setup (Firebase console + 2 GitHub secrets): docs/FIREBASE_DISTRIBUTION.md
+on:
+  workflow_dispatch:
+    inputs:
+      groups:
+        description: "Firebase tester group alias(es), comma separated"
+        default: "college-reviewers"
+      notes:
+        description: "Release notes shown to testers"
+        default: "Ferovia Flutter build from GitHub Actions"
+
+permissions:
+  contents: read
+
+jobs:
+  distribute:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+      FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+
+      - name: Analyze and test (a broken build must not be distributed)
+        working-directory: flutter_app
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+
+      - name: Build release APK
+        working-directory: flutter_app
+        # build number = run number, so every upload is newer than the last one on the phone
+        run: flutter build apk --release --build-number=${{ github.run_number }}
+
+      - name: Keep the APK as a workflow artifact too
+        uses: actions/upload-artifact@v4
+        with:
+          name: ferovia-flutter-release-apk
+          path: flutter_app/build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Check the Firebase secrets
+        id: cfg
+        run: |
+          if [ -z "$FIREBASE_APP_ID" ] || [ -z "$FIREBASE_SA" ]; then
+            echo "::warning::FIREBASE_APP_ID / FIREBASE_SERVICE_ACCOUNT secrets are not set yet - build done, upload skipped. See docs/FIREBASE_DISTRIBUTION.md"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload to Firebase App Distribution
+        if: steps.cfg.outputs.ready == 'true'
+        uses: wzieba/Firebase-Distribution-Github-Action@v1
+        with:
+          appId: ${{ secrets.FIREBASE_APP_ID }}
+          serviceCredentialsFileContent: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          groups: ${{ inputs.groups }}
+          file: flutter_app/build/app/outputs/flutter-apk/app-release.apk
+          releaseNotes: ${{ inputs.notes }}

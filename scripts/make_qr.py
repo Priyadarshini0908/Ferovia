@@ -25,6 +25,13 @@ def make(url: str, out: pathlib.Path) -> None:
     qr.make(fit=True)
     qr.make_image(fill_color="black", back_color="white").save(out)
 
+FIREBASE_LINK_FILE = ROOT / "docs" / "qr" / "firebase-tester-link.txt"
+if FIREBASE_LINK_FILE.exists():
+    link = FIREBASE_LINK_FILE.read_text(encoding="utf-8").strip()
+    if link.startswith("https://"):
+        target = ROOT / "docs" / "qr" / "ferovia-flutter-qr.png"
+        make(link, target)  # docs only: not copied to the web app
+        print("wrote", target.relative_to(ROOT), "->", link)
 
 for name, url in CODES.items():
     target = ROOT / "docs" / "qr" / name
