@@ -146,21 +146,23 @@ class BasePage:
                     return True
                 if self._layout() == before:
                     break
-        # A swipe that starts on a fixed header does not move the list under it: try once more inside the list.
-        for _ in range(18):
-            el = self._largest_scrollable()
-            if el is None:
-                break
-            before = self._layout()
-            try:
-                self._swipe_in_list(el, "up")
-            except StaleElementReferenceException:
-                continue
-            if self._shown(tag):
-                self._settle(tag)
-                return True
-            if self._layout() == before:
-                break
+        # A swipe that starts on a fixed header (or on a picture that fills a landscape screen) does not move the list under it:
+        # try once more inside the list itself, towards the end first and then back to the top.
+        for direction in ("down", "up"):
+            for _ in range(18):
+                el = self._largest_scrollable()
+                if el is None:
+                    break
+                before = self._layout()
+                try:
+                    self._swipe_in_list(el, direction)
+                except StaleElementReferenceException:
+                    continue
+                if self._shown(tag):
+                    self._settle(tag)
+                    return True
+                if self._layout() == before:
+                    break
         return False
 
     def list_rows(self, prefix: str, suffix: str) -> dict:

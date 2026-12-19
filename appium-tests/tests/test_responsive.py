@@ -1,3 +1,4 @@
+import re
 import subprocess
 
 import pytest
@@ -30,7 +31,11 @@ def test_landscape(admin_app, screen):
     nav.go(screen)
     try:
         admin_app.orientation = "LANDSCAPE"
-        assert nav.wait_visible(nav.TITLES[screen], 20)
+        try:
+            assert nav.wait_visible(nav.TITLES[screen], 20)
+        except Exception as e:   # say what the screen looked like, so a failure can be diagnosed from the report alone
+            ids = sorted(set(re.findall(r'resource-id="([^"]+)"', admin_app.page_source)))[:40]
+            raise AssertionError(f"{e}; window={admin_app.get_window_size()} orientation={admin_app.orientation} ids={ids}") from e
     finally:
         admin_app.orientation = "PORTRAIT"
 

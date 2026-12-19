@@ -184,12 +184,26 @@ class BatchFormPage(BasePage):
         self.tap(self.SAVE)
 
     def tap(self, tag):
-        super().tap(tag)
-        if tag == self.CANCEL:   # a tap while the list was still moving is lost: tap once more if the form stayed
+        if tag != self.CANCEL:
+            return super().tap(tag)
+        # Cancel is the last control of a long form. A tap on the element's centre can land under the system gesture bar at the very bottom of
+        # the screen and do nothing (twice in a row, in CI): press the upper part of the button, which is on screen, and say where it was.
+        self.scroll_to(tag)
+        el = self.wait_visible(tag)
+        screen = self.d.get_window_size()
+        where = []
+        for _ in range(2):
+            r = el.rect
+            x, y = int(r["x"] + r["width"] / 2), int(r["y"] + min(r["height"] * 0.3, max(r["height"] - 4, 1)))
+            where.append(f"rect={r} tapped=({x},{y}) screen={screen}")
+            self.d.execute_script("mobile: clickGesture", {"x": x, "y": y})
             try:
                 self._wait(3).until(lambda d: not d.find_elements("id", tag))
+                return None
             except TimeoutException:
-                super().tap(tag)
+                self.scroll_to(tag)
+                el = self.wait_visible(tag)
+        raise AssertionError("Cancel did not close the form: " + " | ".join(where))
 
     def error_text(self):
         return self.wait_visible(self.ERROR).text
