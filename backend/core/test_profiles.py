@@ -4,7 +4,7 @@ import pytest
 from django.urls import reverse
 from rest_framework import status
 
-from core.permission_codes import ALL_CODES, PERMISSIONS
+from core.permission_codes import ADMIN_CODES, PERMISSIONS
 from core.tests import api_client, clear_throttle_cache, users  # noqa: F401  (shared fixtures)
 from core.testing import designation
 
@@ -37,7 +37,7 @@ def test_profile_shows_permissions_in_plain_words_last_login_and_joined(api_clie
     assert d["batches_created"] == 0
     api_client.force_authenticate(user=users["admin"])
     d = api_client.get(reverse("auth-profile")).data
-    assert d["permissions"] == ALL_CODES and d["designation"] == "Admin" and PERMISSIONS["user.manage"] in d["capabilities"]
+    assert d["permissions"] == ADMIN_CODES and "qc.verify" not in d["permissions"] and d["designation"] == "Admin" and PERMISSIONS["user.manage"] in d["capabilities"]
 
 
 def test_last_login_is_written_on_login(api_client, users):

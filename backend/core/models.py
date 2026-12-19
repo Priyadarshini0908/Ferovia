@@ -4,7 +4,7 @@ from django.contrib.auth.base_user import BaseUserManager
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 
-from .permission_codes import ALL_CODES, NO_DESIGNATION_CODES, ordered
+from .permission_codes import ADMIN_CODES, NO_DESIGNATION_CODES, ordered
 
 
 class UserRole(models.TextChoices):
@@ -99,7 +99,7 @@ class User(AbstractUser):
     @property
     def permission_codes(self) -> list[str]:
         if self.role == UserRole.ADMIN:
-            return list(ALL_CODES)
+            return list(ADMIN_CODES)
         if self.designation_id is None:
             return list(NO_DESIGNATION_CODES)
         return ordered(self.designation.permissions)

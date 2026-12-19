@@ -75,7 +75,7 @@ def test_verify_stores_who_and_when_and_keeps_the_first_sign_off():
     assert r.status_code == 200 and r.data["qc_verified"] is True and r.data["qc_verified_by"] == "qc person" and r.data["qc_verified_at"]
     sample.refresh_from_db()
     assert sample.qc_verified_by == user
-    again = _client("admin")[0].post(_url("batch-sample-verify", batch.id, sample.id))
+    again = qc.post(_url("batch-sample-verify", batch.id, sample.id))
     assert (again.data["qc_verified_by"], again.data["qc_verified_at"]) == ("qc person", r.data["qc_verified_at"])
     user.delete()                                            # the record outlives the account
     listed = _client("engineer")[0].get(_url("batch-samples", batch.id)).data["results"][0]
@@ -85,8 +85,10 @@ def test_verify_stores_who_and_when_and_keeps_the_first_sign_off():
 def test_verification_needs_the_permission_and_the_right_batch():
     batch = _batch()
     sample = _sample(batch)
-    for kind in ("engineer", "operator", "plain"):
+    for kind in ("engineer", "operator", "plain", "admin"):   # segregation of duties: not even the Admin may sign off a lab result
         assert _client(kind)[0].post(_url("batch-sample-verify", batch.id, sample.id)).status_code == 403, kind
+    sample.refresh_from_db()
+    assert sample.qc_verified is False
     assert _client("qc")[0].post(_url("batch-sample-verify", batch.id + 99, sample.id)).status_code == 404
     assert APIClient().post(_url("batch-sample-verify", batch.id, sample.id)).status_code == 401
 

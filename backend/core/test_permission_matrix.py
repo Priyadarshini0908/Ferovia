@@ -7,7 +7,7 @@ from rest_framework.test import APIClient
 
 from batches.models import Batch, BatchStatus, Sample
 from core.models import Designation, User, UserRole
-from core.permission_codes import ALL_CODES, NO_DESIGNATION_CODES, PERMISSIONS, SEED_DESIGNATIONS
+from core.permission_codes import ADMIN_CODES, ALL_CODES, NO_DESIGNATION_CODES, PERMISSIONS, SEED_DESIGNATIONS
 from core.testing import account, designation
 from intelligence.models import Alert
 
@@ -25,7 +25,7 @@ def _user(kind):
 
 
 def _codes(kind):
-    return {"admin": ALL_CODES, "engineer": SEED_DESIGNATIONS["Process Engineer"], "operator": SEED_DESIGNATIONS["Process Operator"],
+    return {"admin": ADMIN_CODES, "engineer": SEED_DESIGNATIONS["Process Engineer"], "operator": SEED_DESIGNATIONS["Process Operator"],
             "qc": SEED_DESIGNATIONS["QC Analyst"], "plain": NO_DESIGNATION_CODES}[kind]
 
 

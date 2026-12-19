@@ -10,7 +10,7 @@ from rest_framework.test import APIClient
 from batches.models import Batch, BatchStatus, Organism, Reading, Sample
 
 from .models import Designation, User
-from .permission_codes import ALL_CODES, SEED_DESIGNATIONS
+from .permission_codes import ADMIN_CODES, ALL_CODES, SEED_DESIGNATIONS
 from .testing import account
 
 MATRIX = {
@@ -153,3 +153,23 @@ def test_migration_updates_existing_standard_roles_only():
     assert Designation.objects.get(name="Custom").permissions == ["batch.view", "batch.delete"]
     executor = MigrationExecutor(connection)
     executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+@pytest.mark.django_db
+def test_admin_does_not_hold_qc_verify_but_can_assign_the_qc_designation():
+    """Stricter segregation of duties: only a QC Analyst verifies samples; the Admin manages who is one."""
+    assert "qc.verify" in ALL_CODES and "qc.verify" not in ADMIN_CODES and set(ADMIN_CODES) == set(ALL_CODES) - {"qc.verify"}
+    admin = _client("admin")
+    batch = _batch(BatchStatus.ACTIVE, "RM-QC")
+    sample = Sample.objects.create(batch=batch, time_h=1.0, biomass_g_l=2.0, substrate_g_l=10.0)
+    verify = reverse("batch-sample-verify", args=[batch.id, sample.id])
+    assert admin.post(verify).status_code == 403
+    me = admin.get(reverse("auth-profile")).data
+    assert "qc.verify" not in me["permissions"] and "user.manage" in me["permissions"]
+    # ... but the Admin can make someone a QC Analyst, and that person can then verify
+    person = User.objects.create_user(email="new-qc@matrix2.test", password="Existing#Pass123", full_name="New QC", **account("plain"))
+    qc = Designation.objects.get(name="QC Analyst")
+    r = admin.patch(reverse("admin-users-detail", args=[person.id]), {"designation_id": qc.id}, format="json")
+    assert r.status_code == 200
+    c = APIClient(); c.force_authenticate(User.objects.get(pk=person.pk))
+    assert c.post(verify).status_code == 200

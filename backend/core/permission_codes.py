@@ -24,6 +24,11 @@ PERMISSIONS = {
 }
 ALL_CODES = list(PERMISSIONS)
 
+# Segregation of duties: the Admin account type holds every code EXCEPT these. Only a QC Analyst (a designation that
+# carries qc.verify) can sign off a lab result; an Admin may assign that designation but cannot verify a sample.
+ADMIN_EXCLUDED_CODES = frozenset({"qc.verify"})
+ADMIN_CODES = [c for c in ALL_CODES if c not in ADMIN_EXCLUDED_CODES]
+
 # An Employee without a designation may only look.
 NO_DESIGNATION_CODES = ["batch.view"]
 
