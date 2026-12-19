@@ -41,7 +41,8 @@ EXPECTED = {
     "engineer": {"batch.view", "batch.create", "batch.edit_setpoints", "batch.complete", "simulator.run", "ai.recommend", "report.generate",
                  "device.view", "alert.thresholds"},
 }
-EXPECTED["admin"] = EXPECTED["engineer"] | EXPECTED["operator"] | EXPECTED["qc"] | {"batch.reopen", "batch.delete", "sample.delete", "device.manage", "organism.manage", "user.manage"}
+# segregation of duties: the Admin holds every code EXCEPT qc.verify (only a QC Analyst verifies samples)
+EXPECTED["admin"] = (EXPECTED["engineer"] | EXPECTED["operator"] | EXPECTED["qc"]) - {"qc.verify"} | {"batch.reopen", "batch.delete", "sample.delete", "device.manage", "organism.manage", "user.manage"}
 
 results = []
 S = requests.Session()
@@ -270,6 +271,7 @@ def main():
         rows = call("GET", f"api/batches/{bid}/samples/", Q)[0]
         sid = rows.json()["results"][0]["id"] if rows is not None and rows.status_code == 200 and rows.json()["results"] else 0
         check("sample verify forbidden for Process Operator (403)", "POST", f"api/batches/{bid}/samples/{sid}/verify/", O, expect=(403,))
+        check("sample verify forbidden for Admin (403): only QC Analysts verify", "POST", f"api/batches/{bid}/samples/{sid}/verify/", A, expect=(403,))
         r = check("sample QC verified (QC)", "POST", f"api/batches/{bid}/samples/{sid}/verify/", Q)
         rec("verification stores who and when", bool(r) and r.json()["qc_verified"] and r.json()["qc_verified_by"] and r.json()["qc_verified_at"], r.json() if r else None)
         r = check("editing a verified sample (QC)", "PATCH", f"api/batches/{bid}/samples/{sid}/", Q, json={"substrate_g_l": 49})

@@ -371,7 +371,7 @@ describe("Ferovia web: login-tests.js", function () {
       ["batch_detail_sample_form", ["admin", "qc"]], ["batch_detail_report_btn", ["admin", "engineer", "qc"]],
       ["batch_detail_simulate_btn", ["admin", "engineer"]], ["batch_detail_pause_btn", ["admin", "operator"]],
       ["batch_detail_abort_btn", ["admin", "operator"]], ["batch_detail_reading_form", ["admin", "operator"]],
-      ["batch_detail_sample_0_verify_btn", ["admin", "qc"]], ["batch_detail_sample_0_delete_btn", ["admin"]],
+      ["batch_detail_sample_0_verify_btn", ["qc"]], ["batch_detail_sample_0_delete_btn", ["admin"]],
     ];
     const shown = (want) => (want ? "Shown" : "Hidden");
     for (const role of ROLES) {
@@ -409,12 +409,27 @@ describe("Ferovia web: login-tests.js", function () {
         await seen(planner(role) ? "profile_organisms_btn" : "profile_summary_card", 20000);
         assert.strictEqual(await present("profile_admin_users_card"), role === "admin");
       });
-      tc(id("ROLE_UI"), "Roles", `${role}: profile badge and capabilities`, "Open the profile", `Badge ${BADGE[role]} and a capability list`, async () => {
+      tc(id("ROLE_UI"), "Roles", `${role}: profile badge and permission chips`, "Open the profile", `Badge ${BADGE[role]} and the permission chip grid`, async () => {
         await signedIn(role, "profile");
         const badge = (await text("profile_role_badge")).trim().toUpperCase();
         assert.strictEqual(badge, BADGE[role]);
-        const items = await driver.findElements(By.css('[data-testid^="profile_capability_"][data-testid$="_text"]'));
-        assert.ok(items.length > 0, "no capabilities listed"); return `${badge}, ${items.length} capabilities`;
+        const items = await driver.findElements(By.css('[data-testid^="profile_permission_chip_"][data-testid$="_text"]'));
+        assert.ok(items.length > 0, "no permission chips shown"); return `${badge}, ${items.length} permission chips`;
+      });
+      tc(id("ROLE_UI"), "Roles", `${role}: profile header, ID badge with QR, stats, certificates, signature and activity are shown`, "Open the profile", "All profile sections present", async () => {
+        await signedIn(role, "profile"); await seen("profile_summary_card", 20000);
+        for (const tid of ["profile_header_card", "profile_avatar_text", "profile_id_badge", "profile_qr_code", "profile_stats_row", "profile_certs_title_text", "profile_signature_canvas", "profile_activity_title_text", "profile_permissions_grid"]) await seen(tid, 20000);
+        assert.ok(await js("return !!document.querySelector('[data-testid=\"profile_qr_code\"] svg')"), "the QR code was not drawn");
+        assert.strictEqual(await present("profile_capabilities_list"), false, 'the old "What you can do" list is still there');
+      });
+      tc(id("ROLE_UI"), "Roles", `${role}: the theme toggle switches to light and the choice is remembered after a reload`, "Open the profile, press the theme button, reload", "data-theme=light before and after the reload", async () => {
+        await signedIn(role, "profile"); await seen("profile_summary_card", 20000);
+        try {
+          await click("theme_toggle_btn");
+          assert.strictEqual(await js("return document.documentElement.getAttribute('data-theme')"), "light");
+          await driver.navigate().refresh(); await seen("profile_summary_card", 20000);
+          assert.strictEqual(await js("return document.documentElement.getAttribute('data-theme')"), "light");
+        } finally { await js("localStorage.removeItem('ferovia_theme')"); }
       });
       for (const [tid, who] of DETAIL) {
         const want = who.includes(role);

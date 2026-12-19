@@ -120,7 +120,8 @@ class RolePolicyTest {
     private val qc = setOf("batch.view", "sample.manage", "qc.verify", "report.generate")
     private val engineer = setOf("batch.view", "batch.create", "batch.edit_setpoints", "batch.complete", "simulator.run", "ai.recommend",
         "report.generate", "device.view", "alert.thresholds")
-    private val admin = engineer + setOf("batch.operate", "reading.add", "alert.acknowledge", "sample.manage", "sample.delete", "qc.verify",
+    // Admin holds every code except qc.verify (segregation of duties: only a QC Analyst verifies samples)
+    private val admin = engineer + setOf("batch.operate", "reading.add", "alert.acknowledge", "sample.manage", "sample.delete",
         "batch.reopen", "batch.delete", "device.manage", "organism.manage", "user.manage")
 
     @Test fun processOperator_runsBatches_butCannotPlanSampleSimulateOrReport() {

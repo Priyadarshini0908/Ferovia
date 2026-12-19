@@ -295,9 +295,9 @@ Total literal/pattern tags: **341**
 - `profile_banner_image`
 - `profile_batches_created_text`
 - `profile_bio_input`
-- `profile_capabilities_list`
-- `profile_capabilities_title_text`
-- `profile_capability_${i}_text`
+- `profile_permissions_grid` (web, Kotlin: the permission chip grid that replaced the "What you can do" list)
+- `profile_permissions_title_text` (web, Kotlin)
+- `profile_permission_chip_${i}_text` (web, Kotlin)
 - `profile_change_password_btn`
 - `profile_confirm_password_input`
 - `profile_department_input`

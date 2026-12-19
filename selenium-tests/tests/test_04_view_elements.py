@@ -10,8 +10,8 @@ TWIN = ["twin_title_text", "twin_subtitle_text", "twin_preset_dropdown", "twin_m
         "twin_use_batch_btn", "twin_advanced_toggle_btn", "twin_equations_toggle_btn"]
 AFIE = ["afie_title_text", "afie_subtitle_text", "afie_organism_input", "afie_evaluate_btn", "afie_ai_btn"]
 ALERTS = ["alerts_title_text", "alerts_list"]
-PROFILE = ["profile_title_text", "profile_summary_card", "profile_name_text", "profile_email_text", "profile_role_text", "profile_capabilities_title_text",
-           "profile_capabilities_list", "profile_fullname_input", "profile_phone_input", "profile_designation_input", "profile_department_input",
+PROFILE = ["profile_title_text", "profile_summary_card", "profile_name_text", "profile_email_text", "profile_role_text", "profile_permissions_title_text",
+           "profile_permissions_grid", "profile_fullname_input", "profile_phone_input", "profile_designation_input", "profile_department_input",
            "profile_org_input", "profile_bio_input", "profile_save_btn", "profile_old_password_input", "profile_new_password_input",
            "profile_confirm_password_input", "profile_change_password_btn", "profile_logout_btn"]
 

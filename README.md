@@ -76,7 +76,7 @@ poorly on the app's own synthetic demo batches) and the model card: **[`docs/ML_
 
 ## Accounts and permissions
 
-There are two account types: **Admin** and **Employee**. An Admin has every permission. An Employee has the permissions of their **designation**; with no designation they can only view batches. The three standard designations are reset to the table below on every deploy (`seed_demo`); custom designations are left alone. Admins edit designations under *Admin settings -> Roles & permissions* and assign them in the Users list. The server checks the permission code on every request (403 otherwise); the apps show only the controls the signed-in user's codes allow. There is no Viewer role.
+There are two account types: **Admin** and **Employee**. An Admin has every permission **except `qc.verify`** (segregation of duties: only a QC Analyst can verify samples; an Admin can assign the QC Analyst designation to someone). An Employee has the permissions of their **designation**; with no designation they can only view batches. The three standard designations are reset to the table below on every deploy (`seed_demo`); custom designations are left alone. Admins edit designations under *Admin settings -> Roles & permissions* and assign them in the Users list. The server checks the permission code on every request (403 otherwise); the apps show only the controls the signed-in user's codes allow. There is no Viewer role.
 
 | Permission | What it allows | Admin | Process Operator | QC Analyst | Process Engineer |
 |---|---|---|---|---|---|
@@ -90,7 +90,7 @@ There are two account types: **Admin** and **Employee**. An Admin has every perm
 | `reading.add` | Add sensor readings (manual and CSV) | yes | yes | - | - |
 | `sample.manage` | Add and edit lab results (samples) | yes | - | yes | - |
 | `sample.delete` | Delete samples | yes | - | - | - |
-| `qc.verify` | Mark a sample *QC verified* (who and when are stored; editing the sample clears it) | yes | - | yes | - |
+| `qc.verify` | Mark a sample *QC verified* (who and when are stored; editing the sample clears it) | **-** (QC only) | - | yes | - |
 | `alert.acknowledge` | Acknowledge alerts | yes | yes | - | - |
 | `alert.thresholds` | Edit the temperature, pH and DO alert limits of organism presets | yes | - | - | yes |
 | `simulator.run` | Run the Kinetic Simulator | yes | - | - | yes |

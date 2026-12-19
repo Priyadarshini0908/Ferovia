@@ -1,6 +1,9 @@
 package com.ferovia.app.ui.screens.profile
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,6 +25,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,6 +51,7 @@ import com.ferovia.app.ui.theme.StatusSuccess
 import com.ferovia.app.ui.theme.TealPrimary
 import com.ferovia.app.ui.theme.TextSecondary
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProfileScreen(
     onLoggedOut: () -> Unit,
@@ -163,12 +168,22 @@ fun ProfileScreen(
         Card(
             colors = CardDefaults.cardColors(containerColor = NavySurface),
             shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth().testTag("profile_capabilities_list"),
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(16.dp)) {
-                Text("What you can do", style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("profile_capabilities_title_text"))
-                (me?.capabilities ?: emptyList()).forEachIndexed { i, c ->
-                    Text("• $c", color = TextSecondary, modifier = Modifier.testTag("profile_capability_${i}_text"))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(16.dp)) {
+                Text("Permissions", style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("profile_permissions_title_text"))
+                // the permission chip grid (replaces the plain "What you can do" bullet list); the last backend entry is the self-edit note, not a permission
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().testTag("profile_permissions_grid"),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    (me?.capabilities ?: emptyList()).filterNot { it.startsWith("Edit your own") }.forEachIndexed { i, c ->
+                        Surface(shape = RoundedCornerShape(50), color = StatusSuccess.copy(alpha = 0.12f), border = BorderStroke(1.dp, StatusSuccess)) {
+                            Text(c, color = StatusSuccess, style = MaterialTheme.typography.labelMedium,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp).testTag("profile_permission_chip_${i}_text"))
+                        }
+                    }
                 }
             }
         }

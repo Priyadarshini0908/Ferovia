@@ -34,7 +34,7 @@ const WANT = {
   qc: { title: "QC Analyst", detail: [N, N, N, N, Y, Y, N, N, N, N, Y, N], add: N, afie: N, sim: N, users: N, organisms: N },
   operator: { title: "Process Operator", detail: [N, N, N, N, N, N, N, Y, Y, Y, N, N], add: N, afie: N, sim: N, users: N, organisms: N },
   engineer: { title: "Process Engineer", detail: [Y, Y, N, Y, N, Y, Y, N, N, N, N, N], add: Y, afie: Y, sim: Y, users: N, organisms: Y },
-  admin: { title: "Admin", detail: [Y, Y, Y, Y, Y, Y, Y, Y, Y, Y, Y, Y], add: Y, afie: Y, sim: Y, users: Y, organisms: Y },
+  admin: { title: "Admin", detail: [Y, Y, Y, Y, Y, Y, Y, Y, Y, Y, N, Y], add: Y, afie: Y, sim: Y, users: Y, organisms: Y },
 };
 
 (async () => {
@@ -62,8 +62,9 @@ const WANT = {
     check(`${role}: no reopen button on an open batch`, !s.$("batch_detail_reopen_btn"));
     if (!want.afie) { s.w.location.hash = "#/afie"; await s.until(() => /dashboard/.test(s.w.location.hash)); check(`${role}: AFIE deep link redirects`, /#\/dashboard/.test(s.w.location.hash)); }
     s.w.location.hash = "#/profile"; await s.until(() => s.$("profile_summary_card"));
-    const caps = [...s.w.document.querySelectorAll('[data-testid^="profile_capability_"]')].map((e) => e.textContent);
-    check(`${role}: "What you can do" in plain words`, caps.length > 3 && caps.every((c) => !/[a-z]+\.[a-z_]+/.test(c)), caps.join(" | "));
+    const caps = [...s.w.document.querySelectorAll('[data-testid^="profile_permission_chip_"]')].map((e) => e.textContent);
+    check(`${role}: the old "What you can do" bullet list is gone`, !s.$("profile_capabilities_list") && !s.$("profile_capabilities_title_text"));
+    check(`${role}: permission chips in plain words`, caps.length > 3 && caps.every((c) => !/[a-z]+\.[a-z_]+/.test(c)), caps.join(" | "));
     check(`${role}: delete listed only for Admin`, caps.includes("Delete batches") === (role === "admin"));
     check(`${role}: designation is read-only`, s.$("profile_designation_input").disabled);
     const gear = want.users || want.organisms;
