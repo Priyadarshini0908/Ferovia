@@ -191,6 +191,13 @@ class BatchFormPage(BasePage):
         self.scroll_to(tag)
         el = self.wait_visible(tag)
         screen = self.d.get_window_size()
+        # scroll_to stops as soon as ANY part of the button shows; in CI only its top 25 px were on screen (rect height 25, y 2375 of 2400)
+        for _ in range(6):
+            r = el.rect
+            if r["height"] >= 100 and r["y"] + r["height"] <= screen["height"] - 160:
+                break
+            self._swipe("down")
+            el = self.wait_visible(tag)
         where = []
         for _ in range(2):
             r = el.rect
