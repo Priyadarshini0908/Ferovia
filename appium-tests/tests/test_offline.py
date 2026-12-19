@@ -1,5 +1,6 @@
 import os
 import subprocess
+import time
 
 import pytest
 
@@ -18,6 +19,21 @@ def _net(app, on: bool):
     app.execute_script("mobile: setConnectivity", {"wifi": on, "data": on})
 
 
+def _offline_state(nav, timeout=40):
+    """What the dashboard shows without a network. The app caches the dashboard (Room): with a cached copy it keeps showing it and says
+    "Offline - showing saved data" (sync_status_text); with no copy it shows dashboard_error_banner + Retry. Either is correct, and each
+    is checked in full; anything else (blank screen, no message) fails."""
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if nav.is_visible("dashboard_error_banner", 1):
+            assert nav.is_visible("dashboard_retry_btn"), "error banner without a Retry button"
+            return "banner"
+        if "offline" in (nav.text("sync_status_text") if nav.exists("sync_status_text") else "").lower():
+            assert nav.is_visible("dashboard_total_card"), "saved data is not shown"
+            return "saved"
+    raise AssertionError("offline: neither the error banner nor the saved-data indicator appeared")
+
+
 @pytest.fixture
 def offline(admin_app):
     yield admin_app
@@ -34,8 +50,7 @@ def test_dashboard_offline(offline):
     nav = NavBar(offline)
     nav.go("batches")
     nav.go("dashboard")
-    assert nav.wait_visible("dashboard_error_banner", 40)
-    assert nav.is_visible("dashboard_retry_btn")
+    _offline_state(nav)    # error banner + Retry when nothing is cached, else the "Offline - showing saved data" indicator
 
 
 @pytest.mark.tc(id="TC_OFF_002", module=M, name="Retry recovers once the network returns", priority="P0", critical=True,
@@ -45,9 +60,12 @@ def test_retry_recovers(offline):
     nav = NavBar(offline)
     nav.go("batches")
     nav.go("dashboard")
-    nav.wait_visible("dashboard_error_banner", 40)
+    state = _offline_state(nav)
     _net(offline, True)
-    nav.tap("dashboard_retry_btn")
+    if state == "banner":
+        nav.tap("dashboard_retry_btn")
+    else:   # saved data was showing: the app syncs by itself and must drop the "Offline" indicator
+        nav._wait(60).until(lambda d: "offline" not in (nav.text("sync_status_text") or "").lower(), message="still offline after reconnecting")
     DashboardPage(offline).wait_loaded()
 
 

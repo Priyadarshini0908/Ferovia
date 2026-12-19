@@ -105,6 +105,10 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 70
+    # A shard only COLLECTS results. It never decides pass/fail: every failed test still goes to the Excel/HTML/Markdown
+    # reports and the Pages report, and the "Merge results, reports, gate, Pages" job decides the run against the thresholds
+    # (critical failures <= 5 %, overall pass rate >= 95 %, no infrastructure failure).
+    continue-on-error: true
     env:
       TEST_IDS: ${{ needs.build.outputs.test_ids }}
       PYTEST_BUDGET: 55m
@@ -177,6 +181,7 @@ jobs:
       - name: 7 Start emulator and run shard (8 readiness, 9 install, 10-11 Appium, 12 pytest)
         id: run
         uses: reactivecircus/android-emulator-runner@v2
+        continue-on-error: true   # collect only; the gate job decides
         env:
           APK_PATH: apk/app-debug.apk
           DEVICE_NAME: emulator-5554

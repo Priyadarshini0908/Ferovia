@@ -1,3 +1,5 @@
+import time
+
 import pytest
 
 from pages.screens import BatchDetailPage, BatchesPage, LoginPage, NavBar
@@ -64,7 +66,9 @@ def test_twin_heavy(admin_app):
     p = TwinPage(admin_app)
     p.set(duration=240, dt=0.05)
     p.run()
-    p._wait(60).until(lambda d: p.exists("twin_final_x_card") or p.exists(p.ERROR))
+    end = time.monotonic() + 60   # the banner or the result can be above the Run button: look with scrolling, not only on the current screen
+    while not (p.is_visible("twin_final_x_card", 2) or p.is_visible(p.ERROR, 2)):
+        assert time.monotonic() < end, "neither a result nor an error banner appeared"
     assert NavBar(admin_app).is_visible("nav_dashboard_tab")
 
 

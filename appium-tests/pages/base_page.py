@@ -202,8 +202,14 @@ class BasePage:
 
     def text(self, tag) -> str:
         self.scroll_to(tag)
-        el = self.wait_visible(tag)
-        return el.text or el.get_attribute("content-desc") or ""
+        for attempt in range(4):   # a recomposing Compose node can go stale between finding it and reading it
+            try:
+                el = self.wait_visible(tag)
+                return el.text or el.get_attribute("content-desc") or ""
+            except StaleElementReferenceException:
+                if attempt == 3:
+                    raise
+                time.sleep(0.5)
 
     def wait_text_contains(self, tag, fragment, timeout=None):
         return self._wait(timeout).until(

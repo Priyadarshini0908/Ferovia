@@ -13,9 +13,13 @@ def _open(app):
     return TwinPage(app)
 
 
+# The simulator form's field names differ from the v2 API's (the app maps them in TwinScreen.kt, CORE_PARAM). The API ignores names it does
+# not know, so sending "mu_max"/"y_px" made the expected value the default run's, not the run being tested.
+API_NAMES = {"mu_max": "mu_opt", "y_px": "alpha", "duration": "duration_hours"}
+
+
 def _api_sim(api, **p):
-    body = {**DEFAULTS, **p}
-    body["duration_hours"] = body.pop("duration")
+    body = {API_NAMES.get(k, k): v for k, v in {**DEFAULTS, **p}.items()}
     r = requests.post(f"{api.base}/api/digital-twin/v2/simulate/", headers=api.h, json=body, timeout=30)
     assert r.status_code == 200, r.text
     return r.json()["summary"]
@@ -94,7 +98,7 @@ INVALID = [
     ("S0 negative", dict(s0=-1), "S0"),
     ("S0 above 500", dict(s0=501), "S0"),
     ("duration below 0.5", dict(duration=0.4), "Duration"),
-    ("duration above 240", dict(duration=241), "Duration"),
+    ("duration above 500", dict(duration=501), "Duration"),   # the limit is 500 h (app TWIN_FIELDS and API max_value)
     ("dt below 0.05", dict(dt=0.01), "dt"),
     ("dt above 4", dict(dt=5), "dt"),
     ("non-numeric mu_max", dict(mu_max="abc"), "μmax"),
