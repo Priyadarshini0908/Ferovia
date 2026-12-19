@@ -2,19 +2,19 @@
 
 | Field | Value |
 |---|---|
-| Build Number | 42 |
-| Execution Date | 2026-12-19 01:05 UTC |
-| Git Commit | 178deec06d34263d672448cda01035fdebc35e35 |
+| Build Number | 43 |
+| Execution Date | 2026-12-19 01:40 UTC |
+| Git Commit | fef08578757e445327d05bb234e9a5ca48920e68 |
 | Branch | main |
 | APK Version | 1.0.0 |
 | Device | sdk_gphone64_x86_64 |
 | Android Version | 14 |
 | Total / Executed | 400 / 397 |
-| Passed / Failed | 393 / 4 |
+| Passed / Failed | 392 / 5 |
 | Skipped / Blocked | 3 / 0 |
-| Pass % / Fail % | 98.99% / 1.01% |
-| Critical failures | 1 of 107 (0.93%) |
-| Duration (sum of shards) | 9014.8s |
+| Pass % / Fail % | 98.74% / 1.26% |
+| Critical failures | 2 of 107 (1.87%) |
+| Duration (sum of shards) | 10184.6s |
 | **Gate** | **PASS**  |
 
 ## PASSED TESTS
@@ -284,7 +284,6 @@
 - ✓ TC_PROF_007 - Change password: too short rejected
 - ✓ TC_PROF_008 - Change password: wrong current password rejected
 - ✓ TC_PROF_009 - Change password: empty fields rejected
-- ✓ TC_PROF_010 - Change password succeeds and new password logs in
 - ✓ TC_PROF_011 - Old password no longer works after change
 - ✓ TC_PROF_012 - Logout returns to the login screen
 - ✓ TC_PROF_013 - Admin sees the user-management list with role buttons
@@ -413,10 +412,11 @@
 - ✓ TC_VAL_041 - Name longer than 150 chars is rejected by server
 
 ## FAILED TESTS
-- ✗ TC_CRUD_024 - Cancel in form does not create a batch - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_NAV_040 - Add opens the batch form; Cancel returns - appium-tests/tests/test_navigation.py:69: AssertionError
-- ✗ TC_RESP_002 - Batches remains usable in landscape - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_RESP_005 - Alerts remains usable in landscape - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_CRUD_024 - Cancel in form does not create a batch - appium-tests/pages/screens.py:206: AssertionError
+- ✗ TC_NAV_040 - Add opens the batch form; Cancel returns - appium-tests/pages/screens.py:206: AssertionError
+- ✗ TC_PROF_010 - Change password succeeds and new password logs in - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_RESP_002 - Batches remains usable in landscape - appium-tests/tests/test_responsive.py:38: AssertionError
+- ✗ TC_RESP_005 - Alerts remains usable in landscape - appium-tests/tests/test_responsive.py:38: AssertionError
 
 ## SKIPPED / BLOCKED TESTS
 - TC_A11Y_026 (Skipped) - Not measurable through Appium/UiAutomator2 (no rendered-pixel contrast API); theme colours are fixed in Color.kt and documented in docs/APPLICABILITY.md
@@ -424,6 +424,6 @@
 - TC_UPLD_007 (Skipped) - Blocked: same DocumentsUI limitation as TC_UPLD_006; CSV parsing/validation is covered by backend tests.
 
 ## Top failing modules
-- Responsive UI: 2 failed- CRUD: 1 failed- Navigation: 1 failed
+- Responsive UI: 2 failed- CRUD: 1 failed- Navigation: 1 failed- Profile Management: 1 failed
 
-Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-42/execution-report.html
+Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-43/execution-report.html
