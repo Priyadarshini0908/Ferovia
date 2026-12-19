@@ -2,19 +2,19 @@
 
 | Field | Value |
 |---|---|
-| Build Number | 40 |
-| Execution Date | 2026-12-18 18:20 UTC |
-| Git Commit | f95b6277b0f12b6a9b13266e5c626a09ef0909b5 |
+| Build Number | 42 |
+| Execution Date | 2026-12-19 01:05 UTC |
+| Git Commit | 178deec06d34263d672448cda01035fdebc35e35 |
 | Branch | main |
 | APK Version | 1.0.0 |
 | Device | sdk_gphone64_x86_64 |
 | Android Version | 14 |
 | Total / Executed | 400 / 397 |
-| Passed / Failed | 385 / 12 |
+| Passed / Failed | 393 / 4 |
 | Skipped / Blocked | 3 / 0 |
-| Pass % / Fail % | 96.98% / 3.02% |
-| Critical failures | 4 of 107 (3.74%) |
-| Duration (sum of shards) | 9410.9s |
+| Pass % / Fail % | 98.99% / 1.01% |
+| Critical failures | 1 of 107 (0.93%) |
+| Duration (sum of shards) | 9014.8s |
 | **Gate** | **PASS**  |
 
 ## PASSED TESTS
@@ -181,6 +181,7 @@
 - ✓ TC_ERR_002 - Server validation error on create is shown in the form
 - ✓ TC_ERR_003 - Error banner clears after a successful reload
 - ✓ TC_ERR_004 - Login error does not expose server internals
+- ✓ TC_ERR_005 - Twin server-side bound failure shown without crash
 - ✓ TC_ERR_006 - Empty search state has an explanatory message
 - ✓ TC_FILT_001 - Status filter '' matches backend count
 - ✓ TC_FILT_002 - Status filter 'planned' matches backend count
@@ -256,6 +257,8 @@
 - ✓ TC_NOTIF_010 - Alert cards show severity chip and recommendation title
 - ✓ TC_NOTIF_011 - QC Analyst sees alerts but cannot acknowledge them
 - ✓ TC_NOTIF_012 - New backend alert increases the badge after refresh
+- ✓ TC_OFF_001 - Dashboard shows error banner and Retry when offline
+- ✓ TC_OFF_002 - Retry recovers once the network returns
 - ✓ TC_OFF_003 - Batch list shows error + Retry when offline
 - ✓ TC_OFF_004 - Batch list Retry recovers after reconnect
 - ✓ TC_OFF_005 - Login fails gracefully when offline
@@ -282,6 +285,7 @@
 - ✓ TC_PROF_008 - Change password: wrong current password rejected
 - ✓ TC_PROF_009 - Change password: empty fields rejected
 - ✓ TC_PROF_010 - Change password succeeds and new password logs in
+- ✓ TC_PROF_011 - Old password no longer works after change
 - ✓ TC_PROF_012 - Logout returns to the login screen
 - ✓ TC_PROF_013 - Admin sees the user-management list with role buttons
 - ✓ TC_REG_P0_001 - Full batch lifecycle: create -> search -> edit -> delete
@@ -336,11 +340,14 @@
 - ✓ TC_TWIN_004 - Simulation chart rendered after run
 - ✓ TC_TWIN_005 - Final biomass matches backend: defaults
 - ✓ TC_TWIN_006 - Final biomass matches backend: high mu_max
+- ✓ TC_TWIN_007 - Final biomass matches backend: low mu_max
 - ✓ TC_TWIN_008 - Final biomass matches backend: long duration
 - ✓ TC_TWIN_009 - Final biomass matches backend: fine step
 - ✓ TC_TWIN_010 - Final biomass matches backend: substrate rich
 - ✓ TC_TWIN_011 - Final biomass matches backend: substrate poor
 - ✓ TC_TWIN_012 - Final biomass matches backend: high Ks
+- ✓ TC_TWIN_013 - Final biomass matches backend: low yield Yxs
+- ✓ TC_TWIN_014 - Final biomass matches backend: Ypx zero
 - ✓ TC_TWIN_015 - Rejects invalid input: mu_max zero
 - ✓ TC_TWIN_016 - Rejects invalid input: mu_max above 5
 - ✓ TC_TWIN_017 - Rejects invalid input: Ks zero
@@ -352,6 +359,7 @@
 - ✓ TC_TWIN_023 - Rejects invalid input: S0 negative
 - ✓ TC_TWIN_024 - Rejects invalid input: S0 above 500
 - ✓ TC_TWIN_025 - Rejects invalid input: duration below 0.5
+- ✓ TC_TWIN_026 - Rejects invalid input: duration above 500
 - ✓ TC_TWIN_027 - Rejects invalid input: dt below 0.05
 - ✓ TC_TWIN_028 - Rejects invalid input: dt above 4
 - ✓ TC_TWIN_029 - Rejects invalid input: non-numeric mu_max
@@ -406,17 +414,9 @@
 
 ## FAILED TESTS
 - ✗ TC_CRUD_024 - Cancel in form does not create a batch - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_ERR_005 - Twin server-side bound failure shown without crash - /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/selenium/webdriver/support/wait.py:121: TimeoutException
 - ✗ TC_NAV_040 - Add opens the batch form; Cancel returns - appium-tests/tests/test_navigation.py:69: AssertionError
-- ✗ TC_OFF_001 - Dashboard shows error banner and Retry when offline - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_OFF_002 - Retry recovers once the network returns - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_PROF_011 - Old password no longer works after change - appium-tests/pages/base_page.py:84: TimeoutException
 - ✗ TC_RESP_002 - Batches remains usable in landscape - appium-tests/pages/base_page.py:84: TimeoutException
 - ✗ TC_RESP_005 - Alerts remains usable in landscape - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_TWIN_007 - Final biomass matches backend: low mu_max - appium-tests/tests/test_digital_twin.py:80: AssertionError
-- ✗ TC_TWIN_013 - Final biomass matches backend: low yield Yxs - /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/selenium/webdriver/remote/errorhandler.py:234: StaleElementReferenceException
-- ✗ TC_TWIN_014 - Final biomass matches backend: Ypx zero - appium-tests/tests/test_digital_twin.py:82: AssertionError
-- ✗ TC_TWIN_026 - Rejects invalid input: duration above 240 - appium-tests/pages/base_page.py:84: TimeoutException
 
 ## SKIPPED / BLOCKED TESTS
 - TC_A11Y_026 (Skipped) - Not measurable through Appium/UiAutomator2 (no rendered-pixel contrast API); theme colours are fixed in Color.kt and documented in docs/APPLICABILITY.md
@@ -424,6 +424,6 @@
 - TC_UPLD_007 (Skipped) - Blocked: same DocumentsUI limitation as TC_UPLD_006; CSV parsing/validation is covered by backend tests.
 
 ## Top failing modules
-- Digital Twin: 4 failed- Offline Handling: 2 failed- Responsive UI: 2 failed- CRUD: 1 failed- Error Handling: 1 failed
+- Responsive UI: 2 failed- CRUD: 1 failed- Navigation: 1 failed
 
-Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-40/execution-report.html
+Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-42/execution-report.html
