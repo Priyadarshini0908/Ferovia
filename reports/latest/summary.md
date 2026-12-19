@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Build Number | 43 |
-| Execution Date | 2026-12-19 01:40 UTC |
-| Git Commit | fef08578757e445327d05bb234e9a5ca48920e68 |
+| Build Number | 45 |
+| Execution Date | 2026-12-19 01:52 UTC |
+| Git Commit | 4c5f49ad31982443e8380c77e293df2079fdc775 |
 | Branch | main |
 | APK Version | 1.0.0 |
 | Device | sdk_gphone64_x86_64 |
@@ -14,7 +14,7 @@
 | Skipped / Blocked | 3 / 0 |
 | Pass % / Fail % | 98.74% / 1.26% |
 | Critical failures | 2 of 107 (1.87%) |
-| Duration (sum of shards) | 10184.6s |
+| Duration (sum of shards) | 9482.2s |
 | **Gate** | **PASS**  |
 
 ## PASSED TESTS
@@ -152,6 +152,7 @@
 - ✓ TC_CRUD_021 - Duplicate batch code is rejected with an error
 - ✓ TC_CRUD_022 - Pagination: next page shows page 2
 - ✓ TC_CRUD_023 - Prev disabled on first page
+- ✓ TC_CRUD_024 - Cancel in form does not create a batch
 - ✓ TC_CRUD_025 - Batch created in the backend appears after list refresh
 - ✓ TC_CRUD_026 - Seeded batch FERM-2026-001: detail name/status/organism equal backend
 - ✓ TC_CRUD_027 - Seeded batch FERM-2026-002: detail name/status/organism equal backend
@@ -242,6 +243,7 @@
 - ✓ TC_NAV_037 - Default start tab after login is Dashboard
 - ✓ TC_NAV_038 - Batch detail opens from list and Back returns to list
 - ✓ TC_NAV_039 - Bottom bar hidden on batch detail
+- ✓ TC_NAV_040 - Add opens the batch form; Cancel returns
 - ✓ TC_NAV_041 - System back from batch form returns to list
 - ✓ TC_NAV_042 - Selected tab survives opening/closing a detail screen
 - ✓ TC_NAV_043 - Rapid tab switching ends on the last tab
@@ -284,7 +286,6 @@
 - ✓ TC_PROF_007 - Change password: too short rejected
 - ✓ TC_PROF_008 - Change password: wrong current password rejected
 - ✓ TC_PROF_009 - Change password: empty fields rejected
-- ✓ TC_PROF_011 - Old password no longer works after change
 - ✓ TC_PROF_012 - Logout returns to the login screen
 - ✓ TC_PROF_013 - Admin sees the user-management list with role buttons
 - ✓ TC_REG_P0_001 - Full batch lifecycle: create -> search -> edit -> delete
@@ -344,7 +345,6 @@
 - ✓ TC_TWIN_009 - Final biomass matches backend: fine step
 - ✓ TC_TWIN_010 - Final biomass matches backend: substrate rich
 - ✓ TC_TWIN_011 - Final biomass matches backend: substrate poor
-- ✓ TC_TWIN_012 - Final biomass matches backend: high Ks
 - ✓ TC_TWIN_013 - Final biomass matches backend: low yield Yxs
 - ✓ TC_TWIN_014 - Final biomass matches backend: Ypx zero
 - ✓ TC_TWIN_015 - Rejects invalid input: mu_max zero
@@ -412,11 +412,11 @@
 - ✓ TC_VAL_041 - Name longer than 150 chars is rejected by server
 
 ## FAILED TESTS
-- ✗ TC_CRUD_024 - Cancel in form does not create a batch - appium-tests/pages/screens.py:206: AssertionError
-- ✗ TC_NAV_040 - Add opens the batch form; Cancel returns - appium-tests/pages/screens.py:206: AssertionError
 - ✗ TC_PROF_010 - Change password succeeds and new password logs in - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_PROF_011 - Old password no longer works after change - appium-tests/pages/base_page.py:84: TimeoutException
 - ✗ TC_RESP_002 - Batches remains usable in landscape - appium-tests/tests/test_responsive.py:38: AssertionError
 - ✗ TC_RESP_005 - Alerts remains usable in landscape - appium-tests/tests/test_responsive.py:38: AssertionError
+- ✗ TC_TWIN_012 - Final biomass matches backend: high Ks - appium-tests/tests/test_digital_twin.py:84: AssertionError
 
 ## SKIPPED / BLOCKED TESTS
 - TC_A11Y_026 (Skipped) - Not measurable through Appium/UiAutomator2 (no rendered-pixel contrast API); theme colours are fixed in Color.kt and documented in docs/APPLICABILITY.md
@@ -424,6 +424,6 @@
 - TC_UPLD_007 (Skipped) - Blocked: same DocumentsUI limitation as TC_UPLD_006; CSV parsing/validation is covered by backend tests.
 
 ## Top failing modules
-- Responsive UI: 2 failed- CRUD: 1 failed- Navigation: 1 failed- Profile Management: 1 failed
+- Profile Management: 2 failed- Responsive UI: 2 failed- Digital Twin: 1 failed
 
-Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-43/execution-report.html
+Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-45/execution-report.html
