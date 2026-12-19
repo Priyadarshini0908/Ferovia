@@ -238,9 +238,21 @@ class TwinPage(BasePage):
     ERROR = "twin_error_banner"
     CHART = "twin_chart"
 
+    @staticmethod
+    def _same(shown: str, wanted) -> bool:
+        shown = (shown or "").strip()
+        try:
+            return float(shown) == float(wanted)
+        except ValueError:
+            return shown == str(wanted)
+
     def set(self, **vals):
         for k, v in vals.items():
-            self.type(f"twin_{k}_input", str(v))
+            tag = f"twin_{k}_input"
+            for _ in range(3):   # a value typed into a Compose field is occasionally not taken (the run then used the old one): read it back
+                self.type(tag, str(v))
+                if self._same(self.wait_visible(tag).text, v):
+                    break
         self.hide_keyboard()
 
     def run(self):

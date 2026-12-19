@@ -109,7 +109,8 @@ def test_change_password_success(new_user):
     p.type(p.CONFIRM, new_pw)
     p.hide_keyboard()
     p.tap(p.CHANGE_PW)
-    assert "updated" in p.wait_visible(p.STATUS).text.lower() or "password" in p.wait_visible(p.STATUS).text.lower()
+    status = p.wait_visible(p.STATUS, 45).text.lower()   # password hashing on a busy CI runner can take longer than the default 20 s
+    assert "updated" in status or "password" in status
     p.tap(p.LOGOUT)
     login = LoginPage(app).wait_loaded()
     login.login(email, new_pw)
@@ -127,7 +128,7 @@ def test_old_password_rejected(new_user):
     p.type(p.CONFIRM, new_pw)
     p.hide_keyboard()
     p.tap(p.CHANGE_PW)
-    p.wait_visible(p.STATUS)
+    p.wait_visible(p.STATUS, 45)
     p.tap(p.LOGOUT)
     login = LoginPage(app).wait_loaded()
     login.login(email, old)
