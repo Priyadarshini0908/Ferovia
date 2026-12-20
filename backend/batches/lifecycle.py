@@ -70,6 +70,10 @@ def check_transition(user, batch, to: str) -> None:
     """Raise ValidationError (400, with the reasons) for an illegal or gated step, PermissionDenied (403) without the right."""
     frm = batch.status
     code = TRANSITIONS.get((frm, to))
+    # Who may never take a step into `to` is told so (403) before anything about the batch's state is revealed (400).
+    into = {c for (f, t), c in TRANSITIONS.items() if t == to}
+    if into and not any(has_code(user, c) for c in into):
+        raise PermissionDenied(f"You do not have permission: {PERMISSIONS[sorted(into)[0]]} ({sorted(into)[0]}).")
     if code is None:
         raise ValidationError({"status": [f"A batch cannot go from {LABELS.get(frm, frm)} to {LABELS.get(to, to)}."]})
     if not has_code(user, code):

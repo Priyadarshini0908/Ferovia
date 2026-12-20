@@ -50,9 +50,9 @@ def test_the_stepper_is_the_six_stages_in_order():
     (S.RELEASED, S.COMPLETED), (S.RELEASED, S.ACTIVE), (S.ABORTED, S.ACTIVE), (S.DOWNSTREAM, S.ACTIVE),
 ])
 def test_steps_that_skip_ahead_or_go_back_are_refused_for_everyone(frm, to):
-    admin = _client("admin")
+    who = _client("qc" if to == S.RELEASED else "admin")      # someone who may take that kind of step: only the batch state is wrong
     batch = _batch(frm)
-    r = _move(admin, batch, to)
+    r = _move(who, batch, to)
     assert r.status_code == 400, (frm, to, r.content)
     assert "cannot go from" in r.json()["status"][0]
     batch.refresh_from_db()
@@ -167,3 +167,10 @@ def test_new_batches_can_only_be_created_planned_or_as_imported_history():
         assert r.status_code in (400, 403), (st, r.content)
     assert eng.post(reverse("batch-list"), body, format="json").status_code == 201
     assert op.post(reverse("batch-list"), {**body, "batch_code": "LC-X"}, format="json").status_code == 403    # operators do not plan
+
+
+def test_someone_who_may_never_take_a_step_gets_403_even_when_the_step_is_illegal_for_the_batch():
+    batch = _batch(S.PLANNED)           # Planned -> Completed does not exist, and the Operator could never complete a batch anyway
+    assert _move(_client("operator"), batch, S.COMPLETED).status_code == 403
+    assert _move(_client("qc"), batch, S.COMPLETED).status_code == 403
+    assert _move(_client("engineer"), batch, S.COMPLETED).status_code == 400      # may complete in general, but not from Planned
