@@ -25,6 +25,14 @@
     return el;
   }
   const T = (id) => ({ "data-testid": id });
+  /* Dark / light theme: the choice is remembered in this browser (localStorage) and applied before anything is drawn. */
+  const THEME_KEY = "ferovia_theme";
+  const theme = () => (localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark");
+  function applyTheme(t) {
+    document.documentElement.setAttribute("data-theme", t);
+    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", t === "light" ? "#F1F5F9" : "#060D26");
+  }
+  applyTheme(theme());
 
   // ---------- session + API ----------
   const store = {
@@ -93,6 +101,12 @@
     login: (email, password) => raw("api/auth/login/", { method: "POST", json: { email, password }, anon: true }),
     logout: () => raw("api/auth/logout/", { method: "POST", json: { refresh: store.refresh } }).catch(() => null),
     profile: () => raw("api/auth/profile/"),
+    certifications: () => raw("api/auth/certifications/"),
+    signature: () => raw("api/auth/signature/"),
+    saveSignature: (image) => raw("api/auth/signature/", { method: "PUT", json: { image } }),
+    deleteSignature: () => raw("api/auth/signature/", { method: "DELETE" }),
+    activity: (limit = 8) => raw(`api/auth/activity/?limit=${limit}`),
+    stats: () => raw("api/auth/stats/"),
     saveProfile: (b) => raw("api/auth/profile/", { method: "PATCH", json: b }),
     changePassword: (b) => raw("api/auth/change-password/", { method: "POST", json: b }),
     users: () => raw("api/auth/users/"),
@@ -170,7 +184,15 @@
   const photo = (img, caption, id) => h("div", { class: "photo", ...T(id) }, h("img", { src: "img/" + img, alt: "", loading: "lazy" }), h("span", {}, caption));
   const wordmark = () => h("div", { class: "wordmark", ...T("app_wordmark") }, h("img", { src: "img/ic_logo.svg", alt: "", height: 30 }), h("span", {}, "Ferovia"));
   const syncChip = () => h("span", { class: "sync", ...T("sync_status_text") }, h("i"), h("b", {}, "Syncing..."));
-  const topbar = () => h("div", { class: "topbar" }, wordmark(), syncChip());
+  const themeButton = () => {
+    const btn = h("button", { class: "theme-btn", type: "button", ...T("theme_toggle_btn"), onclick: () => {
+      const next = theme() === "light" ? "dark" : "light"; localStorage.setItem(THEME_KEY, next); applyTheme(next);
+      btn.textContent = next === "light" ? "☾" : "☀"; btn.setAttribute("aria-label", next === "light" ? "Switch to dark theme" : "Switch to light theme"); btn.title = btn.getAttribute("aria-label");
+    } }, theme() === "light" ? "☾" : "☀");
+    btn.setAttribute("aria-label", theme() === "light" ? "Switch to dark theme" : "Switch to light theme"); btn.title = btn.getAttribute("aria-label");
+    return btn;
+  };
+  const topbar = () => h("div", { class: "topbar" }, wordmark(), h("div", { class: "topbar-right" }, themeButton(), syncChip()));
   function renderSync() {
     const secs = Math.max(0, Math.floor((Date.now() - sync.at) / 1000));
     let txt, cls;
@@ -1058,6 +1080,96 @@
     run();
   };
 
+  /* ---- Profile extras: gradient header, digital ID badge (QR), stat cards, certificates, signature, activity ---- */
+  const initialsOf = (n) => (n || "?").split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join("") || "?";
+  const dayOf = (v) => (v ? new Date(v + (String(v).length === 10 ? "T00:00:00" : "")).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "");
+  function qrBox(text, id) {
+    const box = h("div", { class: "qr-box", role: "img", "aria-label": `QR code of ${text}`, ...T(id) });
+    try { const q = qrcode(0, "M"); q.addData(String(text)); q.make(); box.innerHTML = q.createSvgTag({ scalable: true, margin: 2 }); }
+    catch (e) { box.textContent = "QR unavailable"; }
+    return box;
+  }
+  function certState(c) {
+    if (c.state === "expired") return ["bad", `EXPIRED ${dayOf(c.valid_until)}`];
+    if (c.state === "expiring") return ["warn", `Expires in ${c.days_left} day${c.days_left === 1 ? "" : "s"}`];
+    if (c.state === "no_expiry") return ["ok", "No expiry"];
+    return ["ok", `Valid until ${dayOf(c.valid_until)}`];
+  }
+  function signaturePad(saved, onChange) {
+    const W = 480, H = 180;
+    const canvas = h("canvas", { width: W, height: H, class: "sig-canvas", "aria-label": "Draw your signature here", ...T("profile_signature_canvas") });
+    const ctx = canvas.getContext("2d");
+    ctx.lineWidth = 3; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#0f172a";
+    let drawing = false, inked = false;
+    const pos = (e) => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) * (W / r.width), (e.clientY - r.top) * (H / r.height)]; };
+    canvas.addEventListener("pointerdown", (e) => { drawing = true; inked = true; canvas.setPointerCapture(e.pointerId); const [x, y] = pos(e); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 0.1, y + 0.1); ctx.stroke();
+      canvas.dispatchEvent(new Event("input", { bubbles: true })); });   // tells the page's live refresh not to redraw while signing
+    canvas.addEventListener("pointermove", (e) => { if (!drawing) return; const [x, y] = pos(e); ctx.lineTo(x, y); ctx.stroke(); });
+    const stop = () => { drawing = false; };
+    canvas.addEventListener("pointerup", stop); canvas.addEventListener("pointercancel", stop);
+    const status = h("div", { class: "muted", role: "status", ...T("profile_signature_status_text") });
+    const say = (t, cls) => { status.className = cls || "muted"; status.textContent = t; };
+    return h("div", {},
+      saved ? h("div", { class: "sig-saved" }, h("img", { src: saved, alt: "Your saved signature", ...T("profile_signature_img") }), h("span", { class: "muted" }, "Saved signature")) : h("div", { class: "muted", ...T("profile_signature_empty_text") }, "No signature saved yet. Draw it below; it appears next to the samples you QC-verify and in PDF reports."),
+      h("div", { class: "sig-wrap" }, canvas),
+      h("div", { class: "row", style: "margin-top:8px" },
+        h("button", { class: "btn ghost", type: "button", ...T("profile_signature_clear_btn"), onclick: () => { ctx.clearRect(0, 0, W, H); inked = false; say(""); } }, "Clear"),
+        h("button", { class: "btn", type: "button", ...T("profile_signature_save_btn"), onclick: async () => {
+          if (!inked) return say("Draw your signature first.", "bad-text");
+          try { await api.saveSignature(canvas.toDataURL("image/png")); pxCache.at = 0; say("Signature saved.", "ok"); onChange(); } catch (x) { say(x.message, "bad-text"); }
+        } }, "Save signature"),
+        saved ? h("button", { class: "btn ghost", type: "button", ...T("profile_signature_delete_btn"), onclick: async () => { try { await api.deleteSignature(); pxCache.at = 0; onChange(); } catch (x) { say(x.message, "bad-text"); } } }, "Remove") : null),
+      status);
+  }
+  const pxCache = { at: 0, data: null };
+  async function loadProfileExtras() {
+    if (pxCache.data && Date.now() - pxCache.at < 30000) return pxCache.data;
+    const [certs, sig, act, stats] = await Promise.allSettled([api.certifications(), api.signature(), api.activity(8), api.stats()]);
+    const ok = (r) => (r.status === "fulfilled" ? r.value : null);
+    pxCache.data = { certs: ok(certs), sig: ok(sig), act: ok(act), stats: ok(stats) }; pxCache.at = Date.now();
+    return pxCache.data;
+  }
+  const section = (title, id, ...kids) => h("section", { class: "psec" }, h("h2", T(id), title), ...kids);
+  function profileHero(u) {
+    const name = u.full_name || u.email;
+    return h("div", { class: "pro-head", ...T("profile_header_card") },
+      h("div", { class: "avatar", "aria-hidden": "true", ...T("profile_avatar_text") }, initialsOf(name)),
+      h("div", { class: "pro-id" },
+        h("div", { class: "pro-name", ...T("profile_header_name_text") }, name),
+        h("div", { class: "row", style: "gap:6px" }, roleBadge(u, "profile_header_role_badge")),
+        h("div", { class: "pro-meta", ...T("profile_header_meta_text") }, [u.employee_id ? `ID ${u.employee_id}` : "No employee ID yet", u.department || "No department"].join(" · "))));
+  }
+  function idBadge(u) {
+    const code = u.employee_id || u.email;
+    return h("div", { class: "id-badge", ...T("profile_id_badge") },
+      h("div", {}, h("div", { class: "id-label" }, "FEROVIA · DIGITAL ID"), h("div", { class: "id-name" }, u.full_name || u.email),
+        h("div", { class: "id-line", ...T("profile_id_designation_text") }, designationOf(u)), h("div", { class: "id-line" }, u.employee_id ? `Employee ID ${u.employee_id}` : "Employee ID not set"), h("div", { class: "id-line" }, u.department || "")),
+      qrBox(code, "profile_qr_code"));
+  }
+  function fillExtras(host, u) {
+    const render = (px) => {
+      const st = px.stats, parts = [];
+      parts.push(st ? h("div", { class: "stats", ...T("profile_stats_row") }, [["Batches", st.batches, "batches"], ["Samples", st.samples, "samples"], ["QC verified", st.samples_verified, "verified"], ["Alerts handled", st.alerts_handled, "alerts"], ["Reports", st.reports, "reports"]]
+        .map(([l, v, k]) => h("div", { class: "stat" }, h("div", { class: "stat-v", ...T(`profile_stat_${k}_text`) }, String(v ?? 0)), h("div", { class: "stat-l" }, l)))) : null);
+      const certs = (px.certs && px.certs.results) || [];
+      const warn = certs.filter((c) => c.state === "expired" || c.state === "expiring").length;
+      parts.push(section("Training and certifications", "profile_certs_title_text",
+        warn ? h("div", { class: "warn-box", role: "alert", ...T("profile_certs_warning_text") }, `${warn} certificate${warn === 1 ? " needs" : "s need"} attention (expired or expiring within 30 days).`) : null,
+        certs.length ? h("div", { class: "certs", ...T("profile_certs_list") }, certs.map((c, i) => { const [cls, txt] = certState(c);
+          return h("div", { class: `cert ${cls}`, ...T(`profile_cert_${i}_card`) }, h("div", {}, h("div", { class: "cert-name", ...T(`profile_cert_${i}_name_text`) }, c.name),
+            h("div", { class: "muted", style: "font-size:12px" }, [c.kind === "training" ? "Training" : "Certification", c.issuer, c.issued_on ? `issued ${dayOf(c.issued_on)}` : ""].filter(Boolean).join(" · "))),
+            h("span", { class: `status ${cls}`, ...T(`profile_cert_${i}_status_text`) }, txt)); }))
+          : h("div", { class: "empty-state", ...T("profile_certs_empty_text") }, px.certs ? "No training or certifications recorded yet. An Admin adds them." : "Certificates could not be loaded.")));
+      parts.push(section("Digital signature", "profile_signature_title_text", signaturePad(px.sig && px.sig.has_signature ? px.sig.image : null, () => { pxCache.at = 0; loadProfileExtras().then(render); })));
+      const acts = (px.act && px.act.results) || [];
+      parts.push(section("Recent activity", "profile_activity_title_text", acts.length ? h("ul", { class: "acts", ...T("profile_activity_list") }, acts.map((a, i) =>
+        h("li", { ...T(`profile_activity_${i}_text`) }, h("span", {}, a.text), h("span", { class: "muted" }, new Date(a.at).toLocaleString())))) : h("div", { class: "empty-state", ...T("profile_activity_empty_text") }, px.act ? "No activity yet. What you create, verify or acknowledge shows up here." : "Activity could not be loaded.")));
+      host.replaceChildren(...parts.filter(Boolean));
+    };
+    host.replaceChildren(h("div", { class: "skel" }));   // skeleton until the four requests are in
+    loadProfileExtras().then(render).catch(() => { host.replaceChildren(h("div", { class: "empty-state" }, "Profile extras could not be loaded.")); });
+  }
+
   views.profile = () => {
     const host = h("div");
     let flash = null;   // message that survives the re-render after a save
@@ -1068,15 +1180,16 @@
       if (flash) { msg.append(flash); flash = null; }
       rememberUser(u);
       const row = (label, value, id) => h("div", { class: "row sp", style: "margin:4px 0" }, h("span", { class: "muted" }, label), h("span", { ...T(id) }, value || "–"));
-      el.append(h("div", { class: "card", ...T("profile_summary_card") },
+      const extras = h("div", { class: "extras", ...T("profile_extras") });
+      el.append(profileHero(u), idBadge(u), extras, h("div", { class: "card", ...T("profile_summary_card") },
         h("div", { class: "row sp" }, h("div", { style: "font-weight:600", ...T("profile_name_text") }, u.full_name || u.email), roleBadge(u, "profile_role_badge")),
         h("div", { class: "muted", ...T("profile_email_text") }, u.email), h("div", { style: "color:#2DD4BF", ...T("profile_role_text") }, `${u.role === "admin" ? "Admin" : "Employee"} account · ${designationOf(u)}`),
         h("div", { class: "muted", ...T("profile_status_text") }, u.is_active ? "Active" : "Inactive"),
         row("Employee ID (set by an Admin)", u.employee_id, "profile_employee_id_text"), row("Joined", fmtDate(u.date_joined), "profile_joined_text"), row("Last login", fmtDate(u.last_login), "profile_last_login_text"),
         row("Phone", u.phone, "profile_phone_text"), row("Designation (set by an Admin)", u.designation, "profile_designation_text"), row("Department", u.department, "profile_department_text"),
         row("Batches created", String(u.batches_created), "profile_batches_created_text")),
-        h("h2", T("profile_capabilities_title_text"), "What you can do"),
-        h("ul", { class: "muted", ...T("profile_capabilities_list") }, (u.capabilities || []).map((c, i) => h("li", T(`profile_capability_${i}_text`), c))), msg,
+        h("h2", T("profile_permissions_title_text"), "Permissions"),
+        h("div", { class: "chips", ...T("profile_permissions_grid") }, (u.capabilities || []).filter((c) => !/^Edit your own/.test(c)).map((c, i) => h("span", { class: "pchip", ...T(`profile_permission_chip_${i}_text`) }, c))), msg,
         h("div", { class: "row", style: "margin-top:12px" }, h("button", { class: "btn ghost", ...T("profile_edit_toggle_btn"), onclick: () => { const f = document.getElementById("pf_form"); f.style.display = f.style.display === "none" ? "" : "none"; } }, "Edit profile"),
           h("button", { class: "btn ghost", ...T("profile_password_toggle_btn"), onclick: () => { const f = document.getElementById("pw_form"); f.style.display = f.style.display === "none" ? "" : "none"; } }, "Change password")),
         h("div", { class: "card", id: "pf_form", style: "display:none", ...T("profile_edit_form") }, h("h2", { style: "margin-top:0" }, "Edit profile"), field("Full name", "pf_name", u.full_name, { t: "profile_fullname_input" }),
@@ -1095,6 +1208,7 @@
             try { await api.changePassword({ old_password: val("pw_old"), new_password: val("pw_new"), new_password_confirm: val("pw_conf") }); msg.replaceChildren(h("div", { class: "ok" }, "Password changed.")); ["pw_old", "pw_new", "pw_conf"].forEach((i) => { document.getElementById(i).value = ""; }); }
             catch (x) { msg.replaceChildren(errBox(x.message, "profile_error_banner")); }
           } }, "Change password"))));
+      fillExtras(extras, u);
       const pfd = el.querySelector('[data-testid="profile_designation_input"]'); if (pfd) pfd.disabled = true;
       el.append(h("div", { style: "margin-top:16px" }, h("button", { class: "btn danger", ...T("profile_logout_btn"), onclick: async () => { await api.logout(); store.clear(); unread = 0; location.hash = "#/login"; } }, "Log out")));
     }, () => run(), q === true);
