@@ -27,23 +27,43 @@ async function session(role) {
 }
 
 // which controls each account must see (true) or not (false) on a batch detail page
-const DETAIL = ["batch_detail_edit_btn", "batch_detail_upload_photo_btn", "batch_detail_delete_btn", "batch_detail_complete_btn", "batch_detail_sample_form", "batch_detail_report_btn", "batch_detail_simulate_btn",
+const DETAIL = ["batch_detail_edit_btn", "batch_tab_analysis", "batch_detail_delete_btn", "batch_detail_complete_btn", "batch_detail_sample_form", "batch_detail_report_btn", "batch_tab_report",
   "batch_detail_pause_btn", "batch_detail_abort_btn", "batch_detail_reading_form", "batch_detail_sample_0_verify_btn", "batch_detail_sample_0_delete_btn"];
+// controls that live in a tab of the batch page rather than on the Overview
+const TAB_OF = { batch_detail_sample_form: "samples", batch_detail_report_btn: "report", batch_detail_reading_form: "readings", batch_detail_sample_0_verify_btn: "samples", batch_detail_sample_0_delete_btn: "samples" };
 const Y = true, N = false;
 const WANT = {
-  qc: { title: "QC Analyst", detail: [N, N, N, N, Y, Y, N, N, N, N, Y, N], add: N, afie: N, sim: N, users: N, organisms: N },
+  qc: { title: "QC Analyst", detail: [N, N, N, N, Y, Y, Y, N, N, N, Y, N], add: N, afie: N, sim: N, users: N, organisms: N },
   operator: { title: "Process Operator", detail: [N, N, N, N, N, N, N, Y, Y, Y, N, N], add: N, afie: N, sim: N, users: N, organisms: N },
   engineer: { title: "Process Engineer", detail: [Y, Y, N, Y, N, Y, Y, N, N, N, N, N], add: Y, afie: Y, sim: Y, users: N, organisms: Y },
   admin: { title: "Admin", detail: [Y, Y, Y, Y, Y, Y, Y, Y, Y, Y, N, Y], add: Y, afie: Y, sim: Y, users: Y, organisms: Y },
 };
 
+// The server will not start a batch without its upstream checklist (media + lots, sterilisation, seed train, probe calibration, strain).
+const UPSTREAM = [
+  ["media", { medium_name: "YPD", components: [{ name: "Glucose", quantity: 20, unit: "g/L", lot_number: "LOT-G-001" }, { name: "Yeast extract", quantity: 10, unit: "g/L", lot_number: "LOT-Y-014" }] }],
+  ["sterilisation", { temperature_c: 121, hold_minutes: 20 }],
+  ["seed-train", { seed_id: "SEED-AUTO-001", inoculum_volume_ml: 50, od600: 4.2, age_hours: 16 }],
+  ["calibration", { probe: "ph", buffer_low: 4.01, buffer_high: 7.0 }],
+  ["calibration", { probe: "do", buffer_low: 0, buffer_high: 100 }],
+  ["strain", { cell_bank_id: "MCB-AUTO-01", passage_number: 3 }],
+];
+async function startBatch(hdr, id) {
+  for (const [name, body] of UPSTREAM) {
+    const r = await fetch(API + `api/batches/${id}/upstream/${name}/`, { method: "PUT", headers: hdr, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error(`upstream ${name}: ${r.status} ${await r.text()}`);
+  }
+  const r = await fetch(API + `api/batches/${id}/`, { method: "PATCH", headers: hdr, body: JSON.stringify({ status: "active" }) });
+  if (!r.ok) throw new Error(`start: ${r.status} ${await r.text()}`);
+}
 (async () => {
   // a fresh, open batch so that every account sees the same page
   const login = async (role) => (await (await fetch(API + "api/auth/login/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: `${role}@ferovia.local`, password: PW[role] }) })).json()).access;
   const adminHdr = { "Content-Type": "application/json", Authorization: "Bearer " + await login("admin") };
   const code = "UIR-" + Date.now().toString(36);
-  const bid = (await (await fetch(API + "api/batches/", { method: "POST", headers: adminHdr, body: JSON.stringify({ batch_code: code, name: "ui roles", organism: "Saccharomyces cerevisiae", status: "active", volume_liters: 5, substrate_name: "glucose" }) })).json()).id;
+  const bid = (await (await fetch(API + "api/batches/", { method: "POST", headers: adminHdr, body: JSON.stringify({ batch_code: code, name: "ui roles", organism: "Saccharomyces cerevisiae", volume_liters: 5, substrate_name: "glucose" }) })).json()).id;
   check("admin created the test batch", !!bid);
+  await startBatch(adminHdr, bid);                      // planned -> upstream records -> running
   const sample = await fetch(API + `api/batches/${bid}/samples/`, { method: "POST", headers: adminHdr, body: JSON.stringify({ time_h: 1, biomass_g_l: 2 }) });
   check("admin added a sample", sample.status === 201);
 
@@ -53,12 +73,15 @@ const WANT = {
     check(`${role}: "Signed in as <name> · ${want.title}"`, head.startsWith("Signed in as ") && head.endsWith("· " + want.title), head);
     check(`${role}: badge`, s.$("dashboard_role_badge").textContent === want.title.toUpperCase());
     check(`${role}: no view-only banner`, !s.$("readonly_banner_text"));
-    check(`${role}: AFIE tab ${want.afie}`, !!s.$("nav_afie_tab") === want.afie);
-    check(`${role}: Simulator tab ${want.sim}`, !!s.$("nav_digital_twin_tab") === want.sim);
+    check(`${role}: no AFIE or Simulator tab in the navigation (they are in the batch Analysis tab)`, !s.$("nav_afie_tab") && !s.$("nav_digital_twin_tab"));
     s.w.location.hash = "#/batches"; await s.until(() => s.$("batches_title_text") && s.w.document.querySelector('[data-testid^="batches_item_0_card"]'));
     check(`${role}: Add / Import CSV ${want.add}`, !!s.$("batches_add_btn") === want.add && !!s.$("batches_import_csv_btn") === want.add);
-    s.w.location.hash = `#/batches/${bid}`; await s.until(() => s.$("batch_detail_code_text") && s.$("batch_detail_kpi_panel"));
-    DETAIL.forEach((t, i) => check(`${role}: ${t} ${want.detail[i] ? "shown" : "hidden"}`, !!s.$(t) === want.detail[i]));
+    s.w.location.hash = `#/batches/${bid}`; await s.until(() => s.$("batch_detail_code_text") && s.$("batch_detail_tabs"));
+    for (const [i, t] of DETAIL.entries()) {
+      if (TAB_OF[t] && s.$(`batch_tab_${TAB_OF[t]}`)) { s.click(`batch_tab_${TAB_OF[t]}`); await s.until(() => s.$(`batch_tab_${TAB_OF[t]}_panel`) && s.$(`batch_tab_${TAB_OF[t]}`).classList.contains("on")); await s.until(() => !s.$("batch_detail_loading_indicator")); }
+      check(`${role}: ${t} ${want.detail[i] ? "shown" : "hidden"}`, !!s.$(t) === want.detail[i]);
+    }
+    s.click("batch_tab_overview"); await s.until(() => s.$("batch_tab_overview_panel"));
     check(`${role}: no reopen button on an open batch`, !s.$("batch_detail_reopen_btn"));
     if (!want.afie) { s.w.location.hash = "#/afie"; await s.until(() => /dashboard/.test(s.w.location.hash)); check(`${role}: AFIE deep link redirects`, /#\/dashboard/.test(s.w.location.hash)); }
     s.w.location.hash = "#/profile"; await s.until(() => s.$("profile_summary_card"));
@@ -68,11 +91,11 @@ const WANT = {
     check(`${role}: delete listed only for Admin`, caps.includes("Delete batches") === (role === "admin"));
     check(`${role}: designation is read-only`, s.$("profile_designation_input").disabled);
     const gear = want.users || want.organisms;
-    check(`${role}: Settings gear ${gear}`, !!s.$("settings_gear_btn") === gear);
-    if (gear) { s.click("settings_gear_btn"); await s.until(() => (want.users ? s.$("profile_admin_users_card") && s.$("profile_user_1_role_btn") : s.$("profile_organisms_btn"))); }
+    check(`${role}: no Settings gear (the sections are on the page)`, !s.$("settings_gear_btn"));
+    if (gear) { await s.until(() => (want.users ? s.$("profile_admin_users_card") && s.$("profile_user_1_role_btn") : s.$("profile_organisms_btn"))); }
     check(`${role}: users card ${want.users}`, !!s.$("profile_admin_users_card") === want.users);
     check(`${role}: organisms button ${want.organisms}`, !!s.$("profile_organisms_btn") === want.organisms);
-    if (!gear) { s.w.location.hash = "#/settings"; await s.until(() => /#\/profile/.test(s.w.location.hash)); check(`${role}: settings screen blocked`, /#\/profile/.test(s.w.location.hash) && !s.$("profile_admin_users_card")); }
+    if (!gear) { s.w.location.hash = "#/settings"; await s.until(() => /#\/profile/.test(s.w.location.hash)); check(`${role}: old settings link lands on Settings, with no users card`, /#\/profile/.test(s.w.location.hash) && !s.$("profile_admin_users_card")); }
     if (!want.users) { s.w.location.hash = "#/roles"; await s.until(() => /#\/profile/.test(s.w.location.hash)); check(`${role}: roles screen blocked`, /#\/profile/.test(s.w.location.hash)); }
 
     if (!want.sim) { s.w.location.hash = "#/twin"; await s.until(() => /dashboard/.test(s.w.location.hash)); check(`${role}: simulator deep link redirects`, /#\/dashboard/.test(s.w.location.hash)); }
