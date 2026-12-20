@@ -98,18 +98,37 @@ def test_change_password_invalid(new_user, old, new, confirm, fragment):
     assert fragment in p.wait_visible(p.ERROR).text.lower()
 
 
+def _change_password(p, old, new):
+    """Fill the three password fields, submit, and wait for the success message.
+    If it does not come, fail with what the form actually holds (lengths only, never the values) and what the screen says."""
+    p.type(p.OLD, old)
+    p.type(p.NEW, new)
+    p.type(p.CONFIRM, new)
+    p.hide_keyboard()
+    p.tap(p.CHANGE_PW)
+    try:
+        return p.wait_visible(p.STATUS, 45).text.lower()   # password hashing on a busy CI runner can take longer than the default 20 s
+    except Exception as exc:
+        def length(tag):
+            try:
+                return len(p.wait_visible(tag, 3).text)
+            except Exception:
+                return "not visible"
+        try:
+            shown = p.wait_visible(p.ERROR, 3).text
+        except Exception:
+            shown = "no error banner"
+        raise AssertionError(f"password change did not succeed: field lengths old={length(p.OLD)} new={length(p.NEW)} (expected {len(new)}) "
+                             f"confirm={length(p.CONFIRM)} (expected {len(new)}); screen says: {shown!r}") from exc
+
+
 @pytest.mark.tc(id="TC_PROF_010", module=M, name="Change password succeeds and new password logs in", priority="P0", critical=True,
                 steps="Change pw; logout; login with new pw", expected="Dashboard")
 def test_change_password_success(new_user):
     app, email, old = new_user
     new_pw = "BrandNewPw!789"
     p = _profile(app)
-    p.type(p.OLD, old)
-    p.type(p.NEW, new_pw)
-    p.type(p.CONFIRM, new_pw)
-    p.hide_keyboard()
-    p.tap(p.CHANGE_PW)
-    status = p.wait_visible(p.STATUS, 45).text.lower()   # password hashing on a busy CI runner can take longer than the default 20 s
+    status = _change_password(p, old, new_pw)
     assert "updated" in status or "password" in status
     p.tap(p.LOGOUT)
     login = LoginPage(app).wait_loaded()
@@ -123,12 +142,7 @@ def test_old_password_rejected(new_user):
     app, email, old = new_user
     new_pw = "AnotherPw!4567"
     p = _profile(app)
-    p.type(p.OLD, old)
-    p.type(p.NEW, new_pw)
-    p.type(p.CONFIRM, new_pw)
-    p.hide_keyboard()
-    p.tap(p.CHANGE_PW)
-    p.wait_visible(p.STATUS, 45)
+    _change_password(p, old, new_pw)
     p.tap(p.LOGOUT)
     login = LoginPage(app).wait_loaded()
     login.login(email, old)
