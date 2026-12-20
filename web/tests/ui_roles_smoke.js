@@ -27,10 +27,10 @@ async function session(role) {
 }
 
 // which controls each account must see (true) or not (false) on a batch detail page
-const DETAIL = ["batch_detail_edit_btn", "batch_tab_analysis", "batch_detail_delete_btn", "batch_detail_complete_btn", "batch_detail_sample_form", "batch_detail_report_btn", "batch_tab_report",
+const DETAIL = ["batch_detail_edit_btn", "batch_tab_analysis", "batch_detail_delete_btn", "batch_detail_complete_btn", "batch_detail_sample_form", "batch_detail_report_btn", "batch_report_section_title_text",
   "batch_detail_pause_btn", "batch_detail_abort_btn", "batch_detail_reading_form", "batch_detail_sample_0_verify_btn", "batch_detail_sample_0_delete_btn"];
 // controls that live in a tab of the batch page rather than on the Overview
-const TAB_OF = { batch_detail_sample_form: "samples", batch_detail_report_btn: "report", batch_detail_reading_form: "readings", batch_detail_sample_0_verify_btn: "samples", batch_detail_sample_0_delete_btn: "samples" };
+const TAB_OF = { batch_detail_sample_form: "process", batch_detail_report_btn: "downstream", batch_report_section_title_text: "downstream", batch_detail_reading_form: "process", batch_detail_sample_0_verify_btn: "process", batch_detail_sample_0_delete_btn: "process" };
 const Y = true, N = false;
 const WANT = {
   qc: { title: "QC Analyst", detail: [N, N, N, N, Y, Y, Y, N, N, N, Y, N], add: N, afie: N, sim: N, users: N, organisms: N },

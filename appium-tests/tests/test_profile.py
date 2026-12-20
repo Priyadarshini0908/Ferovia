@@ -112,9 +112,20 @@ def _change_password(p, old, new):
                 out.append("-")
         return "/".join(out)   # old/new/confirm
 
-    for tag, value in ((p.OLD, old), (p.NEW, new), (p.CONFIRM, new)):
+    for tag, value in ((p.OLD, old), (p.NEW, new)):
         p.type(tag, value)
         steps.append(f"after typing {tag.split('_')[1]} ({len(value)} chars): old/new/confirm lengths {lengths()}")
+    # the confirm field, one action at a time, to see which action puts a character into the new-password field
+    p.scroll_to(p.CONFIRM)
+    steps.append(f"scrolled to confirm: {lengths()}")
+    el = p.wait_visible(p.CONFIRM)
+    steps.append(f"found confirm: {lengths()}")
+    el.click()
+    steps.append(f"clicked confirm: {lengths()}")
+    el.clear()
+    steps.append(f"cleared confirm: {lengths()}")
+    el.send_keys(new)
+    steps.append(f"typed confirm: {lengths()}")
     typed_new = p.wait_visible(p.NEW).text
     p.hide_keyboard()
     p.tap(p.CHANGE_PW)

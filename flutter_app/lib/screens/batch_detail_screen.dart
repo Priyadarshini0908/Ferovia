@@ -543,7 +543,7 @@ class _Actions extends StatelessWidget {
               const Row(children: [Icon(Icons.pending_actions, color: statusWarning, size: 18), SizedBox(width: 8), Text('Cannot start yet', style: TextStyle(fontWeight: FontWeight.w700))]),
               for (final r in (startBlock.isNotEmpty ? startBlock : prepBlock)) Padding(padding: const EdgeInsets.only(top: 4), child: Text('• $r', style: const TextStyle(fontSize: 13))),
               const SizedBox(height: 4),
-              const Text('Record these on the Upstream tab.', style: TextStyle(fontSize: 12)),
+              const Text('Record these in the Upstream preparation section of the Process tab.', style: TextStyle(fontSize: 12)),
             ]),
           ),
         ),

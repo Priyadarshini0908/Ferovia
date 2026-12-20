@@ -1046,6 +1046,33 @@
     return out;
   }
 
+  /* Process: upstream preparation, then the readings of the run, then the lab samples, one page in time order. A bar of jump buttons stays
+     at the top; every section has a numbered header that says where it sits in the batch and a one-line state. */
+  async function processTab(id, b, rerun) {
+    const note = isLocked(b.status) ? "This batch is locked: readings can no longer be added." : "Your role may not add readings.";
+    const [up, rdData, rdForm, sm, uData] = await Promise.all([upstreamTab(id, b, rerun), api.readings(id).catch(() => null), readingsSection(id, b, rerun), scienceSection(id, b, rerun), api.upstream(id).catch(() => null)]);
+    const nr = rdData ? rdData.count : 0, ns = ((await api.samples(id).catch(() => ({ results: [] }))).results || []).length;
+    const stages = [
+      { key: "upstream", short: "Upstream", title: "Upstream preparation", when: "Before the run: media, sterilisation, seed, calibration, strain",
+        state: uData ? (uData.ready ? "Checklist complete" : "Checklist incomplete") : "Not available", tone: uData ? (uData.ready ? "ok" : "warn") : "", body: [up] },
+      { key: "readings", short: "Readings", title: "Readings", when: "During the run: online temperature, pH and dissolved oxygen",
+        state: nr === 0 ? "No readings yet" : `${nr} reading${nr === 1 ? "" : "s"}`, tone: "",
+        body: [nr === 0 ? emptyState("No readings yet.", "process_readings_empty_text", "growth") : null, rdForm || h("div", { class: "muted", ...T("batch_readings_note_text") }, note)] },
+      { key: "samples", short: "Samples", title: "Samples", when: "Lab results: biomass, substrate and product, then QC",
+        state: ns === 0 ? "No samples yet" : `${ns} sample${ns === 1 ? "" : "s"}`, tone: "", body: [sm] },
+    ];
+    const sections = stages.map((s, i) => h("section", { class: "stage", id: `process_${s.key}`, ...T(`process_${s.key}_section`) },
+      h("div", { class: "stage-head", ...T(`process_${s.key}_header`) },
+        h("span", { class: "stage-no" }, String(i + 1)),
+        h("div", { class: "stage-title" }, h("b", {}, s.title), h("div", { class: "muted" }, s.when), h("span", { class: "chip", style: `--c:${s.tone === "ok" ? "#34D399" : s.tone === "warn" ? "#FBBF24" : "#94A3B8"}`, ...T(`process_${s.key}_state_text`) }, s.state))),
+      ...s.body));
+    const jump = h("div", { class: "pjump", role: "navigation", "aria-label": "Jump to a section", ...T("process_jump_bar") },
+      stages.map((s, i) => h("button", { class: "btn ghost", type: "button", ...T(`process_jump_${s.key}`), onclick: () => {
+        const el = document.getElementById(`process_${s.key}`); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      } }, `${i + 1}  ${s.short}`)));
+    return h("div", {}, jump, ...sections);
+  }
+
   views.batchDetail = (id) => {
     const host = h("div");
     shell("batches", host);
@@ -1077,8 +1104,10 @@
       const reopen = lc ? lc.next.find((n) => n.reopen && n.permitted) : null;
       const startTo = nx("active"), prepTo = nx("prepared");
       const blockedStep = [prepTo, startTo].find((n) => n && n.permitted && n.blocked_by.length);
-      const present = [["overview", "Overview"], ["upstream", "Upstream"], ["readings", "Readings"], ["samples", "Samples"],
-        ...(can("simulator.run") || can("ai.recommend") ? [["analysis", "Analysis"]] : []), ["downstream", "Downstream"], ...(can("report.generate") ? [["report", "Report"]] : [])];
+      // Four tabs in the order the batch record is made. Nothing was removed: upstream, readings and samples are sections of Process; the
+      // report and traceability are a section of Downstream (still only for roles that may generate reports).
+      const present = [["overview", "Overview"], ["process", "Process"],
+        ...(can("simulator.run") || can("ai.recommend") ? [["analysis", "Analysis"]] : []), ["downstream", "Downstream"]];
       if (!present.some(([k]) => k === detailTab.tab)) detailTab.tab = "overview";
       const tab = detailTab.tab;
 
@@ -1107,12 +1136,10 @@
 
       const build = {
         overview: async () => overview(),
-        upstream: () => upstreamTab(id, b, rerun),
-        readings: async () => (await readingsSection(id, b, rerun)) || h("div", { class: "muted", ...T("batch_readings_note_text") }, isLocked(status) ? "This batch is locked: readings can no longer be added." : "Readings are entered by the operator while the batch is Running."),
-        samples: () => scienceSection(id, b, rerun),
+        process: () => processTab(id, b, rerun),
         analysis: () => analysisTab(id, b),
-        downstream: () => downstreamTab(id, b, rerun, msg),
-        report: () => reportTab(id, b, rerun, msg),
+        downstream: async () => h("div", {}, await downstreamTab(id, b, rerun, msg),
+          can("report.generate") ? h("div", { ...T("batch_report_section") }, h("h2", T("batch_report_section_title_text"), "Report and traceability"), await reportTab(id, b, rerun, msg)) : null),
       };
       const panel = h("div", { ...T(`batch_tab_${tab}_panel`) });
       addAll(el, h("div", { class: "row" }, h("button", { class: "btn ghost", ...T("batch_detail_back_btn"), onclick: () => { location.hash = "#/batches"; } }, "Back")), msg,

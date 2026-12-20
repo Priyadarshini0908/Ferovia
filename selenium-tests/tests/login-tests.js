@@ -388,11 +388,11 @@ describe("Ferovia web: login-tests.js", function () {
       ["batch_detail_edit_btn", ["admin", "engineer"]], ["batch_tab_analysis", ["admin", "engineer"]],
       ["batch_detail_delete_btn", ["admin"]], ["batch_detail_complete_btn", ["admin", "engineer"]],
       ["batch_detail_sample_form", ["admin", "qc"]], ["batch_detail_report_btn", ["admin", "engineer", "qc"]],
-      ["batch_tab_report", ["admin", "engineer", "qc"]], ["batch_detail_pause_btn", ["admin", "operator"]],
+      ["batch_report_section_title_text", ["admin", "engineer", "qc"]], ["batch_detail_pause_btn", ["admin", "operator"]],
       ["batch_detail_abort_btn", ["admin", "operator"]], ["batch_detail_reading_form", ["admin", "operator"]],
       ["batch_detail_sample_0_verify_btn", ["qc"]], ["batch_detail_sample_0_delete_btn", ["admin"]],
     ];
-    const DETAIL_TAB = { batch_detail_sample_form: "samples", batch_detail_report_btn: "report", batch_detail_reading_form: "readings", batch_detail_sample_0_verify_btn: "samples", batch_detail_sample_0_delete_btn: "samples" };
+    const DETAIL_TAB = { batch_detail_sample_form: "process", batch_detail_report_btn: "downstream", batch_report_section_title_text: "downstream", batch_detail_reading_form: "process", batch_detail_sample_0_verify_btn: "process", batch_detail_sample_0_delete_btn: "process" };
     const shown = (want) => (want ? "Shown" : "Hidden");
     for (const role of ROLES) {
       for (const [tab, may] of TABS) {
@@ -484,6 +484,28 @@ describe("Ferovia web: login-tests.js", function () {
     await size(vp); await signedIn(role, `batches/${batchId}`); await seen("batch_detail_code_text", 20000);
     await click("batch_tab_analysis"); await seen("twin_title_text", 20000); await idle();
   }
+
+  describe("Batch page: four tabs in time order", () => {
+    for (const role of ROLES) {
+      tc(id("BATCH_TABS"), "Batch tabs", `${role}: Overview, Process, (Analysis), Downstream are shown and the seven old tabs are gone`, "Open a batch", "Four tabs at most, old ids absent", async () => {
+        assert.ok(batchId, "no test batch");
+        await size("desktop"); await signedIn(role, `batches/${batchId}`); await seen("batch_detail_code_text", 20000);
+        for (const t of ["overview", "process", "downstream"]) assert.ok(await present(`batch_tab_${t}`), `batch_tab_${t} missing`);
+        for (const t of ["upstream", "readings", "samples", "report"]) assert.ok(!(await present(`batch_tab_${t}`)), `batch_tab_${t} still exists`);
+      });
+      tc(id("BATCH_TABS"), "Batch tabs", `${role}: Process shows Upstream, Readings and Samples sections with jump buttons`, "Open the Process tab", "Three sections, three jump buttons", async () => {
+        await size("desktop"); await signedIn(role, `batches/${batchId}`); await seen("batch_detail_code_text", 20000);
+        await click("batch_tab_process"); await seen("batch_tab_process_panel", 20000);
+        for (const k of ["upstream", "readings", "samples"]) { await seen(`process_${k}_header`, 20000); await seen(`process_jump_${k}`); }
+      });
+      const mayReport = role !== "operator";
+      tc(id("BATCH_TABS"), "Batch tabs", `${role}: the report and traceability section of Downstream is ${mayReport ? "shown" : "hidden"}`, "Open the Downstream tab", mayReport ? "Shown" : "Hidden", async () => {
+        await size("desktop"); await signedIn(role, `batches/${batchId}`); await seen("batch_detail_code_text", 20000);
+        await click("batch_tab_downstream"); await seen("batch_tab_downstream_panel", 20000); await idle(); await sleep(300);
+        assert.strictEqual(await present("batch_report_section_title_text"), mayReport);
+      });
+    }
+  });
 
   describe("Analysis tab (Simulator, AFIE, AI advice)", () => {
     for (const role of ROLES) {

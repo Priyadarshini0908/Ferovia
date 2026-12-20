@@ -9,10 +9,11 @@ LIST_CONTROLS = {"batches_add_btn": {"admin", "engineer"}, "batches_import_csv_b
 DETAIL_CONTROLS = {"batch_detail_edit_btn": {"admin", "engineer"}, "batch_detail_delete_btn": {"admin"},
                    "batch_detail_complete_btn": {"admin", "engineer"}, "batch_detail_sample_add_btn": {"admin", "qc"},
                    "batch_detail_report_btn": {"admin", "qc", "engineer"},
-                   "batch_tab_analysis": {"admin", "engineer"}, "batch_tab_report": {"admin", "qc", "engineer"}, "batch_detail_pause_btn": {"admin", "operator"},
+                   "batch_tab_analysis": {"admin", "engineer"}, "batch_report_section_title_text": {"admin", "qc", "engineer"}, "batch_detail_pause_btn": {"admin", "operator"},
                    "batch_detail_abort_btn": {"admin", "operator"}, "batch_detail_reading_add_btn": {"admin", "operator"}}
 # controls that sit in a tab of the batch page rather than on the Overview
-DETAIL_TAB = {"batch_detail_sample_add_btn": "samples", "batch_detail_reading_add_btn": "readings", "batch_detail_report_btn": "report"}
+DETAIL_TAB = {"batch_detail_sample_add_btn": "process", "batch_detail_reading_add_btn": "process", "batch_detail_report_btn": "downstream",
+              "batch_report_section_title_text": "downstream"}
 SETTINGS_CONTROLS = {"profile_organisms_btn": {"admin", "engineer"}, "profile_admin_users_card": {"admin"}, "profile_roles_btn": {"admin"}}
 
 
