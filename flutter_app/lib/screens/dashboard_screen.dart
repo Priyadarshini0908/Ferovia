@@ -3,7 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../policy/role_policy.dart';
 import '../state/auth_controller.dart';
+import '../state/alerts_controller.dart';
 import '../state/dashboard_controller.dart';
+import '../state/home_tasks.dart';
 import '../state/sync_controller.dart';
 import '../theme.dart';
 import '../widgets/charts.dart';
@@ -61,8 +63,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         children: [
           const AppTopBar(),
           const SizedBox(height: 14),
-          tagged('dashboard_title_text', Text('Dashboard', style: Theme.of(context).textTheme.headlineMedium?.copyWith(color: fx.accent)),
-              label: 'Dashboard'),
+          tagged('dashboard_title_text', Text('Home', style: Theme.of(context).textTheme.headlineMedium?.copyWith(color: fx.accent)),
+              label: 'Home'),
           const SizedBox(height: 4),
           Row(children: [
             Expanded(
@@ -76,6 +78,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             const SizedBox(width: 8),
             RoleBadge(title, tag: 'dashboard_role_badge'),
           ]),
+          ..._tasks(context, perms, s),
           if (RolePolicy.canCreateBatch(perms)) ...[
             const SectionTitle('My batches', 'dashboard_my_batches_title_text'),
             if (s.myBatches.isEmpty)
@@ -168,6 +171,41 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ],
       ),
     );
+  }
+
+  /// What is waiting for this user, from the real state of the batches (see buildHomeTasks).
+  List<Widget> _tasks(BuildContext context, Set<String> perms, DashboardController s) {
+    final unread = context.watch<AlertsController>().unread;
+    final tasks = buildHomeTasks(perms, s.openBatches, unreadAlerts: unread);
+    final fx = context.fx;
+    return [
+      const SectionTitle('Your tasks', 'home_tasks_title_text'),
+      if (tasks.isEmpty)
+        const EmptyState(icon: Icons.task_alt, message: 'Nothing is waiting for you.', hint: 'Tasks appear here when a batch needs your action.', tag: 'home_tasks_empty_text')
+      else
+        for (var i = 0; i < tasks.length && i < 12; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: AppCard(
+              tag: 'home_task_${i}_card',
+              label: '${tasks[i].title}. ${tasks[i].detail}',
+              padding: const EdgeInsets.all(12),
+              onTap: tasks[i].batchId == null ? null : () => openBatch(context, tasks[i].batchId!),
+              child: Row(children: [
+                Icon(tasks[i].batchId == null ? Icons.notifications_active_outlined : Icons.assignment_outlined, color: fx.accent, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(tasks[i].title, style: const TextStyle(fontWeight: FontWeight.w600)),
+                    Text(tasks[i].detail, style: TextStyle(fontSize: 12, color: fx.textMuted)),
+                  ]),
+                ),
+                if (tasks[i].batchId != null) Icon(Icons.chevron_right, color: fx.textMuted),
+              ]),
+            ),
+          ),
+      if (tasks.length > 12) Text('and ${tasks.length - 12} more', style: TextStyle(fontSize: 12, color: fx.textMuted)),
+    ];
   }
 
   static String _short(String? o) {

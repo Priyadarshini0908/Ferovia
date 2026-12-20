@@ -8,12 +8,10 @@ import '../state/prefs_controller.dart';
 import '../state/sync_controller.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import 'advice_screen.dart';
 import 'alerts_screen.dart';
 import 'batches_screen.dart';
 import 'dashboard_screen.dart';
 import 'profile_screen.dart';
-import 'twin_screen.dart';
 
 class _Tab {
   final String tag, label;
@@ -36,12 +34,10 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
   late final AnimationController _fade = AnimationController(vsync: this, duration: const Duration(milliseconds: 220), value: 1);
 
   static final _all = <_Tab>[
-    _Tab('nav_dashboard_tab', 'Dashboard', Icons.dashboard_outlined, Icons.dashboard, () => const DashboardScreen()),
+    _Tab('nav_dashboard_tab', 'Home', Icons.home_outlined, Icons.home, () => const DashboardScreen()),
     _Tab('nav_batches_tab', 'Batches', Icons.science_outlined, Icons.science, () => const BatchesScreen()),
-    _Tab('nav_digital_twin_tab', 'Simulator', Icons.insights_outlined, Icons.insights, () => const TwinScreen()),
-    _Tab('nav_afie_tab', 'AFIE', Icons.auto_awesome_outlined, Icons.auto_awesome, () => const AdviceScreen()),
     _Tab('nav_alerts_tab', 'Alerts', Icons.notifications_outlined, Icons.notifications, () => const AlertsScreen()),
-    _Tab('nav_profile_tab', 'Profile', Icons.person_outline, Icons.person, () => const ProfileScreen()),
+    _Tab('nav_profile_tab', 'Settings', Icons.settings_outlined, Icons.settings, () => const ProfileScreen()),
   ];
 
   @override

@@ -22,7 +22,7 @@ const batchSciFields = [
   NumField('x0', 'Initial biomass X0 (g/L)', 0, 500, '1'),
 ];
 
-const batchStatuses = ['planned', 'active', 'paused', 'completed', 'aborted'];
+const batchStatuses = ['planned', 'prepared', 'active', 'paused', 'completed', 'downstream', 'released', 'aborted'];
 
 class FormCheck {
   final Map<String, dynamic>? body;

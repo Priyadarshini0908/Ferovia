@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../api/api_client.dart';
 import '../api/file_saver.dart';
 import '../models/batch.dart';
+import '../models/lifecycle.dart';
 import '../models/phase3.dart';
 import 'samples_logic.dart';
 
@@ -17,6 +18,10 @@ class BatchDetailController extends ChangeNotifier {
   List<Reading> readings = const [];
   List<AlertItem> alerts = const [];
   List<Sample> samples = const [];
+  Lifecycle? lifecycle;
+  Upstream? upstream;
+  Downstream? downstream;
+  Trace? trace;
   final Map<int, Uint8List> signatures = {}; // sample id -> the verifier's drawn signature (PNG)
   String? sampleError;
   bool reportBusy = false;
@@ -41,10 +46,69 @@ class BatchDetailController extends ChangeNotifier {
       return;
     }
     // the rest is best effort: a missing KPI must not hide the batch
-    await Future.wait([_kpis(), _readings(), _alerts(), _samples()]);
+    await Future.wait([_kpis(), _readings(), _alerts(), _samples(), _lifecycle()]);
     loading = false;
     notifyListeners();
   }
+
+  /// Stepper, upstream checklist, downstream cascade and traceability. Best effort like the rest: an older server simply has none.
+  Future<void> _lifecycle() async {
+    Future<dynamic> g(String p) async {
+      try {
+        return await api.get('api/batches/$batchId/$p');
+      } catch (_) {
+        return null;
+      }
+    }
+
+    final r = await Future.wait([g('lifecycle/'), g('upstream/'), g('downstream/'), g('trace/')]);
+    if (r[0] is Map) lifecycle = Lifecycle.fromJson((r[0] as Map).cast<String, dynamic>());
+    if (r[1] is Map) upstream = Upstream.fromJson((r[1] as Map).cast<String, dynamic>());
+    if (r[2] is Map) downstream = Downstream.fromJson((r[2] as Map).cast<String, dynamic>());
+    if (r[3] is Map) trace = Trace.fromJson((r[3] as Map).cast<String, dynamic>());
+  }
+
+  /// One write (upstream record, downstream step, product QC, sample rejection). Returns the server's reason on failure, else null.
+  Future<String?> _write(Future<dynamic> Function() call, String fallback) async {
+    busy = true;
+    notifyListeners();
+    try {
+      await call();
+      await load();
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  /// The id of the batch with exactly this code (for "parent batch" of a seed train), or null.
+  Future<int?> findBatchId(String code) async {
+    try {
+      final j = await api.get('api/batches/', query: {'search': code}) as Map<String, dynamic>;
+      for (final e in ((j['results'] as List?) ?? const []).whereType<Map>()) {
+        if ('${e['batch_code']}'.toLowerCase() == code.toLowerCase()) return (e['id'] as num).toInt();
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<String?> saveUpstream(String name, Map<String, dynamic> body) =>
+      _write(() => api.put('api/batches/$batchId/upstream/$name/', body: body, fallback: 'Could not save the record.'), 'Could not save the record.');
+
+  Future<String?> saveStep(String kind, double input, double output, {String note = ''}) => _write(
+      () => api.put('api/batches/$batchId/downstream/$kind/', body: {'input_g': input, 'output_g': output, if (note.isNotEmpty) 'note': note}, fallback: 'Could not save the step.'),
+      'Could not save the step.');
+
+  Future<String?> saveProductQc(double purity, double potency, String unit, {String notes = ''}) => _write(
+      () => api.put('api/batches/$batchId/product-qc/',
+          body: {'purity_pct': purity, 'potency_value': potency, if (unit.isNotEmpty) 'potency_unit': unit, if (notes.isNotEmpty) 'notes': notes}, fallback: 'Could not save the product QC.'),
+      'Could not save the product QC.');
+
+  Future<String?> rejectSample(int id, String reason) =>
+      _write(() => api.post('api/batches/$batchId/samples/$id/reject/', body: {'reason': reason}, fallback: 'Could not reject the sample.'), 'Could not reject the sample.');
 
   Future<void> _kpis() async {
     try {

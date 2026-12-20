@@ -28,6 +28,12 @@ Color statusColor(String status) {
   switch (status.toLowerCase()) {
     case 'planned':
       return skySecondary;
+    case 'prepared':
+      return statusInfo;
+    case 'downstream':
+      return amberAccent;
+    case 'released':
+      return statusSuccess;
     case 'active':
       return tealPrimary;
     case 'paused':

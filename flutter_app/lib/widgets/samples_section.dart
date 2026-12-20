@@ -70,6 +70,17 @@ class _SamplesSectionState extends State<SamplesSection> {
     if (mounted) showMessage(context, err ?? 'Sample verified.', error: err != null);
   }
 
+  Future<void> _reject(Sample s) async {
+    final reason = await showDialog<String>(context: context, builder: (_) => const _RejectDialog());
+    if (reason == null || !mounted) return;
+    if (reason.length < 3) {
+      showMessage(context, 'Say why the sample is rejected.', error: true);
+      return;
+    }
+    final err = await widget.ctrl.rejectSample(s.id, reason);
+    if (mounted) showMessage(context, err ?? 'Sample rejected.', error: err != null);
+  }
+
   Future<void> _delete(Sample s) async {
     if (_confirmDelete != s.id) {
       setState(() => _confirmDelete = s.id);
@@ -87,6 +98,7 @@ class _SamplesSectionState extends State<SamplesSection> {
     final canChange = RolePolicy.canChangeSamples(p, widget.status);
     final canDelete = RolePolicy.canDeleteSamples(p, widget.status);
     final canVerify = RolePolicy.canVerifySamples(p);
+    final canReject = RolePolicy.canRejectSamples(p, widget.status);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const SectionTitle('Samples (offline measurements)', 'batch_detail_samples_title_text'),
       if (c.samples.isEmpty)
@@ -102,11 +114,11 @@ class _SamplesSectionState extends State<SamplesSection> {
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: AppCard(
-                accent: _editing == c.samples[i].id ? tealPrimary : (c.samples[i].qcVerified ? statusSuccess : null),
+                accent: _editing == c.samples[i].id ? tealPrimary : (c.samples[i].qcVerified ? statusSuccess : (c.samples[i].qcRejected ? statusCritical : null)),
                 tag: 'batch_detail_sample_${i}_row',
                 label: 'Sample at ${c.samples[i].timeH} hours',
                 padding: const EdgeInsets.all(14),
-                child: _row(context, c.samples[i], i, canChange, canDelete, canVerify),
+                child: _row(context, c.samples[i], i, canChange, canDelete, canVerify, canReject),
               ),
             ),
         ]),
@@ -166,14 +178,14 @@ class _SamplesSectionState extends State<SamplesSection> {
           ]),
         ),
       ] else if (p.contains(RolePolicy.sampleManage))
-        const Padding(
-          padding: EdgeInsets.only(top: 6),
-          child: LegendText('This batch is completed: samples are locked.', tag: 'batch_detail_samples_locked_text'),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: LegendText('This batch is ${widget.status}: samples are locked.', tag: 'batch_detail_samples_locked_text'),
         ),
     ]);
   }
 
-  Widget _row(BuildContext context, Sample s, int i, bool canChange, bool canDelete, bool canVerify) {
+  Widget _row(BuildContext context, Sample s, int i, bool canChange, bool canDelete, bool canVerify, bool canReject) {
     final fx = context.fx;
     String v(double? x) => x == null ? '–' : x.toStringAsFixed(2);
     final bio = s.biomassValue ?? s.biomassGL;
@@ -187,7 +199,20 @@ class _SamplesSectionState extends State<SamplesSection> {
             const PillChip('QC verified', color: statusSuccess, icon: Icons.verified),
             label: 'QC verified${s.qcVerifiedBy == null ? '' : ' by ${s.qcVerifiedBy}'}',
           ),
+        if (s.qcRejected)
+          tagged(
+            'batch_detail_sample_${i}_rejected_badge',
+            const PillChip('QC rejected', color: statusCritical, icon: Icons.block),
+            label: 'QC rejected: ${s.qcRejectReason ?? ''}',
+          ),
       ]),
+      if (s.qcRejected)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: tagged('batch_detail_sample_${i}_reject_reason_text',
+              Text('Rejected${s.qcRejectedBy == null || s.qcRejectedBy!.isEmpty ? '' : ' by ${s.qcRejectedBy}'}: ${s.qcRejectReason ?? ''}',
+                  style: const TextStyle(fontSize: 12, color: statusCritical))),
+        ),
       const SizedBox(height: 8),
       Wrap(spacing: 18, runSpacing: 6, children: [
         _cell(fx, 'Biomass${s.biomassEstimated ? ' (est.)' : ''}', v(bio)),
@@ -210,10 +235,12 @@ class _SamplesSectionState extends State<SamplesSection> {
             label: 'Signature of ${s.qcVerifiedBy ?? 'the verifier'}',
           ),
         ),
-      if (canVerify && !s.qcVerified || canChange || canDelete) const SizedBox(height: 8),
+      if (canVerify && !s.qcVerified || canReject && !s.qcRejected || canChange || canDelete) const SizedBox(height: 8),
       Wrap(spacing: 8, children: [
         if (canVerify && !s.qcVerified)
           SizedBox(width: 120, child: SecondaryButton(text: 'Verify', tag: 'batch_detail_sample_${i}_verify_btn', icon: Icons.verified_outlined, onPressed: () => _verify(s))),
+        if (canReject && !s.qcRejected)
+          SizedBox(width: 120, child: SecondaryButton(text: 'Reject', tag: 'batch_detail_sample_${i}_reject_btn', icon: Icons.block, color: statusCritical, onPressed: () => _reject(s))),
         if (canChange)
           SizedBox(width: 100, child: SecondaryButton(text: 'Edit', tag: 'batch_detail_sample_${i}_edit_btn', onPressed: () => _startEdit(s))),
         if (canDelete)
@@ -234,4 +261,35 @@ class _SamplesSectionState extends State<SamplesSection> {
         Text(label, style: TextStyle(fontSize: 11, color: fx.textMuted)),
         Text(value, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: fx.text)),
       ]);
+}
+
+/// Asks for the reason; the text field's controller lives in this dialog's own state so it is disposed only after the dialog is gone.
+class _RejectDialog extends StatefulWidget {
+  const _RejectDialog();
+  @override
+  State<_RejectDialog> createState() => _RejectDialogState();
+}
+
+class _RejectDialogState extends State<_RejectDialog> {
+  final _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        key: const Key('batch_detail_reject_dialog'),
+        title: const Text('Reject this sample?'),
+        content: FeroviaTextField(controller: _reason, label: 'Reason (required)', tag: 'batch_detail_reject_reason_input'),
+        actions: [
+          TextButton(key: const Key('batch_detail_reject_cancel_btn'), onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(
+              key: const Key('batch_detail_reject_confirm_btn'),
+              onPressed: () => Navigator.pop(context, _reason.text.trim()),
+              child: const Text('Reject', style: TextStyle(color: statusCritical))),
+        ],
+      );
 }
