@@ -5,6 +5,9 @@ import 'brand_test.dart' show engineerPerms;
 import 'phase3_test.dart' show boot, byTag, close, openFirstBatch, scrollTo;
 import 'test_helpers.dart';
 
+List<String> _labels(WidgetTester t) =>
+    [for (final w in t.widgetList<Text>(find.descendant(of: find.byType(TabBar), matching: find.byType(Text)))) w.data ?? ''];
+
 double _top(WidgetTester t, String tag) => t.getTopLeft(byTag(tag)).dy;
 
 void main() {
@@ -12,7 +15,7 @@ void main() {
     testWidgets('Overview, Process, Analysis, Downstream, and none of the old seven', (t) async {
       await boot(t, FakeBackend(), perms: engineerPerms);
       await openFirstBatch(t);
-      final tabs = t.widgetList<Tab>(find.byType(Tab)).map((w) => w.text).toList();
+      final tabs = _labels(t);
       expect(tabs, ['Overview', 'Process', 'Analysis', 'Downstream']);
       for (final old in ['upstream', 'readings', 'samples', 'report']) {
         expect(byTag('batch_tab_$old'), findsNothing, reason: old);
@@ -23,7 +26,7 @@ void main() {
     testWidgets('without simulator and AI permissions there is no Analysis tab, the other three stay', (t) async {
       await boot(t, FakeBackend(), perms: ['batch.view', 'qc.verify']);
       await openFirstBatch(t);
-      expect(t.widgetList<Tab>(find.byType(Tab)).map((w) => w.text).toList(), ['Overview', 'Process', 'Downstream']);
+      expect(_labels(t), ['Overview', 'Process', 'Downstream']);
       await close(t);
     });
 
