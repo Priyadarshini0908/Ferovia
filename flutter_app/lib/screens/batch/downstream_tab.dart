@@ -169,7 +169,7 @@ class _StepCard extends StatelessWidget {
           if (canRecord) ...[
             const SizedBox(height: 8),
             SecondaryButton(
-              text: s.recorded ? 'Change' : 'Record ${s.label.toLowerCase()}',
+              text: s.recorded ? 'Change' : 'Record this step',
               tag: 'batch_downstream_${s.kind}_record_btn',
               icon: Icons.edit_outlined,
               onPressed: () async {
