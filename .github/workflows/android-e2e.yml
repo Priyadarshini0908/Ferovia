@@ -199,6 +199,41 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot-save -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: bash scripts/ci/run_shard.sh "${{ matrix.shard }}" 8
+      - name: 7a Did the emulator boot? (decides whether a retry is allowed)
+        id: boot
+        if: always()
+        run: |
+          # A shard whose emulator never booted ran NO tests, so starting it once more cannot hide a failure.
+          # If the emulator booted (infra flag true) the results stand, whatever they are.
+          f="Test Results/JSON/infra-shard-${{ matrix.shard }}.json"
+          if [ -f "$f" ] && python -c "import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get('emulator') else 1)" "$f"; then
+            echo "retry=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::emulator did not boot on shard ${{ matrix.shard }}; retrying once (no tests had run)"
+            echo "retry=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: 7b Retry once (emulator never booted, so no test had run)
+        id: run2
+        if: steps.boot.outputs.retry == 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        continue-on-error: true   # collect only; the gate job decides
+        env:
+          APK_PATH: apk/app-debug.apk
+          DEVICE_NAME: emulator-5554
+          AUTOMATION_API_BASE_URL: http://127.0.0.1:8000
+          EXPLICIT_WAIT: "20"
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          force-avd-creation: false
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot-save -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash scripts/ci/run_shard.sh "${{ matrix.shard }}" 8
       - name: 14 Collect backend logs
         if: always()
         run: |

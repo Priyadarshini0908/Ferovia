@@ -118,9 +118,15 @@ fun SectionBanner(illustration: Int, tag: String, modifier: Modifier = Modifier,
     val painter = painterResource(illustration)
     val size = painter.intrinsicSize
     val ratio = if (size.isSpecified && size.height > 0f) size.width / size.height else 16f / 7f
+    // Landscape: the screen is short, and a full-width banner at its aspect ratio would fill the whole height and push
+    // the title and list out of the non-scrolling screens (Batches, Alerts). Use a slim fixed-height strip (still Fit, nothing cropped).
+    val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
+        android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val shape = if (landscape) modifier.fillMaxWidth().height(56.dp)
+                else modifier.fillMaxWidth().widthIn(max = 640.dp).aspectRatio(ratio)
     Image(
         painter, contentDescription = null, contentScale = ContentScale.Fit,
-        modifier = modifier.fillMaxWidth().widthIn(max = 640.dp).aspectRatio(ratio).clip(RoundedCornerShape(16.dp)).testTag(tag),
+        modifier = shape.clip(RoundedCornerShape(16.dp)).testTag(tag),
     )
 }
 
