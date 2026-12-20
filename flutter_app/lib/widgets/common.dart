@@ -99,8 +99,9 @@ class AppTopBar extends StatelessWidget {
   Widget build(BuildContext context) => const Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Wordmark(),
-          Row(children: [SyncIndicator(), ThemeToggle()]),
+          // the logo shrinks a little on very narrow screens instead of overflowing the bar
+          Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Wordmark())),
+          Row(mainAxisSize: MainAxisSize.min, children: [SyncIndicator(), ThemeToggle()]),
         ],
       );
 }

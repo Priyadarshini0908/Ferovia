@@ -22,6 +22,7 @@ class _SamplesSectionState extends State<SamplesSection> {
   final _vals = {for (final f in sampleFields) f.key: TextEditingController()};
   int? _editing;
   int? _confirmDelete;
+  final _formKey = GlobalKey();
 
   @override
   void dispose() {
@@ -47,6 +48,13 @@ class _SamplesSectionState extends State<SamplesSection> {
     _vals['product_g_l']!.text = f(s.productGL);
     widget.ctrl.sampleError = null;
     setState(() => _editing = s.id);
+    // The form is at the bottom of a long page: bring it into view, otherwise Edit looks like it did nothing.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _formKey.currentContext;
+      if (ctx != null && ctx.mounted) {
+        Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 350), curve: Curves.easeOut, alignment: 0.05);
+      }
+    });
   }
 
   Future<void> _save() async {
@@ -94,7 +102,7 @@ class _SamplesSectionState extends State<SamplesSection> {
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: AppCard(
-                accent: c.samples[i].qcVerified ? statusSuccess : null,
+                accent: _editing == c.samples[i].id ? tealPrimary : (c.samples[i].qcVerified ? statusSuccess : null),
                 tag: 'batch_detail_sample_${i}_row',
                 label: 'Sample at ${c.samples[i].timeH} hours',
                 padding: const EdgeInsets.all(14),
@@ -118,11 +126,19 @@ class _SamplesSectionState extends State<SamplesSection> {
       if (canChange) ...[
         const SizedBox(height: 12),
         AppCard(
+          key: _formKey,
+          accent: _editing == null ? null : tealPrimary,
           tag: 'batch_detail_sample_form',
           label: _editing == null ? 'Add a sample' : 'Edit sample',
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             tagged('batch_detail_sample_form_title_text',
                 Text(_editing == null ? 'Add a sample' : 'Edit sample', style: Theme.of(context).textTheme.titleMedium)),
+            if (_editing != null) ...[
+              const SizedBox(height: 4),
+              tagged('batch_detail_sample_editing_text',
+                  Text('Editing the sample at t = ${c.samples.where((x) => x.id == _editing).map((x) => x.timeH.toStringAsFixed(1)).firstOrNull ?? '?'} h',
+                      style: const TextStyle(fontSize: 12, color: tealPrimary))),
+            ],
             const SizedBox(height: 10),
             if (c.sampleError != null) ...[ErrorBanner(c.sampleError!, tag: 'batch_detail_sample_error_banner'), const SizedBox(height: 10)],
             for (final f in sampleFields) ...[

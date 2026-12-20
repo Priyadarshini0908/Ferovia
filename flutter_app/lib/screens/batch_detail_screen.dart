@@ -9,6 +9,7 @@ import '../models/batch.dart';
 import '../policy/role_policy.dart';
 import '../state/auth_controller.dart';
 import '../state/batch_detail_controller.dart';
+import '../state/samples_logic.dart';
 import '../state/sync_controller.dart';
 import '../theme.dart';
 import '../widgets/charts.dart';
@@ -151,7 +152,7 @@ class _DetailBodyState extends State<_DetailBody> {
               _Header(batch: b),
               const SizedBox(height: 14),
               _ParamGrid(batch: b),
-              if (c.kpis != null) ...[const SectionTitle('Yield and quality', 'batch_detail_kpi_title_text'), _KpiPanel(k: c.kpis!)],
+              if (c.kpis != null) ...[const SectionTitle('Yield and quality', 'batch_detail_kpi_title_text'), _KpiPanel(k: c.kpis!, note: yieldDataNote(c.samples, c.kpis!))],
               const SectionTitle('Readings', 'batch_detail_charts_title_text'),
               _Charts(readings: c.readings),
               if (RolePolicy.canAddReadings(perms, b.status)) _ReadingForm(vals: _vals, onAdd: _addReading, onImport: _importCsv, ctrl: c),
@@ -235,55 +236,63 @@ class _ParamGrid extends StatelessWidget {
     final t = _tone((b.currentTemperature - b.targetTemperature).abs(), 0.5, 1.5);
     final p = _tone((b.currentPh - b.targetPh).abs(), 0.2, 0.5);
     final doTone = b.dissolvedOxygen >= 30 ? statusSuccess : b.dissolvedOxygen >= 15 ? statusWarning : statusCritical;
-    Widget tile(String tag, String label, String value, String sub, Color color, IconData icon) => Expanded(
-          child: tagged(
+    Widget tile(String tag, String label, String value, String sub, Color color, IconData icon) => tagged(
             tag,
             Container(
               padding: const EdgeInsets.all(12),
               decoration: context.fx.card(accent: color),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [Icon(icon, size: 16, color: color), const SizedBox(width: 6), Text(label, style: TextStyle(fontSize: 11, color: context.fx.textSecondary))]),
+                Row(children: [
+                  Icon(icon, size: 16, color: color),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: context.fx.textSecondary))),
+                ]),
                 const SizedBox(height: 6),
-                Text(value, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: context.fx.text)),
-                Text(sub, style: TextStyle(fontSize: 11, color: context.fx.textMuted)),
+                // one line, shrinks instead of wrapping ("23.0 g/L" used to break in two)
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(value, maxLines: 1, softWrap: false, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: context.fx.text)),
+                ),
+                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: context.fx.textMuted)),
               ]),
             ),
             label: '$label $value $sub',
             container: true,
-          ),
-        );
-    return Column(children: [
-      Row(children: [
+          );
+    final tiles = <Widget>[
         tile('batch_detail_temp_text', 'Temperature', '${b.currentTemperature.toStringAsFixed(1)} °C', 'target ${b.targetTemperature.toStringAsFixed(1)}', t, Icons.thermostat),
-        const SizedBox(width: 10),
         tile('batch_detail_ph_text', 'pH', b.currentPh.toStringAsFixed(2), 'target ${b.targetPh.toStringAsFixed(2)}', p, Icons.water_drop_outlined),
-        const SizedBox(width: 10),
         tile('batch_detail_do_text', 'Dissolved O₂', '${b.dissolvedOxygen.toStringAsFixed(0)} %', 'oxygen', doTone, Icons.bubble_chart_outlined),
-      ]),
-      const SizedBox(height: 10),
-      Row(children: [
         tile('batch_detail_volume_text', 'Volume', '${b.volumeLiters.toStringAsFixed(0)} L', 'working volume', skySecondary, Icons.science_outlined),
-        const SizedBox(width: 10),
         tile('batch_detail_metrics_text', 'Biomass', '${b.biomassConcentration.toStringAsFixed(1)} g/L', 'substrate ${b.substrateConcentration.toStringAsFixed(1)}', violetAccent, Icons.grass),
-        const SizedBox(width: 10),
         tile('batch_detail_science_text', 'Product', '${b.productYield.toStringAsFixed(1)} g/L', 'yield', amberAccent, Icons.local_drink_outlined),
-      ]),
-    ]);
+    ];
+    // Narrow (phone portrait): 2 per row so a tile is wide enough for its text. Wide (landscape/tablet): 3 per row.
+    return LayoutBuilder(builder: (context, box) {
+      final perRow = box.maxWidth >= 520 ? 3 : 2;
+      const gap = 10.0;
+      final w = (box.maxWidth - gap * (perRow - 1)) / perRow;
+      return Wrap(spacing: gap, runSpacing: gap, children: [for (final t in tiles) SizedBox(width: w, child: t)]);
+    });
   }
 }
 
 class _KpiPanel extends StatelessWidget {
   final BatchKpis k;
-  const _KpiPanel({required this.k});
+  final String? note;
+  const _KpiPanel({required this.k, this.note});
   @override
   Widget build(BuildContext context) {
     final fx = context.fx;
+    // A blank yield is explained ("check data") instead of a bare dash when we know why.
+    String yieldCell(double? v, int digits) => v == null && note != null ? 'check data' : fmt(v, digits);
     final rows = <(String, String)>[
       ('Titre (g/L)', fmt(k.titre, 2)),
-      ('Yp/s (g/g)', fmt(k.ypS, 3)),
-      ('Yx/s (g/g)', fmt(k.yxS, 3)),
+      ('Yp/s (g/g)', yieldCell(k.ypS, 3)),
+      ('Yx/s (g/g)', yieldCell(k.yxS, 3)),
       ('Productivity (g/L/h)', fmt(k.productivity, 3)),
-      ('% of theoretical', fmt(k.pctOfTheoretical, 1)),
+      ('% of theoretical', yieldCell(k.pctOfTheoretical, 1)),
       ('Time in spec (%)', fmt(k.pctInSpec, 1)),
       ('Max μ (1/h)', fmt(k.maxMu, 3)),
       ('Doubling time (h)', fmt(k.doublingTimeH, 2)),
@@ -308,13 +317,33 @@ class _KpiPanel extends StatelessWidget {
               ),
             ),
           ),
+        if (note != null && !k.checkData)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: tagged(
+              'batch_detail_yield_note',
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: statusWarning.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12), border: Border.all(color: statusWarning)),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Icon(Icons.warning_amber_rounded, color: statusWarning, size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(note!, style: const TextStyle(fontSize: 12, color: statusWarning))),
+                ]),
+              ),
+              label: note!,
+            ),
+          ),
         Wrap(runSpacing: 10, children: [
           for (final r in rows)
             FractionallySizedBox(
               widthFactor: 0.5,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(r.$1, style: TextStyle(fontSize: 11, color: fx.textMuted)),
-                Text(r.$2, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: fx.text)),
+                Text(r.$2, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: r.$2 == 'check data'
+                        ? const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: statusWarning)
+                        : TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: fx.text)),
               ]),
             ),
         ]),

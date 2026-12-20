@@ -82,6 +82,7 @@ class FakeBackend {
   bool noAlerts = false;
   bool noReadings = false;
   bool reportFails = false;
+  Map<String, dynamic>? kpisBody; // overrides the default KPI answer
   List<Map<String, dynamic>> certs = [
     {'id': 1, 'user': 7, 'kind': 'training', 'name': 'Aseptic technique', 'issuer': 'QA dept', 'valid_until': '2099-01-01', 'days_left': 5000, 'expired': false, 'state': 'valid'},
     {'id': 2, 'user': 7, 'kind': 'certification', 'name': 'Autoclave licence', 'issuer': 'Safety', 'valid_until': '2020-01-01', 'days_left': -2000, 'expired': true, 'state': 'expired'},
@@ -258,7 +259,7 @@ class FakeBackend {
             return jsonResponse(b);
           }
           if (rest == 'kpis/') {
-            return jsonResponse({
+            return jsonResponse(kpisBody ?? {
               'kpis': {'titre': 41.5, 'yp_s': 0.42, 'yx_s': 0.11, 'productivity': 1.2, 'pct_of_theoretical': 82.5,
                        'check_data': true, 'check_data_reasons': ['Biomass looks too low for this substrate.'], 'frozen': false},
               'spec': {'pct_in_spec_overall': 96.4},

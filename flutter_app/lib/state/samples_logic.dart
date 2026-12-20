@@ -1,3 +1,6 @@
+import '../models/batch.dart';
+import '../models/phase3.dart';
+
 /// Sample entry rules, the same as the Kotlin app (validateSample).
 class SampleField {
   final String key, label;
@@ -48,4 +51,26 @@ SampleCheck validateSample(Map<String, String> values, {bool forEdit = false}) {
   }
   body['biomass_method'] = d['biomass_g_l'] != null ? 'DCW' : 'OD600';
   return SampleCheck.ok(body);
+}
+
+
+/// The server only calculates Yp/s, Yx/s and % of theoretical when the substrate falls by at least this much (g/L).
+const minSubstrateDrop = 0.5;
+
+/// Why the yield KPIs are blank, in words, or null when nothing is wrong. A bare dash told the user nothing.
+String? yieldDataNote(List<Sample> samples, BatchKpis k) {
+  if (k.ypS != null && k.yxS != null) return null;
+  final withS = [for (final s in samples) if (s.substrateGL != null && s.productGL != null) s]..sort((a, b) => a.timeH.compareTo(b.timeH));
+  if (withS.length < 2) {
+    return 'Yp/s, Yx/s and % of theoretical need at least two samples that have both substrate and product.';
+  }
+  final first = withS.first, last = withS.last;
+  final drop = first.substrateGL! - last.substrateGL!;
+  if (drop < minSubstrateDrop) {
+    String g(double v) => v.toStringAsFixed(1);
+    return 'Check data: substrate is ${g(first.substrateGL!)} g/L at t = ${g(first.timeH)} h but ${g(last.substrateGL!)} g/L at '
+        't = ${g(last.timeH)} h, so it did not fall (it must drop by at least $minSubstrateDrop g/L). Yields cannot be calculated; '
+        'check the t = ${g(last.timeH)} h sample.';
+  }
+  return null;
 }
