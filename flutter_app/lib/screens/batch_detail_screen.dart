@@ -180,8 +180,8 @@ class _DetailBodyState extends State<_DetailBody> {
           bottom: TabBar(
             // four short tabs share the width: no sideways scrolling, even at 320 px
             labelPadding: const EdgeInsets.symmetric(horizontal: 2),
-            labelStyle: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
-            unselectedLabelStyle: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500),
+            labelStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+            unselectedLabelStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500),
             // the label shrinks to fit rather than being cut off, even at 320 px
             tabs: [for (final t in tabs) Tab(key: Key('batch_tab_${t.$1}'), child: FittedBox(fit: BoxFit.scaleDown, child: Text(t.$2)))],
           ),
