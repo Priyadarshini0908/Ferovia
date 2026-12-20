@@ -127,7 +127,7 @@ void main() {
     testWidgets('rows show values and the QC badge; Verify only with qc.verify and only for unverified', (t) async {
       final be = FakeBackend();
       await boot(t, be, perms: qc);
-      await openFirstBatch(t, tab: 'samples');
+      await openFirstBatch(t, tab: 'process');
       await scrollTo(t, 'batch_detail_sample_0_row');
       expect(byTag('batch_detail_sample_1_verified_badge'), findsOneWidget);
       expect(byTag('batch_detail_sample_0_verified_badge'), findsNothing);
@@ -146,7 +146,7 @@ void main() {
     testWidgets('a viewer sees samples but no buttons', (t) async {
       final be = FakeBackend();
       await boot(t, be, perms: ['batch.view']);
-      await openFirstBatch(t, tab: 'samples');
+      await openFirstBatch(t, tab: 'process');
       await scrollTo(t, 'batch_detail_sample_0_row');
       expect(byTag('batch_detail_sample_0_verify_btn'), findsNothing);
       expect(byTag('batch_detail_sample_0_edit_btn'), findsNothing);
@@ -158,7 +158,7 @@ void main() {
     testWidgets('add a sample: bad input refused locally, a good one is sent', (t) async {
       final be = FakeBackend();
       await boot(t, be, perms: lab);
-      await openFirstBatch(t, tab: 'samples');
+      await openFirstBatch(t, tab: 'process');
       await scrollTo(t, 'batch_detail_sample_add_btn');
       await t.enterText(byTag('batch_detail_sample_time_h_input'), '12');
       await scrollTo(t, 'batch_detail_sample_add_btn');
@@ -181,7 +181,7 @@ void main() {
     testWidgets('edit prefills the form; delete needs a second tap', (t) async {
       final be = FakeBackend();
       await boot(t, be, perms: lab);
-      await openFirstBatch(t, tab: 'samples');
+      await openFirstBatch(t, tab: 'process');
       await scrollTo(t, 'batch_detail_sample_0_edit_btn');
       await t.tap(byTag('batch_detail_sample_0_edit_btn'));
       await t.pumpAndSettle();
@@ -208,7 +208,7 @@ void main() {
       final be = FakeBackend();
       final saver = FakeSaver();
       await boot(t, be, perms: lab, saver: saver);
-      await openFirstBatch(t, tab: 'report');
+      await openFirstBatch(t, tab: 'downstream');
       await scrollTo(t, 'batch_detail_report_btn');
       await t.tap(byTag('batch_detail_report_btn'));
       await t.pumpAndSettle();
@@ -224,7 +224,7 @@ void main() {
       final be = FakeBackend()..reportFails = true;
       final saver = FakeSaver();
       await boot(t, be, perms: lab, saver: saver);
-      await openFirstBatch(t, tab: 'report');
+      await openFirstBatch(t, tab: 'downstream');
       await scrollTo(t, 'batch_detail_report_btn');
       await t.tap(byTag('batch_detail_report_btn'));
       await t.pumpAndSettle();
@@ -235,7 +235,7 @@ void main() {
       final be2 = FakeBackend();
       final saver2 = FakeSaver()..cancel = true;
       await boot(t, be2, perms: lab, saver: saver2);
-      await openFirstBatch(t, tab: 'report');
+      await openFirstBatch(t, tab: 'downstream');
       await scrollTo(t, 'batch_detail_report_btn');
       await t.tap(byTag('batch_detail_report_btn'));
       await t.pumpAndSettle();
@@ -246,8 +246,10 @@ void main() {
     testWidgets('no report button without report.generate', (t) async {
       final be = FakeBackend();
       await boot(t, be, perms: qc);
-      await openFirstBatch(t);
-      expect(byTag('batch_tab_report'), findsNothing); // the tab is hidden without the permission
+      await openFirstBatch(t, tab: 'downstream');
+      expect(byTag('batch_tab_report'), findsNothing); // the old Report tab is gone: its content is a section of Downstream
+      expect(byTag('batch_report_section_title_text'), findsNothing); // and that section is hidden without the permission
+      expect(byTag('batch_trace_title_text'), findsNothing);
       expect(byTag('batch_detail_report_btn'), findsNothing);
       await close(t);
     });

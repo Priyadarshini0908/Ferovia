@@ -132,7 +132,7 @@ void main() {
     testWidgets('shows the checklist and the recorded values with their lot numbers', (t) async {
       final be = FakeBackend();
       await boot(t, be, perms: viewerPerms);
-      await openFirstBatch(t, tab: 'upstream');
+      await openFirstBatch(t, tab: 'process');
       expect(find.textContaining('the batch can be started'), findsOneWidget);
       expect(find.textContaining('LOT-GLC-2026-14'), findsOneWidget);
       await scrollTo(t, 'batch_upstream_strain_card');
@@ -146,7 +146,7 @@ void main() {
         ..batch1Status = 'planned'
         ..upstreamMissing = ['sterilisation record', 'seed train'];
       await boot(t, be, perms: operatorPerms);
-      await openFirstBatch(t, tab: 'upstream');
+      await openFirstBatch(t, tab: 'process');
       expect(find.textContaining('cannot be started yet'), findsOneWidget);
       expect(byTag('upstream_illustration'), findsOneWidget); // the section header picture
       await scrollTo(t, 'batch_upstream_sterilisation_card');
@@ -174,7 +174,7 @@ void main() {
     testWidgets('media needs a lot number for every component, checked before anything is sent', (t) async {
       final be = FakeBackend()..batch1Status = 'planned';
       await boot(t, be, perms: operatorPerms);
-      await openFirstBatch(t, tab: 'upstream');
+      await openFirstBatch(t, tab: 'process');
       await scrollTo(t, 'batch_upstream_media_edit_btn');
       await t.tap(byTag('batch_upstream_media_edit_btn'));
       await t.pumpAndSettle();
@@ -193,7 +193,7 @@ void main() {
     testWidgets('once the batch has started the records are read-only for everyone', (t) async {
       final be = FakeBackend()..upstreamEditable = false;
       await boot(t, be, perms: operatorPerms);
-      await openFirstBatch(t, tab: 'upstream');
+      await openFirstBatch(t, tab: 'process');
       expect(find.textContaining('Locked'), findsOneWidget);
       expect(byTag('batch_upstream_media_edit_btn'), findsNothing);
       await close(t);
@@ -297,7 +297,7 @@ void main() {
     testWidgets('QC rejects a sample with a reason; the reason is required and then shown on the row', (t) async {
       final be = FakeBackend()..batch1Status = 'completed';
       await boot(t, be, perms: qcPerms);
-      await openFirstBatch(t, tab: 'samples');
+      await openFirstBatch(t, tab: 'process');
       await scrollTo(t, 'batch_detail_sample_0_reject_btn');
       await t.tap(byTag('batch_detail_sample_0_reject_btn'));
       await t.pumpAndSettle();
@@ -320,7 +320,7 @@ void main() {
     testWidgets('without sample.reject there is no Reject button', (t) async {
       final be = FakeBackend();
       await boot(t, be, perms: ['batch.view', 'qc.verify']);
-      await openFirstBatch(t, tab: 'samples');
+      await openFirstBatch(t, tab: 'process');
       await scrollTo(t, 'batch_detail_sample_0_verify_btn');
       expect(byTag('batch_detail_sample_0_reject_btn'), findsNothing);
       await close(t);
@@ -331,7 +331,8 @@ void main() {
     testWidgets('the chain runs product, downstream, batch, seed, media lots, strain; batches and lots are tappable', (t) async {
       final be = FakeBackend();
       await boot(t, be, perms: viewerPerms);
-      await openFirstBatch(t, tab: 'report');
+      await openFirstBatch(t, tab: 'downstream');
+      await scrollTo(t, 'batch_report_card');
       expect(find.text('Not released yet: the report is marked as a draft.'), findsOneWidget);
       for (final n in ['product', 'downstream', 'batch', 'seed', 'media', 'strain']) {
         await scrollTo(t, 'batch_trace_${n}_node');

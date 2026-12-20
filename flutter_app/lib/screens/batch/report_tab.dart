@@ -22,15 +22,18 @@ class ReportTab extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        children: children(context),
+      );
+
+  List<Widget> children(BuildContext context) {
     final c = context.watch<BatchDetailController>();
     final fx = context.fx;
     final b = c.batch;
     final released = b?.status == 'released';
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-      children: [
+    return [
         AppCard(
           accent: released ? statusSuccess : statusWarning,
           tag: 'batch_report_card',
@@ -59,8 +62,7 @@ class ReportTab extends StatelessWidget {
           const EmptyState(icon: Icons.account_tree_outlined, message: 'Traceability is not available.', tag: 'batch_trace_unavailable')
         else
           for (var i = 0; i < c.trace!.chain.length; i++) _TraceNode(index: i, node: c.trace!.chain[i], last: i == c.trace!.chain.length - 1),
-      ],
-    );
+    ];
   }
 }
 

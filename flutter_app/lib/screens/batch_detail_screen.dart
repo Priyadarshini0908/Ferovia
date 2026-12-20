@@ -17,7 +17,7 @@ import '../widgets/common.dart';
 import '../widgets/samples_section.dart';
 import 'batch/analysis_tab.dart';
 import 'batch/downstream_tab.dart';
-import 'batch/report_tab.dart';
+import 'batch/process_tab.dart';
 import 'batch/stepper_card.dart';
 import 'batch/upstream_tab.dart';
 import 'batch_form_screen.dart';
@@ -162,14 +162,13 @@ class _DetailBodyState extends State<_DetailBody> {
       );
     }
     // Tabs without a permission are not shown at all.
+    // Four tabs, in the order the batch record is made: Overview, Process (upstream, readings, samples), Analysis, Downstream (steps,
+    // QC and release, report, traceability). Nothing was removed; the Report and Traceability section keeps its permission.
     final tabs = <(String, String, Widget)>[
       ('overview', 'Overview', _page(c, _overview(c, b, perms))),
-      ('upstream', 'Upstream', UpstreamTab(perms: perms)),
-      ('readings', 'Readings', _page(c, _readings(c, b, perms))),
-      ('samples', 'Samples', _page(c, [SamplesSection(ctrl: c, perms: perms, status: b.status)])),
+      ('process', 'Process', _process(c, b, perms)),
       if (RolePolicy.canSimulate(perms) || RolePolicy.canUseAfieAndAi(perms)) ('analysis', 'Analysis', const AnalysisTab()),
       ('downstream', 'Downstream', DownstreamTab(perms: perms)),
-      if (RolePolicy.canDownloadReport(perms)) ('report', 'Report', ReportTab(perms: perms)),
     ];
     return DefaultTabController(
       length: tabs.length,
@@ -179,8 +178,7 @@ class _DetailBodyState extends State<_DetailBody> {
           title: appBar.title,
           actions: appBar.actions,
           bottom: TabBar(
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
+            // four short tabs share the width: no sideways scrolling, even at 320 px
             tabs: [for (final t in tabs) Tab(key: Key('batch_tab_${t.$1}'), text: t.$2)],
           ),
         ),
@@ -224,10 +222,45 @@ class _DetailBodyState extends State<_DetailBody> {
   }
 
   List<Widget> _readings(BatchDetailController c, Batch b, Set<String> perms) => [
-        const SectionTitle('Readings', 'batch_detail_charts_title_text'),
         _Charts(readings: c.readings),
         if (RolePolicy.canAddReadings(perms, b.status)) _ReadingForm(vals: _vals, onAdd: _addReading, onImport: _importCsv, ctrl: c),
       ];
+
+  /// Process tab: upstream preparation, then the readings of the run, then the lab samples.
+  Widget _process(BatchDetailController c, Batch b, Set<String> perms) {
+    final u = c.upstream;
+    final nr = c.readings.length, ns = c.samples.length;
+    return ProcessTab(
+      onRefresh: c.load,
+      stages: [
+        ProcessStage(
+          key: 'upstream',
+          title: 'Upstream preparation',
+          short: 'Upstream',
+          when: 'Before the run: media, sterilisation, seed, calibration, strain',
+          summary: u == null ? 'Not available' : (u.ready ? 'Checklist complete' : 'Checklist incomplete'),
+          tone: u == null ? null : (u.ready ? statusSuccess : statusWarning),
+          children: UpstreamTab(perms: perms).children(context),
+        ),
+        ProcessStage(
+          key: 'readings',
+          title: 'Readings',
+          short: 'Readings',
+          when: 'During the run: online temperature, pH and dissolved oxygen',
+          summary: nr == 0 ? 'No readings yet' : '$nr reading${nr == 1 ? '' : 's'}',
+          children: _readings(c, b, perms),
+        ),
+        ProcessStage(
+          key: 'samples',
+          title: 'Samples',
+          short: 'Samples',
+          when: 'Lab results: biomass, substrate and product, then QC',
+          summary: ns == 0 ? 'No samples yet' : '$ns sample${ns == 1 ? '' : 's'}',
+          children: [SamplesSection(ctrl: c, perms: perms, status: b.status)],
+        ),
+      ],
+    );
+  }
 }
 
 class _Header extends StatelessWidget {

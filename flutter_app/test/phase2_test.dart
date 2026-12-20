@@ -113,7 +113,7 @@ void main() {
       await scrollTo(t, 'batch_detail_kpi_panel');
       expect(find.text('41.50'), findsOneWidget);
       expect(byTag('batch_detail_check_data_banner'), findsOneWidget);
-      await openTab(t, 'batch_tab_readings');
+      await openTab(t, 'batch_tab_process');
       for (final tag in ['batch_detail_temp_chart', 'batch_detail_ph_chart', 'batch_detail_do_chart']) {
         await scrollTo(t, tag);
         expect(byTag(tag), findsOneWidget, reason: tag);
@@ -130,7 +130,7 @@ void main() {
       await openTab(t, 'nav_batches_tab');
       await t.tap(byTag('batches_item_0_card'));
       await t.pumpAndSettle();
-      await openTab(t, 'batch_tab_readings');
+      await openTab(t, 'batch_tab_process');
       await scrollTo(t, 'batch_detail_readings_empty');
       expect(find.text('No readings yet.'), findsOneWidget);
       await close(t);
@@ -142,7 +142,7 @@ void main() {
       await openTab(t, 'nav_batches_tab');
       await t.tap(byTag('batches_item_0_card'));
       await t.pumpAndSettle();
-      await openTab(t, 'batch_tab_readings');
+      await openTab(t, 'batch_tab_process');
       await scrollTo(t, 'batch_detail_reading_add_btn');
 
       Future<void> fill(String time, String temp, String ph, String doPct) async {
@@ -178,7 +178,7 @@ void main() {
       await openTab(t, 'nav_batches_tab');
       await t.tap(byTag('batches_item_0_card'));
       await t.pumpAndSettle();
-      await openTab(t, 'batch_tab_readings');
+      await openTab(t, 'batch_tab_process');
       await scrollTo(t, 'batch_detail_reading_import_btn');
       await t.tap(byTag('batch_detail_reading_import_btn'));
       await t.pumpAndSettle();
@@ -195,7 +195,7 @@ void main() {
       await openTab(t, 'nav_batches_tab');
       await t.tap(byTag('batches_item_0_card'));
       await t.pumpAndSettle();
-      await openTab(t, 'batch_tab_readings');
+      await openTab(t, 'batch_tab_process');
       await scrollTo(t, 'batch_detail_reading_import_btn');
       await t.tap(byTag('batch_detail_reading_import_btn'));
       await t.pumpAndSettle();

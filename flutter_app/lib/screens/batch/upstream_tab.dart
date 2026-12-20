@@ -16,14 +16,20 @@ class UpstreamTab extends StatelessWidget {
   const UpstreamTab({super.key, required this.perms});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        children: children(context),
+      );
+
+  List<Widget> children(BuildContext context) {
     final c = context.watch<BatchDetailController>();
     final fx = context.fx;
     final u = c.upstream;
     final status = c.batch?.status ?? '';
     final canEdit = RolePolicy.canRecordUpstream(perms, status) && (u?.editable ?? true);
     if (u == null) {
-      return const EmptyState(icon: Icons.inventory_2_outlined, message: 'Upstream records are not available.', hint: 'Pull down to refresh.', tag: 'batch_upstream_unavailable');
+      return const [EmptyState(icon: Icons.inventory_2_outlined, message: 'Upstream records are not available.', hint: 'Pull down to refresh.', tag: 'batch_upstream_unavailable')];
     }
 
     Future<void> sheet(String name, String title, List<SheetField> fields, Map<String, dynamic> Function(Map<String, String>) body, {String? note, String? Function(Map<String, String>)? check}) async {
@@ -72,10 +78,7 @@ class UpstreamTab extends StatelessWidget {
 
     final m = u.media, st = u.sterilisation, sd = u.seedTrain, sr = u.strain;
     final ph = u.calibration('ph'), dox = u.calibration('do');
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-      children: [
+    return [
         const Center(child: Illustration(name: 'checklist', caption: 'Record what went into the batch before it starts.', tag: 'upstream_illustration')),
         AppCard(
           accent: u.ready ? statusSuccess : statusWarning,
@@ -172,8 +175,7 @@ class UpstreamTab extends StatelessWidget {
             : null, sr == null ? 'Record strain' : 'Change strain'),
         if (!canEdit && !(u.ready))
           LegendText(perms.contains(RolePolicy.upstreamRecord) ? 'Records can only be added while the batch is Planned or Prepared.' : 'Only the Process Operator records upstream data.', tag: 'batch_upstream_readonly_text'),
-      ],
-    );
+    ];
   }
 
   Future<void> _seedSheet(BuildContext context, BatchDetailController c) async {

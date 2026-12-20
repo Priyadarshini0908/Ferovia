@@ -82,7 +82,8 @@ void main() {
 
       final be2 = FakeBackend()..samples = [];
       await boot(t, be2, perms: engineerPerms);
-      await openFirstBatch(t, tab: 'samples');
+      await openFirstBatch(t, tab: 'process');
+      await scrollTo(t, 'batch_detail_samples_empty');
       expect(find.descendant(of: byTag('batch_detail_samples_empty'), matching: find.byType(SvgPicture)), findsOneWidget);
       await close(t);
     });
@@ -90,7 +91,7 @@ void main() {
     testWidgets('Upstream, Analysis and Downstream open with their picture and a one-line caption', (t) async {
       await boot(t, FakeBackend(), perms: engineerPerms);
       for (final (tab, tag, caption) in [
-        ('upstream', 'upstream_illustration', 'Record what went into the batch before it starts.'),
+        ('process', 'upstream_illustration', 'Record what went into the batch before it starts.'),
         ('analysis', 'analysis_illustration', 'Simulate, evaluate and predict this batch.'),
         ('downstream', 'downstream_illustration', 'From harvest to a released product.'),
       ]) {
