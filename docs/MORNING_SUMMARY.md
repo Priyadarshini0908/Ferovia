@@ -16,34 +16,50 @@ Everything below is on the `polish` branch only. Nothing was pushed to `main`, n
 7. **ML model card**: re-ran the whole evaluation (fresh, 6,000 simulated batches, nothing saved, served model untouched) and added a dated table next to the v1.0 numbers. Conclusions unchanged: hold-out R² 0.94 (titre) / 0.97 (Yp/s) on simulated data; negative R² on unseen organisms and on the app's own demo batches; not for release decisions.
 8. `docs/CODE_MAP.md` updated; 9. `docs/VIVA_PREP.md` written.
 
-## Test numbers (all from real runs tonight, on `polish`)
+## Update after your second set of instructions (polish branch only; nothing pushed to main)
+
+### Your decisions 1 to 6
+1. **SCE-001 sample and user #6 (live data): prepared, NOT applied.** I have no live credentials and you are not writing passwords to disk, so I could not and did not change live data. Two tools are ready, both tested on a scratch copy of your verified backup:
+   * `python scripts/live_fixups.py` (dry run) then `--apply`: finds the one impossible sample of SCE-001 (t = 24 h, substrate 32 g/L from a 20 g/L start), refuses to continue unless it is exactly one, deletes it, and prints the KPIs. Tested result on the backup copy: before titre 23.0, Yp/s and Yx/s empty ("check data"); after: titre 8.9, Yp/s 0.449, Yx/s 0.164, productivity 0.89, duration 10 h, 7 samples left. Needs `FEROVIA_ADMIN_PASSWORD` set in your own shell.
+   * `python manage.py replace_user_identity 6 --email user6@ferovia.local --name "Demo User Six"` (dry run), then add `--apply`: swaps the real e-mail, name and phone of that one account for fictional ones (`+1 555 010 0106`), changes nothing else, refuses non-fictional values. It needs `DATABASE_URL` in your shell (the admin API cannot change an e-mail address). It has 5 tests. The repo and the seed contain no real personal data (checked again).
+   * Order for the morning: live backup copy already exists, run the dry run, run `--apply`, open Batches, SCE-001, confirm the Yield cells show numbers.
+2. **APK QR removed** from the web login page (and `web/img` and `docs/qr` PNGs, and the APK entry of `scripts/make_qr.py`). Correction: I earlier said Selenium tests depended on that QR; none did. New assertions: Selenium `test_login_page_offers_no_apk_download` (no install text, no `.apk`, no QR image or caption) and `test_login_page_still_shows_the_source_code_qr`; the login suite checks the two QR ids are absent.
+3. **Kotlin-era docs labelled**: a banner "Earlier version ... current phone app is Flutter" on `docs/APPIUM_FAILURE_ANALYSIS.md`, `REQUIREMENTS_COVERAGE.md`, `PHONE_INSTALL.md`, `RELEASE.md`, `MASTER_PROMPT.md`, `SCIENTIFIC_SPEC.md`, `APPLICABILITY.md`, `WHERE_I_STOPPED.md`, a header in `scripts/build_apk.ps1`, and new `app/README.md` and `appium-tests/README.md`.
+4. **Kotlin app kept.** TC_PROF_010 / TC_PROF_011: **a genuine bug in the Kotlin app, found with CI evidence.** The app is edge-to-edge, so Android no longer resizes it for the keyboard; the open keyboard covered the confirm-password field, the Appium tap landed on a keyboard key, and that character was typed into the new-password field (15 characters instead of 14, so "New passwords do not match"). Proof: three CI runs with extra diagnostics (field lengths after each action): the length of the new-password field went 14 to 15 exactly at the click on the confirm field. Fix: `imePadding()` on the Profile screen column (a real fix for real users, not a test change). After the fix a CI run of 7 targeted tests passed 7 of 7 (run 50664867243).
+5. **The three flaky tests**: cause found and fixed, no skips, no blind retries.
+   * TC_NOTIF_012 and TC_REG_P0_008: the app learns about new server alerts by asking for a sync token every 5 seconds, so the badge trails the server on a busy CI emulator (failure showed badge 20 against server 25). TC_NOTIF_012 also wrongly assumed one evaluation creates exactly one alert (it created 6). They now wait (up to 40 s, re-reading both numbers each second) until the badge equals the server's unread count, and fail with both numbers if it never does; TC_NOTIF_012 now asserts the server count rose and the badge caught up.
+   * TC_TWIN_013: a Compose field was recomposed between finding it and reading it (`StaleElementReferenceException` in the typing read-back); the read now goes through `text()` which re-finds the element.
+   * Evidence: the 7 targeted tests passed 7 of 7 in run 50664867243. A full 400-test Android run on `polish` was started at the end (run 50667797390): its result is at the bottom of this file if it finished.
+
+### A. Brand screenshot problems
+1. **Empty-square icons: an artefact of my render harness, not real.** `flutter test` renders with a placeholder font unless the icon font is loaded; my screenshot harness loaded Poppins but not `MaterialIcons`. Evidence in `shots/polish/`: `A1_without_icon_font_settings.png` (squares) against `A1_with_icon_font_settings_top.png` (same screen, same code, icon font loaded: real icons). The web app's screenshots (`shots/polish/web/`) show real icons (it uses text glyphs and SVG). I could not capture a physical-phone screenshot (not touching your phone), so for a real device the evidence is the font being a standard Flutter asset plus the harness proof. If you want certainty, look at the phone after you install a new build.
+2. **ID badge**: with no employee ID the placeholder is now a theme-coloured box with a muted QR glyph (no white square). With an ID it stays dark on white, which a QR code needs to be scannable. Test added.
+3. **"Connecting..." chip**: two real bugs. The first check ran only after 5 seconds, and a server that answered the sync call with an error status (for example 404) never moved the chip off "Connecting". Now the first check is immediate, an answer with an error status counts as connected, and no answer at all (timeout or no network, which the client reports without a status) shows "Offline" (it used to stay as it was). Screenshots: `A3_chip_connected_home.png` ("Synced just now", green) and `A3_chip_offline_home.png` ("Offline", amber). 3 tests.
+4. **Seeded demo users** now have realistic names: Anika Rao (Admin), Daniel Okafor (Process Operator), Sofia Martins (QC Analyst), Tomas Weber (Process Engineer). The role-based `@ferovia.local` login addresses (`admin@`, `operator@`, `qc@`, `engineer@`) are unchanged on purpose: renaming them would create new accounts on the live site on the next deploy and break the live Selenium run, the load tests and CI. The Flutter test data no longer uses "Eng Ineer" or example.com. The web app shows whatever the server sends, so it shows the new names (`shots/polish/web/A5_settings_scrolled_down.png`). The names will appear on the live site after the next deploy (seed_demo runs on deploy and renames the existing accounts in place).
+5. **Settings scrolled down**: `shots/polish/A5_settings_scrolled_down.png` (Flutter) and `shots/polish/web/A5_settings_scrolled_down.png`. Honest gap: the Flutter Settings has My account, Users and employees, Roles and permissions, About. **Organism presets exists only in the web app; "Alert thresholds" and "Sample defaults" do not exist in either app** (no backend for them), so they are not on screen and I did not fake them. Decision for you: build them, or drop them from the brand brief.
+
+### B. Four-tab batch page (Flutter and web, same structure)
+* Tabs: **Overview** (status, stepper, setpoints, KPIs, summary, lifecycle buttons, as before), **Process** (1 Upstream preparation, 2 Readings, 3 Samples, one scrolling page, each section with a numbered header saying where it sits in the run, a state chip such as "Checklist complete" or "No readings yet", and its own empty state; a jump bar with "1 Upstream, 2 Readings, 3 Samples" stays at the top while you scroll), **Analysis** (simulator, AFIE, ML prediction; same permission as before), **Downstream** (downstream steps, final QC and release, then "Report and traceability").
+* No feature removed. Permissions unchanged: the old Report tab was shown only with `report.generate`; its content (PDF download and traceability) is now a section of Downstream with the same condition. Analysis still needs `simulator.run` or `ai.recommend`.
+* Tabs scale to fit; no sideways scroll at 320x568, 360x740 or landscape (Flutter overflow tests run all four tabs at 320x568, 360x740, 740x360 and 568x320; Selenium checks the web page and tab row at 320x568, 360x740 and 740x360).
+* Tests: every test that named an old tab was changed, none deleted. New: Flutter `batch_tabs_test.dart` (8 tests: four tabs and no old ones, permissions, no sideways scroll at 320 px, section order, jump, empty states, Downstream report permission both ways), Selenium `test_13_batch_tabs.py` (15 tests), login suite "Batch page: four tabs in time order" (3 per role).
+* Screenshots of all four tabs: Flutter `shots/polish/B_tab1_overview.png`, `B_tab2_process_top.png`, `B_tab2_process_readings.png`, `B_tab2_process_samples.png`, `B_tab3_analysis.png`, `B_tab4_downstream.png`, `B_tab4_downstream_report_trace.png`, and `B_320x568_process.png`, `B_landscape_process.png`; web in `shots/polish/web/` (same names plus `B_desktop_process.png`). (`shots/` is not committed.)
+* Small change you did not ask for: the text "Record these on the Upstream tab" now says "Upstream preparation section of the Process tab".
+
+## Test numbers (real runs, after all of the above, on `polish`)
 | Suite | Result |
 |---|---|
-| Backend pytest (`run_tests.ps1 backend`) | **552 passed**, 0 failed |
-| Login suite (`login-tests.js`, local backend) | **454 of 454 passed** |
-| Selenium Python suite (local backend) | **658 passed, 2 skipped, 2 passed only on automatic rerun** (flaky, not hidden) |
-| Flutter `flutter test` | **119 passed**; `flutter analyze` **no issues** |
-| Appium smoke | **not run**: no emulator exists on this laptop and the only device is your phone |
-| ML evaluation (fresh, not saved) | titre R² 0.9355, Yp/s R² 0.9668 on 600+ held-out simulated batches |
-Note: the Selenium/login/backend runs were before the last small commit (API title text "Ferovia API"); I re-ran the one test that asserts that title (passes).
+| Backend pytest | **557 passed**, 0 failed |
+| Login suite (`login-tests.js`) | **468 of 468 passed** |
+| Selenium Python suite | **675 passed, 2 skipped** (HTTPS-only checks), 1 passed on automatic rerun (flaky, not hidden) |
+| Flutter `flutter test` | **132 passed**; `flutter analyze` no issues |
+| Android E2E, 7 targeted tests (PROF_006/007/010/011, NOTIF_012, REG_P0_008, TWIN_013) | **7 of 7 passed** (run 50664867243) |
+| Appium smoke on a local emulator | not run (no emulator, your phone untouched) |
+Earlier same-night numbers (before the second instructions) are in the git history of this file.
 
-## Anything red
-* **Android E2E (Kotlin app) on `main`**: full run after the README push: 395 passed, 2 failed, 3 skipped of 400, gate PASS. `TC_PROF_010` and `TC_PROF_011` (change password) fail in every run since the lifecycle work. My manual targeted run (4 tests: 2 failed) shows a FAIL gate; I kept it. The failure screenshot shows the form saying "New passwords do not match" with the form below the fold. Likely a layout shift in the Kotlin Profile screen. Not fixed: no emulator to verify. `TC_NOTIF_012`, `TC_REG_P0_008`, `TC_TWIN_013` pass in some runs and fail in others. **Correction**: earlier I called Android E2E "green"; the gate passes but these tests fail.
-* The Kotlin app is not adapted to the lifecycle gates.
-
-## Decisions I need from you
-1. **Live SCE-001 sample**: delete it (as admin: web, Batches, SCE-001, Samples tab, the t = 24 h row, Delete). I will not do live writes.
-2. **Live user #6** has a real Gmail address and phone: change it in Settings, Users and employees, or tell me to leave it.
-3. **Old APK QR**: the web login page and `web/img/ferovia-apk-qr.png` still point at the old Kotlin APK (release v1.0.0). I left it because Selenium tests assert it. Options: replace with the Flutter build, or remove QR plus the tests together.
-4. **Delete or keep** (unsure): `docs/WHERE_I_STOPPED.md` (now marked historical), `docs/APPIUM_FAILURE_ANALYSIS.md`, `docs/REQUIREMENTS_COVERAGE.md`, `docs/PHONE_INSTALL.md`, `scripts/build_apk.ps1` (Kotlin era), `docs/qr/ferovia-apk-qr.png`, `scripts/make_qr.py`, the tracked `Vulnerability Test Results/` (31 generated files).
-5. Retire or fix the Kotlin app and its 400-test Appium suite?
-6. Merge `polish` into `main` after review. Live batch count check from earlier: Home "Total batches" card (any role) should read **26** (24 from the backup plus the two demo batches seed_demo adds).
-
-## Still left
-* Long functions not refactored (risk): `ml/train_model.py main` (151 lines), `intelligence/afie.py evaluate_telemetry` (148), `batches/report.py build_report` (117), `report_lifecycle.sections` (104), `digital_twin.simulate_monod_rk4` (102), `seed_demo.handle` (102); `web/app.js` is one 1,677-line file.
-* Flutter parity gaps (envelope chart and glossary, organism/date filters, batch CSV import, organism presets editor), web alert pop-up setting.
-* The served ML model (v1.0) was not retrained.
-* Alert thresholds and Sample defaults Settings sections do not exist.
-* Item 11 (extra improvement): I did not start a new feature; the weakest parts are the Kotlin app and the missing server-side guard against impossible samples (only a read-only audit exists). I chose not to change write behaviour unattended.
-
-Where I stopped: items 1 to 10 done, item 10 minus the Appium smoke run; item 11 not started beyond the above.
+## Still red or open
+* Nothing known red in the suites above. Full Android E2E on `polish`: see the last line of this file.
+* Live data fixes (SCE-001 sample, user #6) wait for you.
+* Flutter lacks Organism presets, the envelope chart, filters, batch CSV import (`docs/FEATURE_PARITY.md`, table now shows tabs as equal); Alert thresholds and Sample defaults do not exist anywhere.
+* Kotlin app: not adapted to the lifecycle gates (unchanged), no longer has the change-password bug.
+* Long functions and the 1,700-line `web/app.js` are still unrefactored.
