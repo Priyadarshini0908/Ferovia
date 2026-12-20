@@ -102,9 +102,19 @@ def _change_password(p, old, new):
     """Fill the three password fields, submit, and wait for the success message.
     If it does not come, fail with what the form actually holds (lengths only, never the values) and what the screen says."""
     steps = []
+
+    def lengths():
+        out = []
+        for tag in (p.OLD, p.NEW, p.CONFIRM):
+            try:
+                out.append(str(len(p.wait_visible(tag, 2).text)))
+            except Exception:
+                out.append("-")
+        return "/".join(out)   # old/new/confirm
+
     for tag, value in ((p.OLD, old), (p.NEW, new), (p.CONFIRM, new)):
         p.type(tag, value)
-        steps.append(f"{tag.split('_')[1]}: typed {len(value)}, field shows {len(p.wait_visible(tag).text)}")
+        steps.append(f"after typing {tag.split('_')[1]} ({len(value)} chars): old/new/confirm lengths {lengths()}")
     typed_new = p.wait_visible(p.NEW).text
     p.hide_keyboard()
     p.tap(p.CHANGE_PW)
