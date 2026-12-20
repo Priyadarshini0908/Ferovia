@@ -357,6 +357,10 @@ def build_report(batch, user) -> bytes:
     story.append(P(SECTION_TITLES["audit"], h2))
     story.append(P("Not available: the audit log (who changed what, and when) is future work. Only the creator and the start/end times above are recorded.", body))
 
+    # 9+ lifecycle: upstream records, downstream cascade, product QC / release, traceability
+    from . import report_lifecycle
+    story.extend(report_lifecycle.sections(batch, P, h2, note, body, _table, start_no=9))
+
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=15 * mm, rightMargin=15 * mm, topMargin=30 * mm, bottomMargin=20 * mm,
                             title=f"Ferovia batch report {batch.batch_code}", author="Ferovia")

@@ -348,4 +348,5 @@ def test_seeded_analytics_endpoint_end_to_end(seeded):
         assert o["golden_count"] == 2 and o["envelope"] and len(o["envelope"]["max"]) == 25
         assert o["envelope"]["min"][0] is not None
     yeast = next(o for o in d["organisms"] if o["organism"] == "Saccharomyces cerevisiae")
-    assert yeast["summary"]["yp_s"]["n"] == 2 and 0.3 < yeast["summary"]["yp_s"]["mean"] < 0.6
+    # the finished yeast runs: the two golden references and the released demo batch FERM-2026-010 (Released keeps its frozen KPIs)
+    assert yeast["summary"]["yp_s"]["n"] == 3 and 0.3 < yeast["summary"]["yp_s"]["mean"] < 0.6

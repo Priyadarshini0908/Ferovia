@@ -142,6 +142,12 @@ class BatchViewSet(viewsets.ModelViewSet):
         if changed - MEASURED_BY_READING - MEASURED_BY_SAMPLE:
             check_code(self.request.user, "batch.edit_setpoints")
         serializer.save()
+        if new != old and new == BatchStatus.RELEASED:      # the QC sign-off that releases the batch is recorded with name and time
+            who = self.request.user
+            Batch.objects.filter(pk=batch.pk).update(released_by=who, released_by_name=who.full_name or who.email, released_at=timezone.now())
+            batch.refresh_from_db()
+        elif new != old and old == BatchStatus.RELEASED:
+            Batch.objects.filter(pk=batch.pk).update(released_by=None, released_by_name="", released_at=None)
 
 
 class DashboardSummaryView(APIView):
@@ -430,7 +436,9 @@ class BatchSampleVerifyView(APIView):
                 sample.qc_verified_by = request.user
                 sample.qc_verified_by_name = request.user.full_name or request.user.email
                 sample.qc_verified_at = timezone.now()
-                sample.save(update_fields=["qc_verified_by", "qc_verified_by_name", "qc_verified_at", "updated_at"])
+                sample.qc_rejected_by, sample.qc_rejected_by_name, sample.qc_rejected_at, sample.qc_reject_reason = None, "", None, ""   # the latest decision stands
+                sample.save(update_fields=["qc_verified_by", "qc_verified_by_name", "qc_verified_at", "qc_rejected_by", "qc_rejected_by_name",
+                                           "qc_rejected_at", "qc_reject_reason", "updated_at"])
         return Response(SampleSerializer(sample).data)
 
 

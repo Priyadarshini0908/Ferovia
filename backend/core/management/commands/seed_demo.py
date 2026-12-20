@@ -7,7 +7,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
 from batches import seed_series
-from batches.models import Batch, BatchStatus, Reading, Sample
+from batches.models import LOCKED_STATUSES, Batch, BatchStatus, Reading, Sample
 from core.models import Designation, User, UserRole
 from core.permission_codes import SEED_DESIGNATIONS
 from intelligence.afie import evaluate_telemetry
@@ -151,6 +151,40 @@ SAMPLE_BATCHES = [
         "hours_ago": 10,
         "notes": "Healthy budding morphology confirmed under microscope.",
     },
+    {
+        "batch_code": "FERM-2026-009",
+        "name": "Citric Acid Bioreactor 09",
+        "organism": "Aspergillus niger",
+        "status": BatchStatus.DOWNSTREAM,
+        "volume_liters": 2500.0,
+        "target_temperature": 28.0,
+        "current_temperature": 28.0,
+        "target_ph": 4.2,
+        "current_ph": 4.2,
+        "dissolved_oxygen": 55.0,
+        "substrate_concentration": 5.0,
+        "biomass_concentration": 14.0,
+        "product_yield": 42.0,
+        "hours_ago": 70,
+        "notes": "Fermentation complete; harvest and separation done, purification next.",
+    },
+    {
+        "batch_code": "FERM-2026-010",
+        "name": "Ethanol Batch 10",
+        "organism": "Saccharomyces cerevisiae",
+        "status": BatchStatus.RELEASED,
+        "volume_liters": 500.0,
+        "target_temperature": 30.0,
+        "current_temperature": 30.0,
+        "target_ph": 5.0,
+        "current_ph": 5.0,
+        "dissolved_oxygen": 35.0,
+        "substrate_concentration": 2.0,
+        "biomass_concentration": 7.0,
+        "product_yield": 19.0,
+        "hours_ago": 140,
+        "notes": "Fully processed, QC verified and released: use it to follow the traceability chain end to end.",
+    },
 ]
 
 
@@ -220,7 +254,7 @@ class Command(BaseCommand):
             started_at = now - timedelta(hours=hours_ago)
             ended_at = (
                 started_at + timedelta(hours=24)
-                if data["status"] in (BatchStatus.COMPLETED, BatchStatus.ABORTED)
+                if data["status"] in (BatchStatus.COMPLETED, BatchStatus.ABORTED, BatchStatus.DOWNSTREAM, BatchStatus.RELEASED)
                 else None
             )
             if data["status"] == BatchStatus.PLANNED:
@@ -248,6 +282,7 @@ class Command(BaseCommand):
 
         self._seed_time_series(operator_user, now)
         self._seed_upstream(operator_user, now)
+        self._seed_downstream(operator_user, seeded_users["qc"], now)
 
         created_alerts = 0
         for batch in Batch.objects.all():
@@ -369,6 +404,45 @@ class Command(BaseCommand):
                     "recorded_by": operator_user, "recorded_at": started - timedelta(hours=8)})
         self.stdout.write(self.style.SUCCESS(f"Seeded upstream records for {done} batches."))
 
+    # step -> (share of the previous quantity that goes in, share that comes out): typical recoveries, kept deterministic
+    DOWNSTREAM = [("harvest", 0.985, 0.97), ("separation", 0.99, 0.90), ("purification", 0.99, 0.72), ("formulation", 0.995, 0.96)]
+
+    def _seed_downstream(self, operator_user, qc_user, now):
+        """FERM-2026-009 sits in Downstream with two of four steps recorded and nothing QC-decided yet (so the next step and the Release
+        gate can be shown). FERM-2026-010 is complete: every step, every sample QC verified, final product QC, released by QC."""
+        from batches import downstream
+
+        for code, steps, finished in (("FERM-2026-009", 2, False), ("FERM-2026-010", 4, True)):
+            batch = Batch.objects.filter(batch_code=code).first()
+            if batch is None or batch.started_at is None:
+                continue
+            ended = batch.ended_at or now
+            qty = downstream.fermentation_quantity(batch)["quantity_g"]
+            if not qty:
+                continue
+            downstream.DownstreamStep.objects.filter(batch=batch).delete()
+            downstream.ProductQC.objects.filter(batch=batch).delete()
+            held = qty
+            for i, (kind, take, keep) in enumerate(self.DOWNSTREAM[:steps]):
+                taken = round(held * take, 1)
+                out = round(taken * keep, 1)
+                downstream.DownstreamStep.objects.create(
+                    batch=batch, kind=kind, input_g=taken, output_g=out, recorded_by=operator_user,
+                    recorded_by_name=operator_user.full_name or operator_user.email, recorded_at=ended + timedelta(hours=3 + 4 * i))
+                held = out
+            when = ended + timedelta(hours=3 + 4 * steps)
+            if finished:
+                for s in batch.samples.all():
+                    Sample.objects.filter(pk=s.pk).update(qc_verified_by=qc_user, qc_verified_by_name=qc_user.full_name or qc_user.email,
+                                                          qc_verified_at=ended + timedelta(hours=1))
+                downstream.ProductQC.objects.create(
+                    batch=batch, purity_pct=99.2, potency_value=96.5, potency_unit="% w/w", notes="Within specification.",
+                    recorded_by=qc_user, recorded_by_name=qc_user.full_name or qc_user.email, recorded_at=when)
+                Batch.objects.filter(pk=batch.pk).update(released_by=qc_user, released_by_name=qc_user.full_name or qc_user.email, released_at=when + timedelta(hours=1))
+            else:
+                Batch.objects.filter(pk=batch.pk).update(released_by=None, released_by_name="", released_at=None)
+        self.stdout.write(self.style.SUCCESS("Seeded downstream records for the Downstream and Released demo batches."))
+
     @staticmethod
     def _replace_series(batch, rows):
         Reading.objects.filter(batch=batch).delete()
@@ -378,7 +452,7 @@ class Command(BaseCommand):
         Sample.objects.bulk_create(samples)
         Batch.objects.filter(pk=batch.pk).update(kpi_snapshot=None, kpi_frozen_at=None)   # re-freeze from the regenerated samples
         batch.refresh_from_db()
-        if batch.status == "completed":
+        if batch.status in LOCKED_STATUSES:        # completed, downstream and released batches keep frozen KPIs
             batch.freeze_kpis()
 
     @staticmethod

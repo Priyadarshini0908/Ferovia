@@ -57,8 +57,13 @@ def _upstream_gate(batch) -> list[str]:
     return upstream.missing(batch)
 
 
+def _release_gate(batch) -> list[str]:
+    from . import downstream
+    return downstream.release_blockers(batch)
+
+
 # status -> list of gate functions(batch) -> list[str]
-_GATES: dict[str, list] = {S.PREPARED: [_upstream_gate], S.ACTIVE: [_upstream_gate]}
+_GATES: dict[str, list] = {S.PREPARED: [_upstream_gate], S.ACTIVE: [_upstream_gate], S.RELEASED: [_release_gate]}
 
 
 def check_transition(user, batch, to: str) -> None:

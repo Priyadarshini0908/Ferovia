@@ -139,6 +139,8 @@ class SampleSerializer(serializers.ModelSerializer):
     biomass_estimated = serializers.BooleanField(read_only=True)
     qc_verified = serializers.BooleanField(read_only=True)
     qc_verified_by = serializers.CharField(source="qc_verified_by_name", read_only=True)
+    qc_rejected = serializers.BooleanField(read_only=True)
+    qc_rejected_by = serializers.CharField(source="qc_rejected_by_name", read_only=True)
 
     class Meta:
         model = Sample
@@ -146,8 +148,9 @@ class SampleSerializer(serializers.ModelSerializer):
             "id", "time_h", "biomass_g_l", "biomass_method", "od600", "substrate_g_l", "product_g_l", "method_note",
             "biomass_value", "biomass_estimated", "created_at",
             "qc_verified", "qc_verified_by", "qc_verified_at",
+            "qc_rejected", "qc_rejected_by", "qc_rejected_at", "qc_reject_reason",
         ]
-        read_only_fields = ["id", "created_at", "qc_verified_at"]
+        read_only_fields = ["id", "created_at", "qc_verified_at", "qc_rejected_at", "qc_reject_reason"]
 
     def validate(self, attrs):
         keys = ("biomass_g_l", "od600", "substrate_g_l", "product_g_l")

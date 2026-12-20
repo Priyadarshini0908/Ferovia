@@ -87,7 +87,8 @@ def test_downstream_is_started_by_the_operator_and_released_only_with_the_releas
     assert _move(_client("operator"), batch, S.DOWNSTREAM).status_code == 200
     assert _move(_client("operator"), batch, S.RELEASED).status_code == 403
     assert _move(_client("engineer"), batch, S.RELEASED).status_code == 403
-    assert _move(_client("qc"), batch, S.RELEASED).status_code == 200      # no gates registered yet in this test module's scope
+    r = _move(_client("qc"), batch, S.RELEASED)                            # the right alone is not enough: the release gate must be met
+    assert r.status_code == 400 and r.json()["blocked_by"]
 
 
 def test_segregation_of_duties_the_admin_can_never_release_or_verify():
