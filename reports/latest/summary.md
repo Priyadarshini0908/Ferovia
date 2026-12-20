@@ -2,19 +2,19 @@
 
 | Field | Value |
 |---|---|
-| Build Number | 54 |
-| Execution Date | 2026-12-20 16:16 UTC |
-| Git Commit | 83bd88e18e18b4a7d85741ef9281aed01783dcf3 |
+| Build Number | 55 |
+| Execution Date | 2026-12-20 17:30 UTC |
+| Git Commit | cf435c9aa16292a25553ff6f8f31686c47b4e224 |
 | Branch | main |
 | APK Version | 1.0.0 |
 | Device | sdk_gphone64_x86_64 |
 | Android Version | 14 |
 | Total / Executed | 400 / 397 |
-| Passed / Failed | 393 / 4 |
+| Passed / Failed | 395 / 2 |
 | Skipped / Blocked | 3 / 0 |
-| Pass % / Fail % | 98.99% / 1.01% |
-| Critical failures | 3 of 107 (2.8%) |
-| Duration (sum of shards) | 9079.7s |
+| Pass % / Fail % | 99.5% / 0.5% |
+| Critical failures | 2 of 107 (1.87%) |
+| Duration (sum of shards) | 9145.3s |
 | **Gate** | **PASS**  |
 
 ## PASSED TESTS
@@ -258,6 +258,7 @@
 - ✓ TC_NOTIF_009 - Alert flips to 'Read' after marking
 - ✓ TC_NOTIF_010 - Alert cards show severity chip and recommendation title
 - ✓ TC_NOTIF_011 - QC Analyst sees alerts but cannot acknowledge them
+- ✓ TC_NOTIF_012 - New backend alert increases the badge after refresh
 - ✓ TC_OFF_001 - Dashboard shows error banner and Retry when offline
 - ✓ TC_OFF_002 - Retry recovers once the network returns
 - ✓ TC_OFF_003 - Batch list shows error + Retry when offline
@@ -294,6 +295,7 @@
 - ✓ TC_REG_P0_005 - Seeded data is visible: 8+ batches, KPI and list agree
 - ✓ TC_REG_P0_006 - Kinetic Simulator run works for Process Engineer; Operator has no tab
 - ✓ TC_REG_P0_007 - Permissions are also enforced by the backend (QC create)
+- ✓ TC_REG_P0_008 - Alert badge, list and backend unread count agree
 - ✓ TC_RESP_001 - Dashboard remains usable in landscape
 - ✓ TC_RESP_002 - Batches remains usable in landscape
 - ✓ TC_RESP_003 - Twin remains usable in landscape
@@ -413,10 +415,8 @@
 - ✓ TC_VAL_041 - Name longer than 150 chars is rejected by server
 
 ## FAILED TESTS
-- ✗ TC_NOTIF_012 - New backend alert increases the badge after refresh - appium-tests/tests/test_alerts.py:122: AssertionError
 - ✗ TC_PROF_010 - Change password succeeds and new password logs in - appium-tests/pages/base_page.py:84: TimeoutException
 - ✗ TC_PROF_011 - Old password no longer works after change - appium-tests/pages/base_page.py:84: TimeoutException
-- ✗ TC_REG_P0_008 - Alert badge, list and backend unread count agree - appium-tests/tests/test_regression.py:115: AssertionError
 
 ## SKIPPED / BLOCKED TESTS
 - TC_A11Y_026 (Skipped) - Not measurable through Appium/UiAutomator2 (no rendered-pixel contrast API); theme colours are fixed in Color.kt and documented in docs/APPLICABILITY.md
@@ -424,6 +424,6 @@
 - TC_UPLD_007 (Skipped) - Blocked: same DocumentsUI limitation as TC_UPLD_006; CSV parsing/validation is covered by backend tests.
 
 ## Top failing modules
-- Profile Management: 2 failed- Notifications: 1 failed- Regression: 1 failed
+- Profile Management: 2 failed
 
-Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-54/execution-report.html
+Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-55/execution-report.html
