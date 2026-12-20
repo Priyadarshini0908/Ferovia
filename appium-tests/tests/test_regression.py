@@ -78,7 +78,7 @@ def test_dashboard_list_agree(admin_app, api):
     assert BatchesPage(admin_app).wait_loaded().count() == total
 
 
-@pytest.mark.tc(id="TC_REG_P0_006", module=M, name="Digital Twin run works for Process Engineer; Operator has no tab", priority="P0", critical=True,
+@pytest.mark.tc(id="TC_REG_P0_006", module=M, name="Kinetic Simulator run works for Process Engineer; Operator has no tab", priority="P0", critical=True,
                 expected="Result cards for engineer, no Simulator tab for operator")
 def test_twin_roles(login_as):
     app = login_as("engineer")

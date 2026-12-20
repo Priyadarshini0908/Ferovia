@@ -6,11 +6,21 @@ from django.db import models
 
 
 class BatchStatus(models.TextChoices):
+    """Lifecycle: Planned -> Prepared -> Running (stored as "active") -> Completed -> Downstream -> Released.
+    Paused and Aborted are side states of the run. The stored value "active" is shown as "Running"."""
+
     PLANNED = "planned", "Planned"
-    ACTIVE = "active", "Active"
+    PREPARED = "prepared", "Prepared"
+    ACTIVE = "active", "Running"
     PAUSED = "paused", "Paused"
     COMPLETED = "completed", "Completed"
+    DOWNSTREAM = "downstream", "Downstream"
+    RELEASED = "released", "Released"
     ABORTED = "aborted", "Aborted"
+
+
+# Once the run is over its data is locked and its KPIs are frozen, through downstream processing and release.
+LOCKED_STATUSES = frozenset({BatchStatus.COMPLETED, BatchStatus.DOWNSTREAM, BatchStatus.RELEASED})
 
 
 class OxygenRequirement(models.TextChoices):
@@ -155,9 +165,9 @@ class Batch(models.Model):
             self.organism_ref = match_organism(self.organism)
         prev = Batch.objects.filter(pk=self.pk).values_list("status", flat=True).first() if self.pk else None
         super().save(*args, **kwargs)
-        if self.status == BatchStatus.COMPLETED and prev != BatchStatus.COMPLETED:
+        if self.status in LOCKED_STATUSES and prev not in LOCKED_STATUSES:
             self.freeze_kpis()
-        elif self.status != BatchStatus.COMPLETED and self.kpi_snapshot:
+        elif self.status not in LOCKED_STATUSES and self.kpi_snapshot:
             Batch.objects.filter(pk=self.pk).update(kpi_snapshot=None, kpi_frozen_at=None)   # re-opened: KPIs are live again
             self.kpi_snapshot = self.kpi_frozen_at = None
 
@@ -302,34 +312,3 @@ class Sample(models.Model):
     @property
     def biomass_estimated(self) -> bool:
         return self.biomass_g_l is None and self.od600 is not None
-
-
-class FitStatus(models.TextChoices):
-    OK = "ok", "ok"
-    INSUFFICIENT = "insufficient data", "insufficient data"
-    POOR = "poor fit", "poor fit"
-
-
-class KineticFit(models.Model):
-    """Result of a parameter fit for one batch (filled by the fitting service, spec Part 6; the model exists now so that it is audited and synced)."""
-
-    batch = models.ForeignKey(Batch, on_delete=models.CASCADE, related_name="fits")
-    model = models.CharField(max_length=10, default="base")  # base / extended
-    parameters = models.JSONField(default=dict, blank=True)
-    standard_errors = models.JSONField(default=dict, blank=True)
-    r2_x = models.FloatField(null=True, blank=True)
-    r2_s = models.FloatField(null=True, blank=True)
-    r2_p = models.FloatField(null=True, blank=True)
-    rmse = models.FloatField(null=True, blank=True)
-    aic = models.FloatField(null=True, blank=True)
-    n_samples = models.PositiveIntegerField(default=0)
-    status = models.CharField(max_length=20, choices=FitStatus.choices, default=FitStatus.INSUFFICIENT)
-    reason = models.CharField(max_length=300, blank=True)
-    fitted_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        ordering = ["-fitted_at", "-id"]
-
-    def __str__(self) -> str:
-        return f"{self.batch.batch_code} fit ({self.model}, {self.status})"

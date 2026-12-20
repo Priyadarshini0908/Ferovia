@@ -180,8 +180,6 @@
     twin_final_x_card: ICONS.batches, twin_final_s_card: DROP, twin_final_p_card: CHECK, twin_peak_mu_card: ICONS.twin,
   };
   const svgIcon = (d, size = 22) => h("svg", { viewBox: "0 0 24 24", width: size, height: size, fill: "currentColor", "aria-hidden": "true" }, h("path", { d }));
-  const banner = (img, id) => h("img", { src: "img/" + img, class: "banner", alt: "", ...T(id) });
-  const photo = (img, caption, id) => h("div", { class: "photo", ...T(id) }, h("img", { src: "img/" + img, alt: "", loading: "lazy" }), h("span", {}, caption));
   const wordmark = () => h("div", { class: "wordmark", ...T("app_wordmark") }, h("img", { src: "img/ic_logo.svg", alt: "", height: 30 }), h("span", {}, "Ferovia"));
   const syncChip = () => h("span", { class: "sync", ...T("sync_status_text") }, h("i"), h("b", {}, "Syncing..."));
   const themeButton = () => {
@@ -363,7 +361,7 @@
       catch (x) { err.replaceChildren(errBox(x.message, "login_error_banner")); }
       finally { btn.disabled = false; }
     };
-    root.replaceChildren(h("div", { class: "auth" }, h("div", { class: "hero" }, h("img", { class: "hero-bg", src: "img/ill_login_header.svg", alt: "" }), logo(70)),
+    root.replaceChildren(h("div", { class: "auth" }, h("div", { class: "hero" }, logo(70)),
       h("h1", T("login_title_text"), "Ferovia"), h("div", { class: "muted", ...T("login_subtitle_text") }, "FermentIQ Bioprocess Monitor"),
       h("div", { class: "card", style: "margin-top:16px" }, h("h2", {}, "Sign In"), err,
         h("form", { onsubmit: go, novalidate: true },
@@ -504,7 +502,7 @@
     const me = store.user || {}, mineBox = h("div");
     shell("dashboard", h("h1", T("dashboard_title_text"), "Dashboard"),
       h("div", { class: "row", style: "margin-bottom:8px", ...T("dashboard_signed_in_row") }, h("span", { class: "muted", ...T("dashboard_signed_in_text") }, `Signed in as ${me.full_name || me.email} · ${designationOf(me)}`), roleBadge(me, "dashboard_role_badge")),
-      can("batch.create") ? mineBox : null, banner("ill_dashboard.svg", "dashboard_banner_image"), photo("photo_tanks.webp", "Live fermentation overview", "dashboard_photo_image"), host);
+      can("batch.create") ? mineBox : null, host);
     const run = (q) => loadInto(host, "dashboard_loading_indicator", "dashboard_error_banner", async (el) => {
       if (can("batch.create")) {
         try {
@@ -560,7 +558,7 @@
         h("button", { class: "btn ghost", ...T("batches_clear_filters_btn"), onclick: () => { Object.assign(bstate, { status: "", organism: "", date_from: "", date_to: "", search: "", page: 1 }); views.batches(); } }, "Clear"))) : null;
     const search = h("input", { type: "search", placeholder: "Search code, name, organism", value: bstate.search, ...T("batches_search_input"),
       onkeydown: (e) => { if (e.key === "Enter") { bstate.search = e.target.value.trim(); bstate.page = 1; load(); } } });
-    shell("batches", top, banner("ill_batches.svg", "batches_banner_image"), csvIn, bstate.msg ? h("div", { class: "ok", ...T("batches_message_text") }, bstate.msg) : null, h("div", { style: "margin:10px 0" }, search), filters, list);
+    shell("batches", top, csvIn, bstate.msg ? h("div", { class: "ok", ...T("batches_message_text") }, bstate.msg) : null, h("div", { style: "margin:10px 0" }, search), filters, list);
     bstate.msg = "";
     function load(q) {
       loadInto(list, "batches_loading_indicator", "batches_error_banner", async (el) => {
@@ -991,7 +989,7 @@
     const eqBtn = h("button", { class: "btn ghost", ...T("twin_equations_toggle_btn"), onclick: () => { const open = eqBox.style.display === "none"; eqBox.style.display = open ? "" : "none"; eqBtn.textContent = open ? "Hide model equations" : "Show model equations"; } }, "Show model equations");
 
     shell("twin", h("h1", T("twin_title_text"), "Kinetic Simulator"), h("div", { class: "muted", ...T("twin_subtitle_text") }, "Batch-mode Monod kinetics, RK4 solver. Parameters are not fitted to data."),
-      banner("ill_twin.svg", "twin_banner_image"), photo("photo_microscope.webp", "Growth kinetics: from cells to curves", "twin_photo_image"),
+      
       h("div", { class: "card", style: "margin-top:10px" },
         h("div", {}, h("label", { for: "tw_preset" }, "Preset"), presetSel), presetDesc,
         h("div", {}, h("label", { for: "tw_batch" }, "Measured batch"), batchSel), batchNote,
@@ -1033,7 +1031,7 @@
   views.afie = () => {
     const res = h("div"), ai = h("div");
     shell("afie", h("h1", T("afie_title_text"), "AFIE & AI"), h("div", { class: "muted", ...T("afie_subtitle_text") }, "Deviation rules and yield recommendations"),
-      banner("ill_afie.svg", "afie_banner_image"), photo("photo_lab.webp", "Sensor-driven deviation checks", "afie_photo_image"),
+      
       h("div", { class: "card", style: "margin-top:10px" }, AFIE.map(([k, label, def]) => field(label, "af_" + k, def, { num: true, t: `afie_${k}_input` })),
         h("div", { style: "margin-top:12px" }, h("button", { class: "btn", ...T("afie_evaluate_btn"), onclick: async (e) => {
           const p = numericForm(AFIE, "af_"); if (p.error) return res.replaceChildren(errBox(p.error, "afie_error_banner"));
@@ -1061,7 +1059,7 @@
   const aState = { sev: "" };
   views.alerts = () => {
     const host = h("div");
-    shell("alerts", h("h1", T("alerts_title_text"), "Alerts"), banner("ill_alerts.svg", "alerts_banner_image"), select("Severity", "al_sev", [["", "All"], ["critical", "Critical"], ["warning", "Warning"], ["info", "Info"]], aState.sev, "alerts_severity_dropdown"), host);
+    shell("alerts", h("h1", T("alerts_title_text"), "Alerts"), select("Severity", "al_sev", [["", "All"], ["critical", "Critical"], ["warning", "Warning"], ["info", "Info"]], aState.sev, "alerts_severity_dropdown"), host);
     const sel = document.getElementById("al_sev");
     sel.onchange = () => { aState.sev = sel.value; run(); };
     const run = (q) => loadInto(host, "alerts_loading_indicator", "alerts_error_banner", async (el) => {
@@ -1135,15 +1133,16 @@
     return h("div", { class: "pro-head", ...T("profile_header_card") },
       h("div", { class: "avatar", "aria-hidden": "true", ...T("profile_avatar_text") }, initialsOf(name)),
       h("div", { class: "pro-id" },
-        h("div", { class: "pro-name", ...T("profile_header_name_text") }, name),
-        h("div", { class: "row", style: "gap:6px" }, roleBadge(u, "profile_header_role_badge")),
-        h("div", { class: "pro-meta", ...T("profile_header_meta_text") }, [u.employee_id ? `ID ${u.employee_id}` : "No employee ID yet", u.department || "No department"].join(" · "))));
+        h("div", { class: "pro-name", ...T("profile_name_text") }, name),
+        h("div", { class: "pro-meta", ...T("profile_email_text") }, u.email),
+        h("div", { class: "row", style: "gap:6px;margin-top:6px" }, roleBadge(u, "profile_role_badge")),
+        h("div", { class: "pro-meta", ...T("profile_role_text") }, `${u.role === "admin" ? "Admin" : "Employee"} account · ${designationOf(u)}`)));
   }
   function idBadge(u) {
     const code = u.employee_id || u.email;
     return h("div", { class: "id-badge", ...T("profile_id_badge") },
-      h("div", {}, h("div", { class: "id-label" }, "FEROVIA · DIGITAL ID"), h("div", { class: "id-name" }, u.full_name || u.email),
-        h("div", { class: "id-line", ...T("profile_id_designation_text") }, designationOf(u)), h("div", { class: "id-line" }, u.employee_id ? `Employee ID ${u.employee_id}` : "Employee ID not set"), h("div", { class: "id-line" }, u.department || "")),
+      h("div", {}, h("div", { class: "id-label" }, "FEROVIA · DIGITAL ID"),
+        h("div", { class: "id-name" }, u.employee_id ? `ID ${u.employee_id}` : "ID not set"), h("div", { class: "id-line" }, "Scan to identify this account")),
       qrBox(code, "profile_qr_code"));
   }
   function fillExtras(host, u) {
@@ -1174,7 +1173,7 @@
     const host = h("div");
     let flash = null;   // message that survives the re-render after a save
     shell("profile", h("div", { class: "row sp" }, h("h1", T("profile_title_text"), "Profile"),
-      hasSettings() ? h("button", { class: "btn ghost", "aria-label": "Settings", title: "Settings", ...T("settings_gear_btn"), onclick: () => { location.hash = "#/settings"; } }, "⚙ Settings") : null), banner("ill_profile.svg", "profile_banner_image"), host);
+      hasSettings() ? h("button", { class: "btn ghost", "aria-label": "Settings", title: "Settings", ...T("settings_gear_btn"), onclick: () => { location.hash = "#/settings"; } }, "⚙ Settings") : null), host);
     const run = (q) => loadInto(host, "profile_loading_indicator", "profile_error_banner", async (el) => {
       const u = await api.profile(), msg = h("div");
       if (flash) { msg.append(flash); flash = null; }
@@ -1182,8 +1181,6 @@
       const row = (label, value, id) => h("div", { class: "row sp", style: "margin:4px 0" }, h("span", { class: "muted" }, label), h("span", { ...T(id) }, value || "–"));
       const extras = h("div", { class: "extras", ...T("profile_extras") });
       el.append(profileHero(u), idBadge(u), extras, h("div", { class: "card", ...T("profile_summary_card") },
-        h("div", { class: "row sp" }, h("div", { style: "font-weight:600", ...T("profile_name_text") }, u.full_name || u.email), roleBadge(u, "profile_role_badge")),
-        h("div", { class: "muted", ...T("profile_email_text") }, u.email), h("div", { style: "color:#2DD4BF", ...T("profile_role_text") }, `${u.role === "admin" ? "Admin" : "Employee"} account · ${designationOf(u)}`),
         h("div", { class: "muted", ...T("profile_status_text") }, u.is_active ? "Active" : "Inactive"),
         row("Employee ID (set by an Admin)", u.employee_id, "profile_employee_id_text"), row("Joined", fmtDate(u.date_joined), "profile_joined_text"), row("Last login", fmtDate(u.last_login), "profile_last_login_text"),
         row("Phone", u.phone, "profile_phone_text"), row("Designation (set by an Admin)", u.designation, "profile_designation_text"), row("Department", u.department, "profile_department_text"),

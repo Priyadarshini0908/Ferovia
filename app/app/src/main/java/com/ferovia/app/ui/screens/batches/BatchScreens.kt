@@ -64,7 +64,6 @@ fun BatchListScreen(
 
     Column(Modifier.fillMaxSize().background(NavyBackground).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AppTopBar()
-        SectionBanner(com.ferovia.app.R.drawable.ill_batches, "batches_banner_image", height = 64.dp)
         Text("Batches", color = TealPrimary, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.testTag("batches_title_text"))
         FeroviaTextField(s.search, vm::setSearch, "Search code, name, organism", "batches_search_input")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

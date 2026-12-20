@@ -2,7 +2,7 @@
 
 from rest_framework import serializers
 
-from .models import Batch, KineticFit, Organism, Reading, Sample
+from .models import Batch, Organism, Reading, Sample
 
 
 class BatchSerializer(serializers.ModelSerializer):
@@ -155,11 +155,3 @@ class SampleSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Give at least one of biomass_g_l, od600, substrate_g_l, product_g_l.")
         return attrs
 
-
-class KineticFitSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = KineticFit
-        fields = [
-            "id", "batch", "model", "parameters", "standard_errors", "r2_x", "r2_s", "r2_p", "rmse", "aic", "n_samples", "status", "reason", "fitted_at",
-        ]
-        read_only_fields = fields

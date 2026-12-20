@@ -4,7 +4,7 @@ import requests
 from pages.screens import NavBar, TwinPage
 from utils.tc import case
 
-M = "Digital Twin"
+M = "Kinetic Simulator"
 DEFAULTS = dict(mu_max=0.45, ks=2.5, y_xs=0.5, y_px=0.35, x0=1, s0=25, p0=0, duration=24, dt=0.5)
 
 

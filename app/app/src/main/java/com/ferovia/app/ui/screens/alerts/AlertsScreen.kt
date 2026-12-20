@@ -70,7 +70,6 @@ fun AlertsScreen(vm: AlertsViewModel = hiltViewModel()) {
     LivePoll { vm.load() }
     Column(Modifier.fillMaxSize().background(NavyBackground).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AppTopBar()
-        SectionBanner(com.ferovia.app.R.drawable.ill_alerts, "alerts_banner_image", height = 64.dp)
         Text("Alerts", color = TealPrimary, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.testTag("alerts_title_text"))
         FeroviaDropdown("Severity", s.severity, SEVERITY_OPTIONS, "alerts_severity_dropdown", vm::setSeverity)
         LoadState(s.loading, s.error, "alerts") { vm.load() }

@@ -113,7 +113,6 @@ fun DashboardScreen(vm: DashboardViewModel = hiltViewModel()) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         AppTopBar()
-        SectionBanner(com.ferovia.app.R.drawable.ill_dashboard, "dashboard_banner_image")
         val me by vm.session.collectAsStateWithLifecycle()
         Row(Modifier.fillMaxWidth().testTag("dashboard_signed_in_row"), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text("Signed in as ${me.fullName.ifBlank { me.email }} · ${me.title}", color = TextSecondary,
@@ -136,7 +135,6 @@ fun DashboardScreen(vm: DashboardViewModel = hiltViewModel()) {
         Text("Dashboard", color = TealPrimary, style = androidx.compose.material3.MaterialTheme.typography.headlineMedium,
             modifier = Modifier.testTag("dashboard_title_text"))
         LoadState(s.loading, s.error, "dashboard", vm::load)
-        PhotoCard(com.ferovia.app.R.drawable.photo_tanks, "Live fermentation overview", "dashboard_photo_image", height = 110.dp)
         val d = s.data ?: return@Column
         val org = s.analytics?.organisms?.firstOrNull { it.organism == s.organism }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

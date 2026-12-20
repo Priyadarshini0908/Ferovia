@@ -3,7 +3,7 @@ import pytest, requests
 from helpers import BASE_URL, API_URL, go, has, text
 
 ASSETS = [("", "text/html"), ("index.html", "text/html"), ("app.js", "javascript"), ("styles.css", "css"), ("config.js", "javascript"),
-          ("favicon.svg", "svg"), ("img/ill_login_header.svg", "svg")]
+          ("favicon.svg", "svg"), ("img/ic_logo.svg", "svg")]
 # HTTPS is a property of the deployment: a copy served from this laptop cannot have it, so there the check is skipped, not passed
 needs_https = pytest.mark.skipif(BASE_URL.startswith("http://127.0.0.1"), reason="local copy over http: HTTPS can only be checked on the live site")
 

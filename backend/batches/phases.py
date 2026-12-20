@@ -72,7 +72,7 @@ def phase_series(times: list[float], biomass: list[float], mu_max: float) -> lis
 def batch_phase(batch) -> str:
     """Phase label of a batch: planned/completed/aborted from the status, else detected from its samples."""
     status = getattr(batch, "status", "")
-    if status in ("planned", "completed", "aborted"):
+    if status in ("planned", "prepared", "completed", "downstream", "released", "aborted"):
         return status
     org = getattr(batch, "organism_ref", None)
     mu_max = org.mu_max if org else 0.4

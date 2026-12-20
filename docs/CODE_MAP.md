@@ -14,7 +14,7 @@ Where each feature lives. `android/` below means `app/app/src/main/java/com/fero
 | Roles: permission codes | `backend/core/permission_codes.py` | The list of permission codes. |
 | Roles: enforcement | `backend/core/permissions.py` | Checks a user's code on each request. |
 | User and designation models | `backend/core/models.py` | `User` (admin or employee) and `Designation`. |
-| Batch models | `backend/batches/models.py` | `Organism`, `Batch`, `Reading`, `Sample`, `KineticFit`. |
+| Batch models | `backend/batches/models.py` | `Organism`, `Batch`, `Reading`, `Sample`. |
 | Alert and AI models | `backend/intelligence/models.py` | Alerts and recommendation records. |
 | Batch API | `backend/batches/views.py`, `serializers.py`, `urls.py` | Batches, readings, samples, CSV import, dashboard. |
 | Simulator (current) | `backend/intelligence/twin_v2.py` | Monod growth model solved with RK4; `/api/digital-twin/v2/`. |

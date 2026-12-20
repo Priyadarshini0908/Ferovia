@@ -151,7 +151,7 @@ class _IdBadge extends StatelessWidget {
               label: id.isEmpty ? 'No employee ID yet' : 'Employee ID $id',
             ),
             const SizedBox(height: 2),
-            Text(id.isEmpty ? 'An Admin assigns it.' : title, style: TextStyle(color: fx.textSecondary, fontSize: 12.5)),
+            Text(id.isEmpty ? 'An Admin assigns it.' : 'Scan to identify this account', style: TextStyle(color: fx.textSecondary, fontSize: 12.5)),
           ]),
         ),
       ]),

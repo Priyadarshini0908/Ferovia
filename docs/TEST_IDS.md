@@ -50,7 +50,6 @@ Total literal/pattern tags: **341**
 - `afie_ai_source_text`
 - `afie_ai_summary_text`
 - `afie_ai_title_text`
-- `afie_banner_image`
 - `afie_error_banner`
 - `afie_evaluate_btn`
 - `afie_finding_${i}_card`
@@ -58,13 +57,11 @@ Total literal/pattern tags: **341**
 - `afie_finding_${i}_title_text`
 - `afie_organism_input`
 - `afie_overall_text`
-- `afie_photo_image`
 - `afie_subtitle_text`
 - `afie_title_text`
 
 ## `ui/screens/alerts/AlertsScreen.kt`
 
-- `alerts_banner_image`
 - `alerts_empty_text`
 - `alerts_item_${i}_card`
 - `alerts_item_${i}_mark_read_btn`
@@ -177,7 +174,6 @@ Total literal/pattern tags: **341**
 - `batch_form_substrate_name_input`
 - `batch_form_title_text`
 - `batches_add_btn`
-- `batches_banner_image`
 - `batches_clear_filters_btn`
 - `batches_count_text`
 - `batches_date_from_input`
@@ -236,7 +232,6 @@ Total literal/pattern tags: **341**
 ## `ui/screens/dashboard/DashboardScreen.kt`
 
 - `dashboard_active_card`
-- `dashboard_banner_image`
 - `dashboard_completed_card`
 - `dashboard_my_batch_${i}_card`
 - `dashboard_my_batches_empty_text`
@@ -245,7 +240,6 @@ Total literal/pattern tags: **341**
 - `dashboard_ph_card`
 - `dashboard_ph_chart`
 - `dashboard_ph_title_text`
-- `dashboard_photo_image`
 - `dashboard_signed_in_text`
 - `dashboard_status_chart`
 - `dashboard_status_legend_text`
@@ -292,7 +286,6 @@ Total literal/pattern tags: **341**
 
 ## `ui/screens/profile/ProfileScreen.kt`
 
-- `profile_banner_image`
 - `profile_batches_created_text`
 - `profile_bio_input`
 - `profile_permissions_grid` (web, Kotlin: the permission chip grid that replaced the "What you can do" list)
@@ -381,7 +374,6 @@ Total literal/pattern tags: **341**
 - `twin_mu_legend_text`
 - `twin_mu_title_text`
 - `twin_peak_mu_card`
-- `twin_photo_image`
 - `twin_preset_description_text`
 - `twin_preset_dropdown`
 - `twin_presets_error_text`
