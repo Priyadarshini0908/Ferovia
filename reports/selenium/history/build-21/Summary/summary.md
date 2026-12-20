@@ -1,0 +1,30 @@
+# Selenium test summary (build #21, commit 83bd88e)
+
+Target: https://priyadarshini0908.github.io/Ferovia/ · Deployment: OK: live app.js matches web/app.js
+
+| Metric | Value |
+|---|---|
+| Total test cases | 660 |
+| Executed | 660 |
+| Passed | 660 |
+| Failed | 0 |
+| Skipped / Not executed | 0 |
+| Pass rate (of executed) | 100.0% |
+| Critical failed | 0 of 152 (0.0%) |
+| Retried once | 0 |
+
+## By category
+| Category | Passed | Failed | Skipped |
+|---|---|---|---|
+| Analysis Path | 13 | 0 | 0 |
+| Api Rbac | 85 | 0 | 0 |
+| Auth Ui | 35 | 0 | 0 |
+| Batch Crud Forms | 36 | 0 | 0 |
+| Deploy Smoke | 28 | 0 | 0 |
+| Lifecycle Ui | 19 | 0 | 0 |
+| Rbac Ui | 79 | 0 | 0 |
+| Responsive Simulator | 42 | 0 | 0 |
+| Route Guard Nav | 83 | 0 | 0 |
+| Samples Upload | 23 | 0 | 0 |
+| Session Errors Regression | 41 | 0 | 0 |
+| View Elements | 176 | 0 | 0 |
