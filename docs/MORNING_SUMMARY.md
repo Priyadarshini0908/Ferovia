@@ -63,3 +63,6 @@ Earlier same-night numbers (before the second instructions) are in the git histo
 * Flutter lacks Organism presets, the envelope chart, filters, batch CSV import (`docs/FEATURE_PARITY.md`, table now shows tabs as equal); Alert thresholds and Sample defaults do not exist anywhere.
 * Kotlin app: not adapted to the lifecycle gates (unchanged), no longer has the change-password bug.
 * Long functions and the 1,700-line `web/app.js` are still unrefactored.
+
+## Full Android E2E on `polish` (run 50667797390, after the last code change)
+**397 passed, 0 failed, 3 skipped of 400, gate PASS.** The 3 skips are the documented ones (A11Y_026, UPLD_006, UPLD_007). This is the first full run in which none of the cases that failed before (PROF_010, PROF_011, NOTIF_012, REG_P0_008, TWIN_013) failed. One run is evidence, not proof, for the three flaky ones: if one of them fails again, the failure message now names the badge and server numbers.
