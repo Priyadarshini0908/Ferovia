@@ -37,13 +37,31 @@ const WANT = {
   admin: { title: "Admin", detail: [Y, Y, Y, Y, Y, Y, Y, Y, Y, Y, N, Y], add: Y, afie: Y, sim: Y, users: Y, organisms: Y },
 };
 
+// The server will not start a batch without its upstream checklist (media + lots, sterilisation, seed train, probe calibration, strain).
+const UPSTREAM = [
+  ["media", { medium_name: "YPD", components: [{ name: "Glucose", quantity: 20, unit: "g/L", lot_number: "LOT-G-001" }, { name: "Yeast extract", quantity: 10, unit: "g/L", lot_number: "LOT-Y-014" }] }],
+  ["sterilisation", { temperature_c: 121, hold_minutes: 20 }],
+  ["seed-train", { seed_id: "SEED-AUTO-001", inoculum_volume_ml: 50, od600: 4.2, age_hours: 16 }],
+  ["calibration", { probe: "ph", buffer_low: 4.01, buffer_high: 7.0 }],
+  ["calibration", { probe: "do", buffer_low: 0, buffer_high: 100 }],
+  ["strain", { cell_bank_id: "MCB-AUTO-01", passage_number: 3 }],
+];
+async function startBatch(hdr, id) {
+  for (const [name, body] of UPSTREAM) {
+    const r = await fetch(API + `api/batches/${id}/upstream/${name}/`, { method: "PUT", headers: hdr, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error(`upstream ${name}: ${r.status} ${await r.text()}`);
+  }
+  const r = await fetch(API + `api/batches/${id}/`, { method: "PATCH", headers: hdr, body: JSON.stringify({ status: "active" }) });
+  if (!r.ok) throw new Error(`start: ${r.status} ${await r.text()}`);
+}
 (async () => {
   // a fresh, open batch so that every account sees the same page
   const login = async (role) => (await (await fetch(API + "api/auth/login/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: `${role}@ferovia.local`, password: PW[role] }) })).json()).access;
   const adminHdr = { "Content-Type": "application/json", Authorization: "Bearer " + await login("admin") };
   const code = "UIR-" + Date.now().toString(36);
-  const bid = (await (await fetch(API + "api/batches/", { method: "POST", headers: adminHdr, body: JSON.stringify({ batch_code: code, name: "ui roles", organism: "Saccharomyces cerevisiae", status: "active", volume_liters: 5, substrate_name: "glucose" }) })).json()).id;
+  const bid = (await (await fetch(API + "api/batches/", { method: "POST", headers: adminHdr, body: JSON.stringify({ batch_code: code, name: "ui roles", organism: "Saccharomyces cerevisiae", volume_liters: 5, substrate_name: "glucose" }) })).json()).id;
   check("admin created the test batch", !!bid);
+  await startBatch(adminHdr, bid);                      // planned -> upstream records -> running
   const sample = await fetch(API + `api/batches/${bid}/samples/`, { method: "POST", headers: adminHdr, body: JSON.stringify({ time_h: 1, biomass_g_l: 2 }) });
   check("admin added a sample", sample.status === 201);
 

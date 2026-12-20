@@ -61,6 +61,32 @@ def auth(role):
     return {"Authorization": "Bearer " + t["access"]} if t else None
 
 
+# The upstream checklist a batch needs before it may be started (media + lots, sterilisation, seed train, probe calibration, strain).
+UPSTREAM_RECORDS = [
+    ("media", {"medium_name": "YPD", "components": [{"name": "Glucose", "quantity": 20, "unit": "g/L", "lot_number": "LOT-G-001"},
+                                                    {"name": "Yeast extract", "quantity": 10, "unit": "g/L", "lot_number": "LOT-Y-014"}]}),
+    ("sterilisation", {"temperature_c": 121, "hold_minutes": 20}),
+    ("seed-train", {"seed_id": "SEED-AUTO-001", "inoculum_volume_ml": 50, "od600": 4.2, "age_hours": 16}),
+    ("calibration", {"probe": "ph", "buffer_low": 4.01, "buffer_high": 7.0}),
+    ("calibration", {"probe": "do", "buffer_low": 0, "buffer_high": 100}),
+    ("strain", {"cell_bank_id": "MCB-AUTO-01", "passage_number": 3}),
+]
+
+
+def record_upstream(batch_id, role="admin"):
+    """Record the whole upstream checklist through the API (the server will not start a batch without it)."""
+    for name, body in UPSTREAM_RECORDS:
+        r = api("PUT", f"api/batches/{batch_id}/upstream/{name}/", role, json=body)
+        assert r.status_code == 200, f"upstream {name}: {r.status_code} {r.text}"
+
+
+def start_batch(batch_id, role="admin"):
+    """Planned -> record the upstream checklist -> Running, the way the lifecycle requires."""
+    record_upstream(batch_id, role)
+    r = api("PATCH", f"api/batches/{batch_id}/", role, json={"status": "active"})
+    assert r.status_code == 200, f"start: {r.status_code} {r.text}"
+
+
 def api(method, path, role=None, **kw):
     headers = kw.pop("headers", {})
     if role:

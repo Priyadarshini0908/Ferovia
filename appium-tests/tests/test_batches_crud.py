@@ -57,9 +57,9 @@ def test_create_ui_admin(admin_app, api):
 
 
 @pytest.mark.parametrize("status", [
-    case(f"TC_CRUD_{5 + i:03d}", M, f"Create batch with status '{s}' persists that status", s, priority="P1",
+    case(f"TC_CRUD_{n:03d}", M, f"Create batch with status '{s}' persists that status", s, priority="P1",
          test_data=f"status={s}", expected=f"API status == {s}")
-    for i, s in enumerate(["planned", "active", "paused", "completed", "aborted"])
+    for n, s in ((5, "planned"), (8, "completed"), (9, "aborted"))
 ])
 def test_create_with_status(admin_app, api, status):
     page = _open_batches(admin_app)
@@ -73,6 +73,23 @@ def test_create_with_status(admin_app, api, status):
     res = api.list_batches(search=code)
     assert res["count"] == 1 and res["results"][0]["status"] == status
     api.delete_batch(res["results"][0]["id"])
+
+
+@pytest.mark.parametrize("status", [
+    case(f"TC_CRUD_{n:03d}", M, f"Creating a batch as '{s}' is refused: it must be started through the lifecycle", s, priority="P1",
+         test_data=f"status={s}", expected="no batch is created; the server explains the upstream checklist")
+    for n, s in ((6, "active"), (7, "paused"))
+])
+def test_create_running_is_refused_by_the_lifecycle(admin_app, api, status):
+    """New rule (batch lifecycle): a batch cannot be created already Running or Paused; the upstream checklist must be recorded first."""
+    page = _open_batches(admin_app)
+    page.tap(page.ADD)
+    form = BatchFormPage(admin_app).wait_loaded()
+    code = unique("ST")
+    form.fill(code=code, name=f"Status {status}", organism="Yeast")
+    form.set_status(status)
+    form.save()
+    assert api.list_batches(search=code)["count"] == 0, "the server must not create a batch that is Running without upstream records"
 
 
 @pytest.mark.parametrize("field,tag,value,api_key", [

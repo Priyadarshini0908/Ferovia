@@ -312,3 +312,7 @@ class Sample(models.Model):
     @property
     def biomass_estimated(self) -> bool:
         return self.biomass_g_l is None and self.od600 is not None
+
+
+# the upstream records live in upstream.py; importing them here registers them with Django
+from .upstream import (MediaComponent, MediaRecord, ProbeCalibration, SeedTrain, SterilisationRecord, StrainReference)  # noqa: E402,F401

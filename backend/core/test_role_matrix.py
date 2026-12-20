@@ -11,7 +11,7 @@ from batches.models import Batch, BatchStatus, Organism, Reading, Sample
 
 from .models import Designation, User
 from .permission_codes import ADMIN_CODES, ALL_CODES, SEED_DESIGNATIONS
-from .testing import account
+from .testing import account, record_upstream
 
 MATRIX = {
     "Process Engineer": {"batch.view", "batch.create", "batch.edit_setpoints", "batch.complete", "simulator.run", "ai.recommend",
@@ -53,6 +53,8 @@ def test_the_matrix():
 @pytest.mark.parametrize("target", ["active", "paused", "aborted"])
 def test_start_pause_abort(kind, allowed, target):
     batch = _batch(BatchStatus.ACTIVE if target != "active" else BatchStatus.PLANNED)
+    if target == "active":
+        record_upstream(batch)       # starting needs the upstream records; who may start is what this test checks
     r = _client(kind).patch(_detail(batch), {"status": target}, format="json")
     assert r.status_code == (200 if allowed else 403)
     batch.refresh_from_db()

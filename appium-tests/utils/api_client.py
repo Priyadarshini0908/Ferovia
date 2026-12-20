@@ -51,13 +51,42 @@ class ApiClient:
     def delete_user(self, user_id: int) -> None:
         requests.delete(f"{self.base}/api/auth/users/{user_id}/", headers=self.h, timeout=15)
 
+    # What the lifecycle requires before a batch may be started: media + lots, sterilisation, seed train, probe calibration, strain.
+    UPSTREAM = [
+        ("media", {"medium_name": "YPD", "components": [{"name": "Glucose", "quantity": 20, "unit": "g/L", "lot_number": "LOT-G-001"},
+                                                        {"name": "Yeast extract", "quantity": 10, "unit": "g/L", "lot_number": "LOT-Y-014"}]}),
+        ("sterilisation", {"temperature_c": 121, "hold_minutes": 20}),
+        ("seed-train", {"seed_id": "SEED-AUTO-001", "inoculum_volume_ml": 50, "od600": 4.2, "age_hours": 16}),
+        ("calibration", {"probe": "ph", "buffer_low": 4.01, "buffer_high": 7.0}),
+        ("calibration", {"probe": "do", "buffer_low": 0, "buffer_high": 100}),
+        ("strain", {"cell_bank_id": "MCB-AUTO-01", "passage_number": 3}),
+    ]
+
+    def record_upstream(self, batch_id: int) -> None:
+        for name, body in self.UPSTREAM:
+            requests.put(f"{self.base}/api/batches/{batch_id}/upstream/{name}/", json=body, headers=self.h, timeout=15).raise_for_status()
+
+    def set_status(self, batch_id: int, status: str) -> None:
+        requests.patch(f"{self.base}/api/batches/{batch_id}/", json={"status": status}, headers=self.h, timeout=15).raise_for_status()
+
     def create_batch(self, **overrides) -> dict:
+        """Create a batch in the wanted status the way the lifecycle allows: Planned, record the upstream checklist, then start
+        (and pause). Only finished history (completed/aborted) can be created directly."""
         code = overrides.pop("batch_code", f"AT-{uuid.uuid4().hex[:8].upper()}")
-        body = {"batch_code": code, "name": f"Auto {code}", "organism": "Saccharomyces cerevisiae", "status": "active"}
+        want = overrides.pop("status", "active")
+        body = {"batch_code": code, "name": f"Auto {code}", "organism": "Saccharomyces cerevisiae"}
         body.update(overrides)
-        r = requests.post(f"{self.base}/api/batches/", json=body, headers=self.h, timeout=15)
+        direct = want in ("planned", "completed", "aborted")
+        r = requests.post(f"{self.base}/api/batches/", json={**body, "status": want if direct else "planned"}, headers=self.h, timeout=15)
         r.raise_for_status()
-        return r.json()
+        batch = r.json()
+        if not direct:
+            self.record_upstream(batch["id"])
+            self.set_status(batch["id"], "active")
+            if want == "paused":
+                self.set_status(batch["id"], "paused")
+            batch = self.get_batch(batch["id"]).json()
+        return batch
 
     def delete_batch(self, batch_id: int) -> None:
         requests.delete(f"{self.base}/api/batches/{batch_id}/", headers=self.h, timeout=15)

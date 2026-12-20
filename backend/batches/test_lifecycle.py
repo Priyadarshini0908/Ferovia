@@ -6,7 +6,7 @@ from rest_framework.test import APIClient
 from batches import lifecycle
 from batches.models import Batch, BatchStatus as S, Sample
 from core.models import User
-from core.testing import account
+from core.testing import account, record_upstream
 
 pytestmark = pytest.mark.django_db
 
@@ -24,6 +24,13 @@ _n = iter(range(1, 10_000))
 
 def _batch(status=S.PLANNED):
     return Batch.objects.create(batch_code=f"LC-{next(_n):04d}", name="lifecycle", organism="Saccharomyces cerevisiae", status=status, volume_liters=5)
+
+
+def _ready(status=S.PLANNED):
+    """A batch with the whole upstream checklist on file, so it may be prepared and started."""
+    batch = _batch(status)
+    record_upstream(batch)
+    return batch
 
 
 def _move(client, batch, to):
@@ -56,7 +63,7 @@ def test_steps_that_skip_ahead_or_go_back_are_refused_for_everyone(frm, to):
 
 def test_the_operator_prepares_starts_pauses_and_aborts_but_cannot_complete():
     op = _client("operator")
-    batch = _batch()
+    batch = _ready()
     assert _move(op, batch, S.PREPARED).status_code == 200
     assert _move(op, batch, S.ACTIVE).status_code == 200
     assert _move(op, batch, S.PAUSED).status_code == 200
@@ -66,7 +73,7 @@ def test_the_operator_prepares_starts_pauses_and_aborts_but_cannot_complete():
 
 def test_the_engineer_completes_a_running_batch_but_does_not_start_it():
     eng = _client("engineer")
-    assert _move(eng, _batch(S.PREPARED), S.ACTIVE).status_code == 403
+    assert _move(eng, _ready(S.PREPARED), S.ACTIVE).status_code == 403
     running = _batch(S.ACTIVE)
     assert _move(eng, running, S.COMPLETED).status_code == 200
     running.refresh_from_db()

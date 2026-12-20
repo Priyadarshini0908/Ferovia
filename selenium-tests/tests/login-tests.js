@@ -86,6 +86,24 @@ const click = (tid, ms) => until(async () => {
 }, `click on ${tid}`, ms);
 const idle = () => until(() => js("return !document.querySelector('.spin') && document.getElementById('app').children.length > 0"), "page to finish loading", 20000);
 
+// The server will not start a batch without its upstream checklist (media + lots, sterilisation, seed train, probe calibration, strain).
+const UPSTREAM = [
+  ["media", { medium_name: "YPD", components: [{ name: "Glucose", quantity: 20, unit: "g/L", lot_number: "LOT-G-001" }, { name: "Yeast extract", quantity: 10, unit: "g/L", lot_number: "LOT-Y-014" }] }],
+  ["sterilisation", { temperature_c: 121, hold_minutes: 20 }],
+  ["seed-train", { seed_id: "SEED-AUTO-001", inoculum_volume_ml: 50, od600: 4.2, age_hours: 16 }],
+  ["calibration", { probe: "ph", buffer_low: 4.01, buffer_high: 7.0 }],
+  ["calibration", { probe: "do", buffer_low: 0, buffer_high: 100 }],
+  ["strain", { cell_bank_id: "MCB-AUTO-01", passage_number: 3 }],
+];
+async function startBatch(token, id) {
+  for (const [name, body] of UPSTREAM) {
+    const r = await apiCall("PUT", `api/batches/${id}/upstream/${name}/`, token, body);
+    assert.strictEqual(r.status, 200, `upstream ${name}: ${r.status}`);
+  }
+  const r = await apiCall("PATCH", `api/batches/${id}/`, token, { status: "active" });
+  assert.strictEqual(r.status, 200, `could not start the test batch: ${r.status}`);
+}
+
 async function apiCall(method, pathPart, token, body) {
   const res = await fetch(API + pathPart, {
     method,
@@ -150,9 +168,10 @@ describe("Ferovia web: login-tests.js", function () {
     driver = await new Builder().forBrowser("chrome").setChromeOptions(options).build();
     if (LOCAL) { // one active batch with one sample, for the per-role control checks
       const admin = await apiLogin("admin");
-      const b = await apiCall("POST", "api/batches/", admin.access, { batch_code: `JS-${Date.now().toString(36).toUpperCase()}`, name: "login-tests.js", organism: "Saccharomyces cerevisiae", status: "active" });
+      const b = await apiCall("POST", "api/batches/", admin.access, { batch_code: `JS-${Date.now().toString(36).toUpperCase()}`, name: "login-tests.js", organism: "Saccharomyces cerevisiae" });
       assert.strictEqual(b.status, 201, "could not create the test batch");
       batchId = b.data.id;
+      await startBatch(admin.access, batchId);   // planned -> upstream records -> running
       const s = await apiCall("POST", `api/batches/${batchId}/samples/`, admin.access, { time_h: 0, biomass_g_l: 1, substrate_g_l: 20, product_g_l: 0 });
       assert.strictEqual(s.status, 201, "could not create the test sample");
     }

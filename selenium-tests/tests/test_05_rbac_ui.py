@@ -31,8 +31,9 @@ def open_batch():
     """Our own open batch. Picking "any active batch" on the live site can pick one that another worker then deletes."""
     code = "SEL-RBAC-" + uuid.uuid4().hex[:8]
     r = api("POST", "api/batches/", "admin", json={"batch_code": code, "name": "Selenium permissions", "organism": "Saccharomyces cerevisiae",
-                                                  "status": "active", "volume_liters": 5})
+                                                  "volume_liters": 5})
     assert r.status_code == 201, r.text
+    start_batch(r.json()["id"])       # planned -> upstream records -> running
     yield r.json()["id"]
     api("DELETE", f"api/batches/{r.json()['id']}/", "admin")
 

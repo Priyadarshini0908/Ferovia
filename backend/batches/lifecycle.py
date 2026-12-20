@@ -42,19 +42,23 @@ LABELS = {s.value: s.label for s in S}
 
 
 def unmet_gates(batch, to: str) -> list[str]:
-    """Plain-words reasons why `batch` cannot move to `to` yet (empty list: it can). Gates are added per stage."""
+    """Plain-words reasons why `batch` cannot move to `to` yet (empty list: it can)."""
     reasons: list[str] = []
     for gate in _GATES.get(to, ()):
         reasons.extend(gate(batch))
     return reasons
 
 
-# status -> list of gate functions(batch) -> list[str]; the upstream, downstream and release gates register themselves here
-_GATES: dict[str, list] = {}
+def _upstream_gate(batch) -> list[str]:
+    """Prepared and Running (from Planned/Prepared) need the upstream records. Resuming from Paused or a reopen does not."""
+    if batch.status not in (S.PLANNED, S.PREPARED):
+        return []
+    from . import upstream
+    return upstream.missing(batch)
 
 
-def register_gate(to_status: str, fn) -> None:
-    _GATES.setdefault(to_status, []).append(fn)
+# status -> list of gate functions(batch) -> list[str]
+_GATES: dict[str, list] = {S.PREPARED: [_upstream_gate], S.ACTIVE: [_upstream_gate]}
 
 
 def check_transition(user, batch, to: str) -> None:

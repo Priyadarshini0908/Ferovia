@@ -5,6 +5,8 @@ from rest_framework.routers import SimpleRouter
 
 from core.profile_extras import SampleSignatureView
 
+from .upstream_api import CalibrationView, MediaView, SeedTrainView, SterilisationView, StrainView, UpstreamView
+
 from .views import (
     BatchCsvImportView,
     BatchKpiView,
@@ -43,6 +45,12 @@ urlpatterns = [
     path("batches/<int:pk>/report.pdf", BatchReportView.as_view(), name="batch-report"),
     path("batches/<int:pk>/kpis/", BatchKpiView.as_view(), name="batch-kpis"),
     path("batches/<int:pk>/lifecycle/", BatchLifecycleView.as_view(), name="batch-lifecycle"),
+    path("batches/<int:pk>/upstream/", UpstreamView.as_view(), name="batch-upstream"),
+    path("batches/<int:pk>/upstream/media/", MediaView.as_view(), name="batch-upstream-media"),
+    path("batches/<int:pk>/upstream/sterilisation/", SterilisationView.as_view(), name="batch-upstream-sterilisation"),
+    path("batches/<int:pk>/upstream/seed-train/", SeedTrainView.as_view(), name="batch-upstream-seed-train"),
+    path("batches/<int:pk>/upstream/calibration/", CalibrationView.as_view(), name="batch-upstream-calibration"),
+    path("batches/<int:pk>/upstream/strain/", StrainView.as_view(), name="batch-upstream-strain"),
     path("batches/import-csv/", BatchCsvImportView.as_view(), name="batch-import-csv"),
     path("batches/<int:pk>/upload-photo/", BatchPhotoUploadView.as_view(), name="batch-upload-photo"),
     path("", include(router.urls)),

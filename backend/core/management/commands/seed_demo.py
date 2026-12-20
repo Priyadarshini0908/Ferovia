@@ -247,6 +247,7 @@ class Command(BaseCommand):
         )
 
         self._seed_time_series(operator_user, now)
+        self._seed_upstream(operator_user, now)
 
         created_alerts = 0
         for batch in Batch.objects.all():
@@ -318,6 +319,55 @@ class Command(BaseCommand):
             self._sync_current(batch, rows)
             total += len(rows)
         self.stdout.write(self.style.SUCCESS(f"Seeded time series: {total} readings, {len(golden_codes)} golden batches."))
+
+    # Realistic upstream records per organism: (medium, [(component, g/L, lot prefix)], cell bank prefix, seed OD600, sterilisation C / min)
+    UPSTREAM = {
+        "saccharomyces cerevisiae": ("YPD", [("Glucose", 20, "GLC"), ("Yeast extract", 10, "YE"), ("Peptone", 20, "PEP")], "MCB-SC", 4.5, (121, 20)),
+        "escherichia coli": ("LB + glucose", [("Tryptone", 10, "TRY"), ("Yeast extract", 5, "YE"), ("NaCl", 10, "NACL"), ("Glucose", 10, "GLC")], "MCB-EC", 3.2, (121, 30)),
+        "aspergillus niger": ("Czapek-Dox", [("Sucrose", 30, "SUC"), ("NaNO3", 3, "NANO3"), ("K2HPO4", 1, "KHP"), ("MgSO4", 0.5, "MGS")], "MCB-AN", 2.1, (121, 25)),
+        "lactobacillus plantarum": ("MRS", [("Peptone", 10, "PEP"), ("Meat extract", 10, "ME"), ("Yeast extract", 5, "YE"), ("Glucose", 20, "GLC")], "MCB-LP", 3.8, (121, 20)),
+        "pichia pastoris": ("BMGY", [("Yeast extract", 10, "YE"), ("Peptone", 20, "PEP"), ("Glycerol", 10, "GLY")], "MCB-PP", 5.0, (121, 20)),
+    }
+
+    def _seed_upstream(self, operator_user, now):
+        """Upstream records for the demo batches: complete for every batch that has started (history), and a PARTIAL checklist for the
+        planned batch, so the checklist and the Start gate can be shown. Deterministic and safe to run on every deploy."""
+        from batches.upstream import (MediaComponent, MediaRecord, ProbeCalibration, SeedTrain, SterilisationRecord, StrainReference,
+                                      calculated_f0)
+
+        golden = {b.organism.lower(): b for b in Batch.objects.filter(is_golden=True).order_by("id")}
+        done = 0
+        for n, batch in enumerate(Batch.objects.order_by("id")):
+            spec = self.UPSTREAM.get((batch.organism or "").lower())
+            if spec is None:
+                continue
+            medium, comps, bank, od, (temp, hold) = spec
+            started = batch.started_at or now
+            planned_only = batch.status == BatchStatus.PLANNED
+            media, _ = MediaRecord.objects.update_or_create(batch=batch, defaults={
+                "medium_name": medium, "recorded_by": operator_user, "recorded_at": started - timedelta(hours=30)})
+            media.components.all().delete()
+            for i, (name, qty, prefix) in enumerate(comps):
+                MediaComponent.objects.create(media=media, name=name, quantity=qty, unit="g/L", lot_number=f"LOT-{prefix}-2026-{(n * 7 + i * 3) % 90 + 10:02d}")
+            StrainReference.objects.update_or_create(batch=batch, defaults={
+                "cell_bank_id": f"{bank}-{2400 + n:04d}", "passage_number": 3 + n % 3, "recorded_by": operator_user, "recorded_at": started - timedelta(hours=26)})
+            done += 1
+            if planned_only:
+                continue          # the planned batch keeps sterilisation, seed train and calibration open on purpose
+            SterilisationRecord.objects.update_or_create(batch=batch, defaults={
+                "temperature_c": temp, "hold_minutes": hold, "f0_value": calculated_f0(temp, hold), "f0_source": "calculated",
+                "sterilised_at": started - timedelta(hours=20), "recorded_by": operator_user, "recorded_at": started - timedelta(hours=19)})
+            parent = golden.get((batch.organism or "").lower())
+            SeedTrain.objects.update_or_create(batch=batch, defaults={
+                "parent_batch": parent if parent and parent.pk != batch.pk and not batch.is_golden else None,
+                "seed_id": "" if parent and parent.pk != batch.pk and not batch.is_golden else f"SEED-{bank[4:]}-{n + 1:03d}",
+                "inoculum_volume_ml": round(batch.volume_liters * 1000 * 0.05, 1), "od600": od, "age_hours": 14 + n % 5,
+                "recorded_by": operator_user, "recorded_at": started - timedelta(hours=12)})
+            for probe, lo, hi in (("ph", 4.01, 7.0), ("do", 0.0, 100.0)):
+                ProbeCalibration.objects.update_or_create(batch=batch, probe=probe, defaults={
+                    "buffer_low": lo, "buffer_high": hi, "calibrated_on": (started - timedelta(hours=8)).date(),
+                    "recorded_by": operator_user, "recorded_at": started - timedelta(hours=8)})
+        self.stdout.write(self.style.SUCCESS(f"Seeded upstream records for {done} batches."))
 
     @staticmethod
     def _replace_series(batch, rows):

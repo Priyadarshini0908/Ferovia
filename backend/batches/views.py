@@ -61,8 +61,12 @@ MEASURED_BY_SAMPLE = {"substrate_concentration", "biomass_concentration"}
 
 def _check_initial_status(user, status_value) -> None:
     """A new batch is only planned; creating it already running or finished needs that permission too."""
-    if status_value in (BatchStatus.PREPARED, BatchStatus.DOWNSTREAM, BatchStatus.RELEASED):
-        raise ValidationError({"status": [f"A new batch cannot start as {BatchStatus(status_value).label}: it gets there step by step."]})
+    if status_value in (BatchStatus.PREPARED, BatchStatus.ACTIVE, BatchStatus.PAUSED, BatchStatus.DOWNSTREAM, BatchStatus.RELEASED):
+        if status_value in (BatchStatus.ACTIVE, BatchStatus.PAUSED):
+            check_code(user, "batch.operate")      # who is not allowed gets 403 first; whoever is allowed is told how to do it properly
+        raise ValidationError({"status": [f"A new batch cannot be created as {BatchStatus(status_value).label}: create it Planned, "
+                                          "record the upstream checklist (media, sterilisation, seed train, probe calibration, strain), then start it. "
+                                          "Only finished history (Completed or Aborted) can be imported directly."]})
     if status_value == BatchStatus.COMPLETED:
         check_code(user, "batch.complete")
     elif status_value and status_value != BatchStatus.PLANNED:
