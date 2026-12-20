@@ -1,4 +1,4 @@
-You are working on my existing app Ferovia (FermentIQ):
+You are working on my existing app Ferovia:
 - Backend: Django + Django REST Framework + SimpleJWT, deployed on Render (https://ferovia-backend-knl6.onrender.com/) with Render PostgreSQL (DATABASE_URL); SQLite stays the default for local runs and CI.
 - Android app: Kotlin + Jetpack Compose (Material 3, MVVM, Hilt, Retrofit, Room, Vico charts), APK distributed through GitHub Release v1.0.0 (QR code in the README).
 - Web app: the single-page app in web/, deployed to GitHub Pages (https://priyadarshini0908.github.io/Ferovia/) by the web-pages workflow; test reports are published under /reports/.

@@ -100,7 +100,7 @@ X biomass (g/L), S limiting substrate (g/L), P product (g/L), time t (h), temper
 ## B2. Equations
 **Base model** (`model = "base"`):
 
-    mu = mu_max * S/(Ks + S)            [1/h]
+    mu = mu_max * S/(Ks + S)            [1/h]      (Monod [1])
     dX/dt = mu X     dS/dt = -mu X / Yxs     dP/dt = Ypx * mu * X
 
 **Extended model** (`model = "extended"`):
@@ -109,11 +109,12 @@ X biomass (g/L), S limiting substrate (g/L), P product (g/L), time t (h), temper
     mu = mu_max(T) * S/(Ks + S) * alpha(t)
     dX/dt = (mu - kd) X
     dS/dt = -mu X / Yxs - m X
-    dP/dt = a * mu * X + b * X          Luedeking-Piret: growth-associated a, non-growth-associated b
+    dP/dt = a * mu * X + b * X          Luedeking-Piret [2]: growth-associated a, non-growth-associated b
 
-`mu_max(T)` is the Rosso cardinal temperature model with inflection (CTMI):
+`mu_max(T)` is the Rosso cardinal temperature model with inflection (CTMI [3]):
 `mu_opt (T - Tmax)(T - Tmin)^2 / ((Topt - Tmin) [ (Topt - Tmin)(T - Topt) - (Topt - Tmax)(Topt + Tmin - 2T) ])` for Tmin < T < Tmax, else 0; equals mu_opt at Topt.
 T is a constant, or the batch's recorded temperature readings (piecewise-linear interpolation in time).
+The maintenance term m (substrate used to keep cells alive, not to grow) follows the idea introduced by Pirt [4]; kd is a plain first-order death rate (no citation: it is a modelling choice).
 S is clamped at >= 0: when S = 0 growth **and maintenance** stop (maintenance cannot consume substrate that is not there); death (kd) continues.
 In the code `mu_opt` is mu_max, `alpha` is Ypx (base) or a (extended), `beta` is b, `ms` is m, `lag_h` is lambda.
 
@@ -299,3 +300,19 @@ The older stateless `/api/afie/evaluate/` (fixed thresholds, used by the AFIE sc
 * **Level** (Low, Medium, High, Critical): excess = distance beyond the band edge / reference width (T 1.0 deg C, pH half-width, DO 10 %-points): < 0.5 low, < 1 medium, < 2 high, otherwise critical; out of range >= 1 h raises one step, >= 3 h two steps; never downgraded within an episode. `severity` (info / warning / critical, used by the app filters) is derived: low -> info, medium and high -> warning, critical -> critical. The cut-offs are my choice, not from the spec.
 * **Phase detection** (`phases.py`): mu_obs = ln(X2/X1)/(t2 - t1) between consecutive biomass samples; mu_max from the organism preset. Exponential: mu_obs >= 0.5 mu_max; deceleration: 0.1 to 0.5; lag: mu_obs < 0.1 mu_max before any exponential interval; stationary: |mu_obs| < 0.1 mu_max after growth; death: the last two intervals both below -0.1 mu_max (the spec says "< 0 for 2 intervals"; the -0.1 mu_max band stops a noisy plateau being called death). Batch.phase shows planned / completed / aborted from the status, otherwise the detected phase (unknown with fewer than 2 biomass samples).
 * **Not implemented**: Layer 2 (model-based anomaly vs golden-batch fits), Layer 3 (trend forecast, CUSUM), refit excluding anomalies. The apps do not show level / occurrences / phase yet (API fields exist: `level`, `occurrences`, `state`, `phase`, `variable`).
+
+
+## References (kinetic model)
+
+Only sources that were checked against a bibliographic record (publisher or index entry with the DOI) are listed.
+
+1. Monod, J. (1949). The growth of bacterial cultures. *Annual Review of Microbiology*, 3(1), 371-394. Annual Reviews. (The saturation law mu = mu_max S/(Ks + S).)
+2. Luedeking, R. and Piret, E. L. (1959). A kinetic study of the lactic acid fermentation. Batch process at controlled pH. *Journal of Biochemical and Microbiological Technology and Engineering*, 1(4), 393-412. doi:10.1002/jbmte.390010406. (Product formation as growth-associated plus non-growth-associated terms. Some reference lists print different page numbers for this paper; the DOI is the reliable identifier.)
+3. Rosso, L., Lobry, J. R. and Flandrois, J. P. (1993). An unexpected correlation between cardinal temperatures of microbial growth highlighted by a new model. *Journal of Theoretical Biology*, 162(4), 447-463. doi:10.1006/jtbi.1993.1099. (The cardinal temperature model with inflection, CTMI, used for mu_max(T).)
+4. Pirt, S. J. (1965). The maintenance energy of bacteria in growing cultures. *Proceedings of the Royal Society of London. Series B, Biological Sciences*, 163(991), 224-231. doi:10.1098/rspb.1965.0069. (Maintenance consumption of substrate at a constant rate.)
+
+**Not covered by a source (deliberately left out, not invented):**
+* The numerical values of the organism and simulator presets (mu_max, Ks, Yxs, Ypx, a, b, m, kd, cardinal temperatures). They are described as typical defaults and are not traced to a specific paper; to cite them, each value needs its own verified source (strain, medium, conditions).
+* The theoretical yields quoted in the KPI section (for example ethanol 0.511 g/g, citric acid, lactic acid): these need a verified reference (a biochemistry or fermentation-technology textbook with edition and page).
+* The classical fourth-order Runge-Kutta method used in B3: a standard numerical-analysis textbook reference (title, edition, year) still has to be chosen and checked.
+* The AFIE alert bands (temperature, pH, DO per organism): no source is cited for them.

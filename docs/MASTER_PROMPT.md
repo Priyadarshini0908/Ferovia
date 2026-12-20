@@ -1,4 +1,4 @@
-PROJECT: Ferovia (FermentIQ), an AI-powered fermentation monitoring app, built as a NATIVE ANDROID APP
+PROJECT: Ferovia, an AI-powered fermentation monitoring app, built as a NATIVE ANDROID APP
 with a Django REST backend. This is a college QA project. It must satisfy THREE evaluation briefs:
   (A) Android Appium E2E automation + CI/CD + GitHub Pages reporting
   (B) Backend security assessment (SAST, DAST, dependency scanning, functional API tests)

@@ -1,4 +1,4 @@
-# Ferovia (FermentIQ) — Build & QA Progress Log
+# Ferovia — Build & QA Progress Log
 
 **Current Phase:** P3 — Android Foundation (Complete — source & tests written; local Gradle compile blocked by missing JDK 17 / Android SDK)  
 **Next Phase:** P4 — Android Features (waiting for `"next"` confirmation)

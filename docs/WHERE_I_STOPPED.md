@@ -1,3 +1,5 @@
+> Historical hand-off note from an earlier session; it describes the state at that time. For the current state see the README (sections "The batch lifecycle", "Tests") and `docs/LIFECYCLE.md`.
+
 # Where I stopped (19 Dec 2026)
 
 ## Done and already on GitHub (`main`, head `d3dda25`)
