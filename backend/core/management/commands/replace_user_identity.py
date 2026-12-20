@@ -31,7 +31,7 @@ class Command(BaseCommand):
             user = User.objects.get(pk=user_id)
         except User.DoesNotExist:
             raise CommandError(f"No user with id {user_id}.")
-        if user.email.endswith("@ferovia.local") and not user.phone.strip():
+        if user.email.endswith("@ferovia.local") and (not user.phone.strip() or user.phone.startswith("+1 555 010")):
             self.stdout.write("Already a fictional account: nothing to do.")
             return
         if User.objects.filter(email__iexact=email).exclude(pk=user.pk).exists():
