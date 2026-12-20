@@ -2,6 +2,21 @@
 
 Where each feature lives. `android/` below means `app/app/src/main/java/com/ferovia/app/`.
 
+**Start here.** The product is the batch lifecycle (Planned, Prepared, Running, Completed, Downstream, Released), served by the Django API in `backend/` and used by two clients that offer the same features: the Flutter phone app (`flutter_app/`) and the web app (`web/`, published on GitHub Pages). The older Kotlin app (`app/`) is kept with its Appium suite but is not adapted to the lifecycle gates (see README, Limitations). Feature parity between Flutter and web: `docs/FEATURE_PARITY.md`. Rules of the lifecycle: `docs/LIFECYCLE.md`. Science: `docs/SCIENCE.md`. ML model card: `docs/ML_MODEL.md`.
+
+| Folder | What is in it |
+|---|---|
+| `backend/core/` | Users, designations, permission codes, JWT, profile extras, activity log, `seed_demo` |
+| `backend/batches/` | Batches, readings, samples, lifecycle, upstream records, downstream steps, release, traceability, KPIs, PDF report |
+| `backend/intelligence/` | Kinetic simulator (`twin_v2.py`), AFIE rules and alerts, AI advice, ML prediction |
+| `flutter_app/lib/`, `flutter_app/test/` | The phone app and its widget tests |
+| `web/` | The web app (one `app.js`, `styles.css`, `index.html`), brand SVGs in `web/img/` |
+| `ml/` | Training and evaluation of the ML model (`train_model.py`, `reports/metrics.json`) |
+| `selenium-tests/` | Browser tests of the web app (pytest, plus `login-tests.js`) |
+| `appium-tests/` | Device tests of the Kotlin app |
+| `load-tests/`, `scripts/` | k6 load tests; CI, report and security tooling |
+| `ferovia_brand/` | The brand kit (logo, palette, illustrations) |
+
 ## Backend (Django REST, `backend/`)
 
 | Feature | File | What it does |
@@ -15,6 +30,12 @@ Where each feature lives. `android/` below means `app/app/src/main/java/com/fero
 | Roles: enforcement | `backend/core/permissions.py` | Checks a user's code on each request. |
 | User and designation models | `backend/core/models.py` | `User` (admin or employee) and `Designation`. |
 | Batch models | `backend/batches/models.py` | `Organism`, `Batch`, `Reading`, `Sample`. |
+| Lifecycle rules | `backend/batches/lifecycle.py`, `views.py` (`BatchLifecycleView` and the status actions) | Which status may follow which, who may do it, what blocks a step; `GET /api/batches/<id>/lifecycle/`. |
+| Upstream records | `backend/batches/upstream.py` (models, F0 calculation, checklist), `upstream_api.py` (serializers, views) | Media with lot numbers, sterilisation, seed train, probe calibration, strain; the gate before Prepared/Running. |
+| Downstream, QC, release, trace | `backend/batches/downstream.py` (yield cascade, release blockers, genealogy, trace), `downstream_api.py` (views) | Downstream steps, final product QC, sample rejection, release, `/api/batches/<id>/trace/`. |
+| Lifecycle part of the PDF | `backend/batches/report_lifecycle.py` | Upstream, cascade, QC and trace sections of the report. |
+| Lab-data sanity check | `backend/batches/data_checks.py`, `management/commands/audit_samples.py` | Read-only: lists samples that break basic physics (changes nothing). |
+| Organism defaults | `backend/batches/organism_defaults.py`, `seed_series.py` | Preset values; the synthetic demo curves. |
 | Alert and AI models | `backend/intelligence/models.py` | Alerts and recommendation records. |
 | Batch API | `backend/batches/views.py`, `serializers.py`, `urls.py` | Batches, readings, samples, CSV import, dashboard. |
 | Simulator (current) | `backend/intelligence/twin_v2.py` | Monod growth model solved with RK4; `/api/digital-twin/v2/`. |
@@ -32,6 +53,8 @@ Where each feature lives. `android/` below means `app/app/src/main/java/com/fero
 | Demo data | `backend/core/management/commands/seed_demo.py` | Creates the demo accounts and batches. |
 
 ## Web (`web/`, plain JavaScript)
+
+Routes: `#/` Home, `#/batches`, `#/batches/<id>` (tabs Overview, Upstream, Readings, Samples, Analysis, Downstream, Report), `#/alerts`, `#/profile` (Settings: My account, Users and employees, Roles and permissions, Organism presets, About). The Simulator and AFIE live in the batch's Analysis tab.
 
 | Feature | File | What it does |
 |---|---|---|
@@ -66,6 +89,8 @@ Where each feature lives. `android/` below means `app/app/src/main/java/com/fero
 
 ## Flutter app (`flutter_app/`)
 
+The phone app. Tabs: Home, Batches, Alerts, Settings. A batch opens a tabbed page (`lib/screens/batch/`: upstream, downstream, analysis, report tabs; `stepper_card.dart` is the lifecycle stepper).
+
 | Feature | File | What it does |
 |---|---|---|
 | Start, providers, sign-in switch | `lib/main.dart`, `lib/app.dart` | Builds the app, the signed-in controllers, shows Login or the tabs. |
@@ -73,10 +98,14 @@ Where each feature lives. `android/` below means `app/app/src/main/java/com/fero
 | Permissions | `lib/policy/role_policy.dart` | Which buttons and tabs exist, by permission code. |
 | Theme | `lib/theme.dart`, `lib/state/theme_controller.dart` | Ferovia colours, dark and light. |
 | Shared widgets and test ids | `lib/widgets/common.dart` | `tagged()` gives each key widget a Key and a Semantics identifier for Appium. |
-| Screens | `lib/screens/` | Login, dashboard, batches, batch detail and form, alerts, simulator, AFIE and AI, profile, settings. |
+| Screens | `lib/screens/` | Login, dashboard (Home), batches, batch detail with its tabs, batch form, alerts, profile/Settings, users and roles. The simulator, AFIE and ML prediction are in `screens/batch/analysis_tab.dart`. |
 | State | `lib/state/` | One controller per screen area (ChangeNotifier). |
 | Signature pad | `lib/widgets/signature_pad.dart` | Draws and exports the PNG. |
 | Tests | `flutter_app/test/` | Widget and logic tests with a fake backend (`test_helpers.dart`). |
+
+## Brand
+
+`ferovia_brand/` is the source kit; Flutter uses `flutter_app/assets/brand/` and `lib/theme.dart` (palette constants), web uses `web/img/` and CSS variables in `web/styles.css`. Wordmark is FEROVIA in capitals; the tagline "Monitor. Predict. Verify." appears only on the splash, the login and the README.
 
 ## ML (`ml/`)
 
