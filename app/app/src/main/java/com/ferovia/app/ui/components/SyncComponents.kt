@@ -109,34 +109,3 @@ fun AppTopBar() {
     }
 }
 
-/**
- * Decorative illustration banner. Shown in full: width fills the screen (up to 640 dp) and the height follows the image's own
- * aspect ratio with ContentScale.Fit, so nothing is cropped. `height` is kept only for source compatibility and is ignored.
- */
-@Composable
-fun SectionBanner(illustration: Int, tag: String, modifier: Modifier = Modifier, @Suppress("UNUSED_PARAMETER") height: androidx.compose.ui.unit.Dp = 0.dp) {
-    val painter = painterResource(illustration)
-    val size = painter.intrinsicSize
-    val ratio = if (size.isSpecified && size.height > 0f) size.width / size.height else 16f / 7f
-    // Landscape: the screen is short, and a full-width banner at its aspect ratio would fill the whole height and push
-    // the title and list out of the non-scrolling screens (Batches, Alerts). Use a slim fixed-height strip (still Fit, nothing cropped).
-    val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
-        android.content.res.Configuration.ORIENTATION_LANDSCAPE
-    val shape = if (landscape) modifier.fillMaxWidth().height(56.dp)
-                else modifier.fillMaxWidth().widthIn(max = 640.dp).aspectRatio(ratio)
-    Image(
-        painter, contentDescription = null, contentScale = ContentScale.Fit,
-        modifier = shape.clip(RoundedCornerShape(16.dp)).testTag(tag),
-    )
-}
-
-/** Photo card with a navy gradient scrim and a caption. */
-@Composable
-fun PhotoCard(photo: Int, caption: String, tag: String, modifier: Modifier = Modifier, @Suppress("UNUSED_PARAMETER") height: androidx.compose.ui.unit.Dp = 0.dp) {
-    // The photos are 800x450 (16:9): the box takes that ratio and the image is Fit, so the whole photo is visible (no Crop).
-    Box(modifier.fillMaxWidth().widthIn(max = 640.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp)).testTag(tag)) {
-        Image(painterResource(photo), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(NavyBackground.copy(alpha = 0f), NavyBackground.copy(alpha = 0.92f)))))
-        Text(caption, color = TextPrimary, style = MaterialTheme.typography.titleSmall, modifier = Modifier.align(Alignment.BottomStart).padding(12.dp))
-    }
-}

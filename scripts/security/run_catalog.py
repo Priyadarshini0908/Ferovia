@@ -518,9 +518,27 @@ def sim_deterministic():
     return ok(a.status_code == 200 and a.json() == b.json(), "identical outputs")
 
 
+UPSTREAM = [("media", {"medium_name": "YPD", "components": [{"name": "Glucose", "quantity": 20, "unit": "g/L", "lot_number": "LOT-G-001"}]}),
+            ("sterilisation", {"temperature_c": 121, "hold_minutes": 20}),
+            ("seed-train", {"seed_id": "SEED-SEC", "inoculum_volume_ml": 50, "od600": 4.2, "age_hours": 16}),
+            ("calibration", {"probe": "ph", "buffer_low": 4.01, "buffer_high": 7.0}),
+            ("calibration", {"probe": "do", "buffer_low": 0, "buffer_high": 100}),
+            ("strain", {"cell_bank_id": "MCB-SEC", "passage_number": 3})]
+
+
+def record_upstream(batch_id):
+    """The lifecycle gate: a batch can only start when its upstream records are on file."""
+    return [call("PUT", f"api/batches/{batch_id}/upstream/{n}/", "operator", json=body).status_code for n, body in UPSTREAM]
+
+
 def status_transitions():
     need("engineer", "operator")
     b = mkbatch().json()["id"]
+    gated = call("PATCH", f"api/batches/{b}/", "operator", json={"status": "active"}).status_code      # refused without the records
+    if gated != 400:
+        return ok(False, f"start without upstream records returned {gated}, expected 400")
+    if any(c != 200 for c in record_upstream(b)):
+        return ok(False, "could not record the upstream checklist")
     codes = [call("PATCH", f"api/batches/{b}/", "engineer" if st == "completed" else "operator", json={"status": st}).status_code for st in ("active", "paused", "active", "completed")]
     return ok(all(c == 200 for c in codes), codes)
 
@@ -604,7 +622,7 @@ for role in ACCOUNTS:
             continue   # no simulator.run: the 403 is covered by the permission matrix below
         case("func", f"{role}: GET {p} returns JSON 200", "Endpoint contract", f"GET /{p}", role, "200 application/json", "Medium",
              lambda p=p, role=role: (need(role), (lambda r: ok(r.status_code == 200 and "json" in r.headers.get("content-type", ""), r.status_code))(call("GET", p, role)))[1])
-for lbl, kw in [("create minimal valid batch", {}), ("create fed-batch", {"mode": "fed-batch"}), ("create with substrate name", {"substrate_name": "glucose"}), ("create with notes", {"notes": "ok"}), ("create completed", {"status": "completed"}), ("create active", {"status": "active"})]:
+for lbl, kw in [("create minimal valid batch", {}), ("create fed-batch", {"mode": "fed-batch"}), ("create with substrate name", {"substrate_name": "glucose"}), ("create with notes", {"notes": "ok"}), ("create completed", {"status": "completed"})]:
     case("func", f"Engineer: {lbl}", "Batch create", "POST /api/batches/", lbl, "201", "High", lambda kw=kw: (need("engineer"), (lambda r: ok(r.status_code == 201, r.status_code))(mkbatch("admin" if kw.get("status") == "active" else "engineer", **kw)))[1])
 case("func", "Engineer: retrieve batch", "Batch retrieve", "GET /api/batches/<id>/", "-", "200 with batch_code", "High",
      lambda: (need("engineer"), (lambda r: ok(r.status_code == 200 and "batch_code" in r.json(), r.status_code))(call("GET", f"api/batches/{shared_batch()}/", "engineer")))[1])
@@ -731,9 +749,12 @@ except Exception:
     ORG_IDS = []
 for oid, oname in ORG_IDS:
     case("func", f"Organism preset detail: {oname}", "Preset retrieve", f"GET /api/organisms/{oid}/", oname, "200 with t_opt", "Low", lambda oid=oid: organism_detail(oid))
-for st in ("planned", "active", "paused", "completed", "aborted"):
+for st in ("planned", "completed", "aborted"):
     case("func", f"Engineer: create batch with status {st}", "Batch create per status", "POST /api/batches/", st, "201", "Low",
-         lambda st=st: (need("engineer"), (lambda r: ok(r.status_code == 201, r.status_code))(mkbatch("admin" if st in ("active", "paused", "aborted") else "engineer", status=st)))[1])
+         lambda st=st: (need("engineer"), (lambda r: ok(r.status_code == 201, r.status_code))(mkbatch("admin" if st in ("aborted",) else "engineer", status=st)))[1])
+for st in ("active", "paused"):
+    case("func", f"Create batch directly as {st} is refused by the lifecycle", "Batch create per status", "POST /api/batches/", st, "400", "Medium",
+         lambda st=st: (need("admin"), (lambda r: ok(r.status_code == 400, r.status_code))(mkbatch("admin", status=st)))[1])
 for ep in ("readings/", "samples/"):
     case("func", f"QC Analyst can list batch {ep}", "Read access to sub-resources", f"GET /api/batches/<id>/{ep}", "qc", "200", "Low",
          lambda ep=ep: (need("qc", "engineer"), (lambda r: ok(r.status_code == 200, r.status_code))(call("GET", f"api/batches/{shared_batch()}/{ep}", "qc")))[1])

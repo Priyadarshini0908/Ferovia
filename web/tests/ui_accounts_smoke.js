@@ -35,9 +35,8 @@ function open() {
   check("no registration screen", !adm.$("register_title_text"));
   await adm.signIn("admin@ferovia.local", process.env.ADMIN_PASSWORD);
   await adm.until(() => adm.$("dashboard_signed_in_text"));
-  adm.w.location.hash = "#/profile"; await adm.until(() => adm.$("settings_gear_btn"));
-  adm.click("settings_gear_btn"); await adm.until(() => adm.$("profile_add_employee_btn"));
-  check("gear opens Settings", !!adm.$("settings_title_text"));
+  adm.w.location.hash = "#/profile"; await adm.until(() => adm.$("profile_add_employee_btn"));
+  check("Settings has the Users and employees section", !!adm.$("settings_users_title_text") && !!adm.$("settings_my_account_title_text"));
   adm.click("profile_add_employee_btn");
   const options = [...adm.$("employee_designation_dropdown").options].map((o) => o.textContent);
   check("designation dropdown", ["Process Operator", "QC Analyst", "Process Engineer"].every((n) => options.includes(n)), options.join());

@@ -2,7 +2,7 @@
 
 from rest_framework import serializers
 
-from .models import Batch, KineticFit, Organism, Reading, Sample
+from .models import Batch, Organism, Reading, Sample
 
 
 class BatchSerializer(serializers.ModelSerializer):
@@ -139,6 +139,8 @@ class SampleSerializer(serializers.ModelSerializer):
     biomass_estimated = serializers.BooleanField(read_only=True)
     qc_verified = serializers.BooleanField(read_only=True)
     qc_verified_by = serializers.CharField(source="qc_verified_by_name", read_only=True)
+    qc_rejected = serializers.BooleanField(read_only=True)
+    qc_rejected_by = serializers.CharField(source="qc_rejected_by_name", read_only=True)
 
     class Meta:
         model = Sample
@@ -146,8 +148,9 @@ class SampleSerializer(serializers.ModelSerializer):
             "id", "time_h", "biomass_g_l", "biomass_method", "od600", "substrate_g_l", "product_g_l", "method_note",
             "biomass_value", "biomass_estimated", "created_at",
             "qc_verified", "qc_verified_by", "qc_verified_at",
+            "qc_rejected", "qc_rejected_by", "qc_rejected_at", "qc_reject_reason",
         ]
-        read_only_fields = ["id", "created_at", "qc_verified_at"]
+        read_only_fields = ["id", "created_at", "qc_verified_at", "qc_rejected_at", "qc_reject_reason"]
 
     def validate(self, attrs):
         keys = ("biomass_g_l", "od600", "substrate_g_l", "product_g_l")
@@ -155,11 +158,3 @@ class SampleSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Give at least one of biomass_g_l, od600, substrate_g_l, product_g_l.")
         return attrs
 
-
-class KineticFitSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = KineticFit
-        fields = [
-            "id", "batch", "model", "parameters", "standard_errors", "r2_x", "r2_s", "r2_p", "rmse", "aic", "n_samples", "status", "reason", "fitted_at",
-        ]
-        read_only_fields = fields

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../api/api_client.dart';
+import '../models/batch.dart';
 import '../models/dashboard.dart';
 
 class DashboardController extends ChangeNotifier {
@@ -11,6 +12,7 @@ class DashboardController extends ChangeNotifier {
   Analytics? analytics;
   String organism = '';
   List<BatchSummary> myBatches = const [];
+  List<Batch> openBatches = const []; // every batch, for the Home task list
 
   DashboardController(this.api);
 
@@ -33,6 +35,10 @@ class DashboardController extends ChangeNotifier {
             .toList();
       } catch (_) {}
     }
+    try {
+      final j = await api.get('api/batches/', query: {'page_size': '100'}) as Map<String, dynamic>;
+      openBatches = BatchPage.fromJson(j).items;
+    } catch (_) {}
     try {
       final j = await api.get('api/dashboard/analytics/', query: {'variable': 'product_g_l'});
       analytics = Analytics.fromJson(j as Map<String, dynamic>);

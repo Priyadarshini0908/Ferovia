@@ -237,13 +237,12 @@ class SyncView(APIView):
         from batches.models import Batch
         from intelligence.models import Alert
 
-        from batches.models import KineticFit, Organism, Reading, Sample
+        from batches.models import Organism, Reading, Sample
 
         b = Batch.objects.aggregate(n=Count("id"), last=Max("updated_at"))
         series = {
             "readings": Reading.objects.aggregate(n=Count("id"), last=Max("updated_at")),
             "samples": Sample.objects.aggregate(n=Count("id"), last=Max("updated_at")),
-            "fits": KineticFit.objects.aggregate(n=Count("id"), last=Max("updated_at")),
             "organisms": Organism.objects.aggregate(n=Count("id"), last=Max("updated_at")),
         }
         a = Alert.objects.aggregate(n=Count("id"), last_u=Max("updated_at"), last_c=Max("created_at"))

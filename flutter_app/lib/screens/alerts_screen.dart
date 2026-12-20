@@ -83,6 +83,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
               message: 'All clear. No alerts right now.',
               hint: 'Every batch is inside its limits.',
               tag: 'alerts_empty',
+              illustration: 'alert',
             )
           else
             for (var i = 0; i < c.items.length; i++) _AlertCard(alert: c.items[i], index: i, canAck: canAck),

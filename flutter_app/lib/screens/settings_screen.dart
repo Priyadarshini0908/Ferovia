@@ -11,19 +11,22 @@ import '../widgets/common.dart';
 
 /// Settings for an Admin: employees (add, role, employee ID, active, reset password, training) and roles with permissions.
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key});
+  /// 0 = Users and employees, 1 = Roles and permissions
+  final int initialTab;
+  const SettingsScreen({super.key, this.initialTab = 0});
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
       create: (c) => AdminController(c.read<ApiClient>())..load(),
       child: DefaultTabController(
         length: 2,
+        initialIndex: initialTab,
         child: Scaffold(
           appBar: AppBar(
-            title: tagged('settings_title_text', const Text('Settings'), label: 'Settings'),
+            title: tagged('settings_title_text', const Text('Users and roles'), label: 'Users and roles'),
             bottom: TabBar(tabs: [
-              Tab(child: tagged('settings_employees_tab', const Text('Employees'))),
-              Tab(child: tagged('settings_roles_tab', const Text('Roles'))),
+              Tab(child: tagged('settings_employees_tab', const Text('Users and employees'))),
+              Tab(child: tagged('settings_roles_tab', const Text('Roles and permissions'))),
             ]),
           ),
           body: const TabBarView(children: [_Employees(), _Roles()]),

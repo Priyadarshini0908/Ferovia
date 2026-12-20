@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Batch, KineticFit, Organism, Reading, Sample
+from .models import Batch, Organism, Reading, Sample
 
 
 @admin.register(Organism)
@@ -28,7 +28,3 @@ class SampleAdmin(admin.ModelAdmin):
     list_display = ["batch", "time_h", "biomass_g_l", "od600", "substrate_g_l", "product_g_l"]
     list_filter = ["batch"]
 
-
-@admin.register(KineticFit)
-class KineticFitAdmin(admin.ModelAdmin):
-    list_display = ["batch", "model", "status", "n_samples", "fitted_at"]

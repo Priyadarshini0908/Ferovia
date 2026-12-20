@@ -17,28 +17,80 @@ Widget tagged(String tag, Widget child, {String? label, bool container = false})
   );
 }
 
+/// The Ferovia app icon (ferovia_brand/logo/ferovia_icon_dark.svg), the one logo used everywhere.
 class FeroviaLogo extends StatelessWidget {
   final double height;
   const FeroviaLogo({super.key, this.height = 110});
   @override
   Widget build(BuildContext context) =>
-      ExcludeSemantics(child: SvgPicture.asset('assets/images/logo.svg', height: height));
+      ExcludeSemantics(child: SvgPicture.asset('assets/brand/ferovia_icon_dark.svg', height: height, width: height));
 }
 
+/// Horizontal lockup: the icon and FEROVIA. On a light background the light icon and navy letters, on navy the dark
+/// icon and white letters (the brand kit's lockup_light / lockup_dark; the lettering is drawn as text so it uses the app font).
 class Wordmark extends StatelessWidget {
-  const Wordmark({super.key});
+  final double height;
+  final String tag;
+  const Wordmark({super.key, this.height = 30, this.tag = 'app_wordmark'});
   @override
   Widget build(BuildContext context) {
+    final dark = context.fx.dark;
     return tagged(
-      'app_wordmark',
+      tag,
       Row(mainAxisSize: MainAxisSize.min, children: [
-        const FeroviaLogo(height: 30),
-        const SizedBox(width: 6),
-        ShaderMask(
-          shaderCallback: (r) => const LinearGradient(colors: [tealPrimary, violetAccent, coralAccent]).createShader(r),
-          child: const Text('Ferovia', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Colors.white)),
+        ExcludeSemantics(child: SvgPicture.asset(dark ? 'assets/brand/ferovia_icon_dark.svg' : 'assets/brand/ferovia_icon_light.svg', height: height, width: height)),
+        SizedBox(width: height * 0.3),
+        Semantics(
+          label: 'Ferovia',
+          child: ExcludeSemantics(
+            child: Text('FEROVIA',
+                style: TextStyle(fontSize: height * 0.7, fontWeight: FontWeight.w700, letterSpacing: height * 0.7 * 0.12, color: dark ? Colors.white : brandNavy)),
+          ),
         ),
       ]),
+      label: 'Ferovia',
+    );
+  }
+}
+
+/// MONITOR. PREDICT. VERIFY. Shown under the logo on the splash and login screens only.
+class Tagline extends StatelessWidget {
+  final String tag;
+  const Tagline({super.key, this.tag = 'tagline_text'});
+  @override
+  Widget build(BuildContext context) => tagged(
+        tag,
+        Text('MONITOR. PREDICT. VERIFY.',
+            textAlign: TextAlign.center, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, letterSpacing: 12 * 0.17, color: context.fx.dark ? brandLine : brandSlate)),
+        label: 'Monitor. Predict. Verify.',
+      );
+}
+
+/// One of the brand illustrations (140 to 180 px, centred) with a one-line caption. Empty states and section headers only.
+class Illustration extends StatelessWidget {
+  final String name; // 'bioreactor', 'checklist', 'growth', 'alert', 'samples', 'downstream'
+  final String caption;
+  final String tag;
+  final double size;
+  final bool showCaption;
+  const Illustration({super.key, required this.name, required this.caption, required this.tag, this.size = 150, this.showCaption = true});
+  @override
+  Widget build(BuildContext context) {
+    assert(size >= 140 && size <= 180);
+    return tagged(
+      tag,
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ExcludeSemantics(child: SizedBox(width: size, height: size, child: SvgPicture.asset('assets/brand/ill_$name.svg', fit: BoxFit.contain))),
+          if (showCaption) ...[
+            const SizedBox(height: 6),
+            Text(caption, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: context.fx.textMuted)),
+          ],
+        ]),
+      ),
+      label: caption,
+      container: true,
     );
   }
 }
@@ -297,7 +349,9 @@ class EmptyState extends StatelessWidget {
   final String message;
   final String? hint;
   final String tag;
-  const EmptyState({super.key, required this.icon, required this.message, required this.tag, this.hint});
+  /// A brand illustration (see [Illustration]) shown instead of the round icon; [message] is its one-line caption.
+  final String? illustration;
+  const EmptyState({super.key, required this.icon, required this.message, required this.tag, this.hint, this.illustration});
   @override
   Widget build(BuildContext context) {
     final fx = context.fx;
@@ -306,15 +360,18 @@ class EmptyState extends StatelessWidget {
       Padding(
         padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 24),
         child: Column(children: [
-          Container(
-            width: 72,
-            height: 72,
-            decoration: BoxDecoration(color: fx.accent.withValues(alpha: 0.12), shape: BoxShape.circle),
-            child: Icon(icon, size: 34, color: fx.accent),
-          ),
+          if (illustration != null)
+            ExcludeSemantics(child: SizedBox(width: 150, height: 150, child: SvgPicture.asset('assets/brand/ill_$illustration.svg', fit: BoxFit.contain)))
+          else
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(color: fx.accent.withValues(alpha: 0.12), shape: BoxShape.circle),
+              child: Icon(icon, size: 34, color: fx.accent),
+            ),
           const SizedBox(height: 14),
           Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
-          if (hint != null) ...[
+          if (hint != null && illustration == null) ...[   // a picture comes with a one-line caption, nothing more
             const SizedBox(height: 6),
             Text(hint!, textAlign: TextAlign.center, style: TextStyle(color: fx.textMuted, fontSize: 13)),
           ],

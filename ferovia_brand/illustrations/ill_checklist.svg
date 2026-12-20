@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="330" viewBox="0 0 460 330" fill="none"><defs><linearGradient id="c1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14B8A6" stop-opacity=".30"/><stop offset="1" stop-color="#14B8A6" stop-opacity=".05"/></linearGradient></defs><g stroke="#94A3B8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+ <circle cx="226" cy="162" r="126" fill="#14B8A6" opacity=".07" stroke="none"/>
+ <!-- clipboard -->
+ <path d="M106 70 h152 a16 16 0 0 1 16 16 v176 a16 16 0 0 1-16 16 h-152 a16 16 0 0 1-16-16 v-176 a16 16 0 0 1 16-16z" fill="#fff" fill-opacity=".55"/>
+ <path d="M154 48 h56 a12 12 0 0 1 12 12 v16 h-80 v-16 a12 12 0 0 1 12-12z" fill="#14B8A6" fill-opacity=".18"/>
+ <!-- rows -->
+ <circle cx="132" cy="118" r="12" fill="#14B8A6" fill-opacity=".18" stroke="#14B8A6" stroke-width="2.4"/>
+ <path d="M126 118 l5 5 8-9" stroke="#14B8A6" stroke-width="3.2"/>
+ <path d="M156 112 h86" stroke-width="2.6"/>
+ <path d="M156 126 h56" opacity=".5" stroke-width="2.2"/>
+ <circle cx="132" cy="166" r="12" fill="#14B8A6" fill-opacity=".18" stroke="#14B8A6" stroke-width="2.4"/>
+ <path d="M126 166 l5 5 8-9" stroke="#14B8A6" stroke-width="3.2"/>
+ <path d="M156 160 h86" stroke-width="2.6"/>
+ <path d="M156 174 h64" opacity=".5" stroke-width="2.2"/>
+ <rect x="120" y="202" width="24" height="24" rx="8" stroke="#F59E0B" stroke-width="2.6"/>
+ <path d="M156 208 h86" stroke-width="2.6"/>
+ <path d="M156 222 h44" opacity=".5" stroke-width="2.2"/>
+ <!-- lot tag -->
+ <path d="M120 246 h66 a8 8 0 0 1 8 8 v14 a8 8 0 0 1-8 8 h-66z" fill="#A78BFA" fill-opacity=".14"/>
+ <path d="M132 261 h40" stroke="#A78BFA" stroke-width="2.6"/>
+ <!-- autoclave -->
+ <path d="M306 150 h78 a16 16 0 0 1 16 16 v82 a16 16 0 0 1-16 16 h-78 a16 16 0 0 1-16-16 v-82 a16 16 0 0 1 16-16z" fill="url(#c1)"/>
+ <path d="M290 178 h110"/>
+ <circle cx="345" cy="214" r="20" stroke="#14B8A6" stroke-width="2.6"/>
+ <path d="M345 200 v14 l10 7" stroke="#14B8A6" stroke-width="2.6"/>
+ <!-- steam -->
+ <path d="M312 128 c 10-16 28-16 38 0" stroke="#22D3EE" stroke-width="3"/>
+ <path d="M322 104 c 10-16 28-16 38 0" stroke="#22D3EE" stroke-width="2.6" opacity=".7"/>
+ <path d="M332 80 c 10-16 28-16 38 0" stroke="#22D3EE" stroke-width="2.4" opacity=".45"/>
+ <!-- seed flask -->
+ <path d="M292 268 h-18 l14-26 v-18 h-10 v-8 h30 v8 h-10 v18z" fill="#F59E0B" fill-opacity=".22"/>
+ </g></svg>

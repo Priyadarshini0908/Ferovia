@@ -13,6 +13,11 @@ class RolePolicy {
   static const readingAdd = 'reading.add';
   static const sampleDelete = 'sample.delete';
   static const qcVerify = 'qc.verify';
+  static const sampleReject = 'sample.reject';
+  static const upstreamRecord = 'upstream.record';
+  static const downstreamRecord = 'downstream.record';
+  static const productQc = 'product_qc.enter';
+  static const batchRelease = 'batch.release';
   static const alertThresholds = 'alert.thresholds';
   static const simulator = 'simulator.run';
   static const ai = 'ai.recommend';
@@ -22,12 +27,10 @@ class RolePolicy {
 
   /// Bottom-navigation entries (tags) visible with these permissions.
   static List<String> navTags(Set<String> p) => [
-        'nav_dashboard_tab',
+        'nav_dashboard_tab', // Home
         'nav_batches_tab',
-        if (p.contains(simulator)) 'nav_digital_twin_tab',
-        if (p.contains(ai)) 'nav_afie_tab',
         'nav_alerts_tab',
-        'nav_profile_tab',
+        'nav_profile_tab', // Settings
       ];
 
   static bool isViewOnly(Set<String> p) => p.every((c) => c == batchView || c == 'device.view');
@@ -45,6 +48,11 @@ class RolePolicy {
     'sample.manage': 'Add and edit lab results (samples)',
     'sample.delete': 'Delete samples',
     'qc.verify': 'Mark lab results QC verified',
+    'sample.reject': 'Reject a lab result with a reason',
+    'upstream.record': 'Record upstream data (media lots, sterilisation, seed, calibration, strain)',
+    'downstream.record': 'Record downstream steps and start downstream processing',
+    'product_qc.enter': 'Enter final product QC (purity, potency)',
+    'batch.release': 'Release a batch after QC sign-off',
     'alert.acknowledge': 'Acknowledge alerts',
     'simulator.run': 'Run the Kinetic Simulator',
     'ai.recommend': 'Run AFIE evaluations and AI recommendations',
@@ -65,20 +73,30 @@ class RolePolicy {
   static bool canUseAfieAndAi(Set<String> p) => p.contains(ai);
 
   static bool _is(String status, String s) => status.toLowerCase() == s;
-  static bool canComplete(Set<String> p, String status) => p.contains(batchComplete) && !_is(status, 'completed');
-  static bool canReopen(Set<String> p, String status) => p.contains(batchReopen) && _is(status, 'completed');
-  static bool canAddReadings(Set<String> p, String status) => p.contains(readingAdd) && !_is(status, 'completed');
+  /// Completed, Downstream and Released all keep the batch data locked.
+  static bool isLocked(String status) => _is(status, 'completed') || _is(status, 'downstream') || _is(status, 'released');
+  static bool canComplete(Set<String> p, String status) => p.contains(batchComplete) && (_is(status, 'active') || _is(status, 'paused'));
+  static bool canReopen(Set<String> p, String status) => p.contains(batchReopen) && (_is(status, 'completed') || _is(status, 'downstream'));
+  static bool canAddReadings(Set<String> p, String status) => p.contains(readingAdd) && !isLocked(status);
+  static bool canPrepare(Set<String> p, String status) => p.contains(batchOperate) && _is(status, 'planned');
   static bool canStart(Set<String> p, String status) =>
-      p.contains(batchOperate) && (_is(status, 'planned') || _is(status, 'paused'));
+      p.contains(batchOperate) && (_is(status, 'planned') || _is(status, 'prepared') || _is(status, 'paused'));
   static bool canPause(Set<String> p, String status) => p.contains(batchOperate) && _is(status, 'active');
   static bool canAbort(Set<String> p, String status) =>
-      p.contains(batchOperate) && (_is(status, 'planned') || _is(status, 'active') || _is(status, 'paused'));
+      p.contains(batchOperate) && (_is(status, 'planned') || _is(status, 'prepared') || _is(status, 'active') || _is(status, 'paused'));
+  static bool canStartDownstream(Set<String> p, String status) => p.contains(downstreamRecord) && _is(status, 'completed');
+  static bool canRelease(Set<String> p, String status) => p.contains(batchRelease) && _is(status, 'downstream');
+  static bool canRecordUpstream(Set<String> p, String status) =>
+      p.contains(upstreamRecord) && (_is(status, 'planned') || _is(status, 'prepared'));
+  static bool canRecordDownstream(Set<String> p, String status) => p.contains(downstreamRecord) && _is(status, 'downstream');
+  static bool canEnterProductQc(Set<String> p, String status) => p.contains(productQc) && _is(status, 'downstream');
+  static bool canRejectSamples(Set<String> p, String status) => p.contains(sampleReject) && !_is(status, 'released');
 
   static bool canEditBatch(Set<String> p) => p.contains(batchEdit);
   static bool canDeleteBatch(Set<String> p) => p.contains(batchDelete);
   /// Completed batches are locked for samples whatever the permissions.
-  static bool canChangeSamples(Set<String> p, String status) => p.contains(sampleManage) && !_is(status, 'completed');
-  static bool canDeleteSamples(Set<String> p, String status) => p.contains(sampleDelete) && !_is(status, 'completed');
+  static bool canChangeSamples(Set<String> p, String status) => p.contains(sampleManage) && !isLocked(status);
+  static bool canDeleteSamples(Set<String> p, String status) => p.contains(sampleDelete) && !isLocked(status);
   /// QC sign-off does not change data, so it is also allowed on a completed batch.
   static bool canVerifySamples(Set<String> p) => p.contains(qcVerify);
 
@@ -88,12 +106,12 @@ class RolePolicy {
         if (!p.contains(sampleManage)) ...{'substrate', 'biomass'},
       };
 
-  /// Form status choices: the current one plus the changes these permissions allow ('' = new batch).
+  /// Form status choices. The server only lets a batch be CREATED as Planned (or as finished history), and every later step goes
+  /// through the stepper on the batch page, so the form offers the current status and, for a new batch, Planned/Completed.
   static List<String> formStatuses(List<String> all, Set<String> p, String current) => all.where((to) {
         if (to == current) return true;
-        if (to == 'completed') return p.contains(batchComplete);
-        if (current == 'completed') return p.contains(batchReopen);
-        return (current.isEmpty && to == 'planned') || p.contains(batchOperate);
+        if (current.isEmpty) return to == 'planned' || (to == 'completed' && p.contains(batchComplete));
+        return false;
       }).toList();
 
   /// "Signed in as <name> · <title>"

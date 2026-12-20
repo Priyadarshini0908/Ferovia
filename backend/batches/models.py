@@ -6,11 +6,21 @@ from django.db import models
 
 
 class BatchStatus(models.TextChoices):
+    """Lifecycle: Planned -> Prepared -> Running (stored as "active") -> Completed -> Downstream -> Released.
+    Paused and Aborted are side states of the run. The stored value "active" is shown as "Running"."""
+
     PLANNED = "planned", "Planned"
-    ACTIVE = "active", "Active"
+    PREPARED = "prepared", "Prepared"
+    ACTIVE = "active", "Running"
     PAUSED = "paused", "Paused"
     COMPLETED = "completed", "Completed"
+    DOWNSTREAM = "downstream", "Downstream"
+    RELEASED = "released", "Released"
     ABORTED = "aborted", "Aborted"
+
+
+# Once the run is over its data is locked and its KPIs are frozen, through downstream processing and release.
+LOCKED_STATUSES = frozenset({BatchStatus.COMPLETED, BatchStatus.DOWNSTREAM, BatchStatus.RELEASED})
 
 
 class OxygenRequirement(models.TextChoices):
@@ -129,6 +139,10 @@ class Batch(models.Model):
     afie_last_reading_id = models.PositiveIntegerField(default=0, editable=False, help_text="highest Reading id already evaluated by the AFIE rules")
     kpi_snapshot = models.JSONField(null=True, blank=True, editable=False, help_text="KPIs frozen when the batch was set to Completed")
     kpi_frozen_at = models.DateTimeField(null=True, blank=True, editable=False)
+    # release sign-off (QC): who and when; the name is text so the record survives if the account is deleted
+    released_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, editable=False, on_delete=models.SET_NULL, related_name="+")
+    released_by_name = models.CharField(max_length=254, blank=True, editable=False)
+    released_at = models.DateTimeField(null=True, blank=True, editable=False)
     photo = models.ImageField(upload_to="batch_photos/", null=True, blank=True)
     is_golden = models.BooleanField(
         default=False,
@@ -155,9 +169,9 @@ class Batch(models.Model):
             self.organism_ref = match_organism(self.organism)
         prev = Batch.objects.filter(pk=self.pk).values_list("status", flat=True).first() if self.pk else None
         super().save(*args, **kwargs)
-        if self.status == BatchStatus.COMPLETED and prev != BatchStatus.COMPLETED:
+        if self.status in LOCKED_STATUSES and prev not in LOCKED_STATUSES:
             self.freeze_kpis()
-        elif self.status != BatchStatus.COMPLETED and self.kpi_snapshot:
+        elif self.status not in LOCKED_STATUSES and self.kpi_snapshot:
             Batch.objects.filter(pk=self.pk).update(kpi_snapshot=None, kpi_frozen_at=None)   # re-opened: KPIs are live again
             self.kpi_snapshot = self.kpi_frozen_at = None
 
@@ -263,6 +277,11 @@ class Sample(models.Model):
     qc_verified_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, editable=False, on_delete=models.SET_NULL, related_name="+")
     qc_verified_by_name = models.CharField(max_length=254, blank=True, editable=False)
     qc_verified_at = models.DateTimeField(null=True, blank=True, editable=False)
+    # QC rejection (with a reason). A sample is either verified or rejected, never both: the latest decision stands.
+    qc_rejected_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, editable=False, on_delete=models.SET_NULL, related_name="+")
+    qc_rejected_by_name = models.CharField(max_length=254, blank=True, editable=False)
+    qc_rejected_at = models.DateTimeField(null=True, blank=True, editable=False)
+    qc_reject_reason = models.CharField(max_length=300, blank=True, editable=False)
 
     # changing any of these invalidates a QC sign-off
     MEASURED_FIELDS = ("time_h", "biomass_g_l", "biomass_method", "od600", "substrate_g_l", "product_g_l", "method_note")
@@ -276,15 +295,20 @@ class Sample(models.Model):
 
     def save(self, *args, **kwargs):
         """Done here (not in a view) so that every way of editing a sample clears its verification."""
-        if self.pk and self.qc_verified_at:
+        if self.pk and (self.qc_verified_at or self.qc_rejected_at):
             old = type(self).objects.filter(pk=self.pk).values(*self.MEASURED_FIELDS).first()
             if old and any(old[f] != getattr(self, f) for f in self.MEASURED_FIELDS):
                 self.qc_verified_by, self.qc_verified_by_name, self.qc_verified_at = None, "", None
+                self.qc_rejected_by, self.qc_rejected_by_name, self.qc_rejected_at, self.qc_reject_reason = None, "", None, ""
         super().save(*args, **kwargs)
 
     @property
     def qc_verified(self) -> bool:
         return self.qc_verified_at is not None
+
+    @property
+    def qc_rejected(self) -> bool:
+        return self.qc_rejected_at is not None
 
     def gdcw_per_od(self) -> float:
         org = self.batch.organism_ref
@@ -304,32 +328,6 @@ class Sample(models.Model):
         return self.biomass_g_l is None and self.od600 is not None
 
 
-class FitStatus(models.TextChoices):
-    OK = "ok", "ok"
-    INSUFFICIENT = "insufficient data", "insufficient data"
-    POOR = "poor fit", "poor fit"
-
-
-class KineticFit(models.Model):
-    """Result of a parameter fit for one batch (filled by the fitting service, spec Part 6; the model exists now so that it is audited and synced)."""
-
-    batch = models.ForeignKey(Batch, on_delete=models.CASCADE, related_name="fits")
-    model = models.CharField(max_length=10, default="base")  # base / extended
-    parameters = models.JSONField(default=dict, blank=True)
-    standard_errors = models.JSONField(default=dict, blank=True)
-    r2_x = models.FloatField(null=True, blank=True)
-    r2_s = models.FloatField(null=True, blank=True)
-    r2_p = models.FloatField(null=True, blank=True)
-    rmse = models.FloatField(null=True, blank=True)
-    aic = models.FloatField(null=True, blank=True)
-    n_samples = models.PositiveIntegerField(default=0)
-    status = models.CharField(max_length=20, choices=FitStatus.choices, default=FitStatus.INSUFFICIENT)
-    reason = models.CharField(max_length=300, blank=True)
-    fitted_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        ordering = ["-fitted_at", "-id"]
-
-    def __str__(self) -> str:
-        return f"{self.batch.batch_code} fit ({self.model}, {self.status})"
+# the upstream records live in upstream.py; importing them here registers them with Django
+from .downstream import DownstreamStep, ProductQC  # noqa: E402,F401
+from .upstream import (MediaComponent, MediaRecord, ProbeCalibration, SeedTrain, SterilisationRecord, StrainReference)  # noqa: E402,F401

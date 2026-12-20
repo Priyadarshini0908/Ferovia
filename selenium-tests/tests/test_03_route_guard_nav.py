@@ -4,7 +4,7 @@ from helpers import *
 from selenium.webdriver.common.by import By
 
 PROTECTED = ["dashboard", "batches", "batches/new", "batches/1", "twin", "afie", "alerts", "profile", "organisms", "batches/1/edit"]
-TABS = {"dashboard": "nav_dashboard_tab", "batches": "nav_batches_tab", "twin": "nav_digital_twin_tab", "afie": "nav_afie_tab",
+TABS = {"dashboard": "nav_dashboard_tab", "batches": "nav_batches_tab",
         "alerts": "nav_alerts_tab", "profile": "nav_profile_tab"}
 TITLES = {"dashboard": "dashboard_title_text", "batches": "batches_title_text", "twin": "twin_title_text", "afie": "afie_title_text",
           "alerts": "alerts_title_text", "profile": "profile_title_text"}
@@ -48,13 +48,22 @@ def test_without_ai_permission_cannot_open_afie(fresh, role):
     go(fresh, "afie", role); assert has(fresh, "dashboard_title_text", 40) and "afie" not in hash_now(fresh)
 
 
-@pytest.mark.parametrize("role,tab,expected", [(r, t, not (r in ("operator", "qc") and t in ("afie", "twin"))) for r in ROLES for t in TABS])
-def test_nav_tab_visibility_by_role(fresh, role, tab, expected):
+@pytest.mark.parametrize("role,tab", [(r, t) for r in ROLES for t in TABS])
+def test_nav_tab_visibility_by_role(fresh, role, tab):
+    # the navigation is Home, Batches, Alerts, Settings for everyone
     go(fresh, "dashboard", role); assert has(fresh, "nav_dashboard_tab", 40)
-    assert bool(fresh.find_elements(By.CSS_SELECTOR, f'[data-testid="{TABS[tab]}"]')) is expected
+    assert fresh.find_elements(By.CSS_SELECTOR, f'[data-testid="{TABS[tab]}"]')
 
 
-@pytest.mark.parametrize("tab", ["batches", "twin", "alerts", "profile"])
+@pytest.mark.parametrize("role", ROLES)
+@pytest.mark.parametrize("tid", ["nav_digital_twin_tab", "nav_afie_tab"])
+def test_simulator_and_afie_are_not_in_the_navigation(fresh, role, tid):
+    # they live in the Analysis tab of a batch now
+    go(fresh, "dashboard", role); assert has(fresh, "nav_dashboard_tab", 40)
+    assert not fresh.find_elements(By.CSS_SELECTOR, f'[data-testid="{tid}"]')
+
+
+@pytest.mark.parametrize("tab", ["batches", "alerts", "profile"])
 def test_clicking_nav_tab_changes_route(fresh, tab):
     go(fresh, "dashboard", "admin"); click(fresh, TABS[tab]); assert has(fresh, TITLES[tab], 40) and tab in hash_now(fresh)
 

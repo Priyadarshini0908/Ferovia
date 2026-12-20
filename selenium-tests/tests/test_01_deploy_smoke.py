@@ -3,7 +3,9 @@ import pytest, requests
 from helpers import BASE_URL, API_URL, go, has, text
 
 ASSETS = [("", "text/html"), ("index.html", "text/html"), ("app.js", "javascript"), ("styles.css", "css"), ("config.js", "javascript"),
-          ("favicon.svg", "svg"), ("img/ill_login_header.svg", "svg")]
+          ("favicon.svg", "svg"), ("img/ferovia_icon_dark.svg", "svg"), ("img/ferovia_icon_light.svg", "svg"),
+          ("img/ill_bioreactor.svg", "svg"), ("img/ill_checklist.svg", "svg"), ("img/ill_growth.svg", "svg"), ("img/ill_alert.svg", "svg"),
+          ("img/ill_samples.svg", "svg"), ("img/ill_downstream.svg", "svg")]
 # HTTPS is a property of the deployment: a copy served from this laptop cannot have it, so there the check is skipped, not passed
 needs_https = pytest.mark.skipif(BASE_URL.startswith("http://127.0.0.1"), reason="local copy over http: HTTPS can only be checked on the live site")
 
@@ -41,7 +43,7 @@ def test_backend_health_reachable():
 @pytest.mark.critical
 def test_main_page_renders_login(fresh):
     go(fresh, "login")
-    assert has(fresh, "login_title_text") and "Ferovia" in text(fresh)
+    assert has(fresh, "login_title_text") and "ferovia" in text(fresh).lower()
 
 
 def test_page_title(fresh):

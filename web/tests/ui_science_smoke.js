@@ -10,6 +10,23 @@ let ok = 0, bad = 0;
 const check = (name, cond, extra) => { if (cond) ok++; else { bad++; console.log("FAIL:", name, extra || ""); } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// The server will not start a batch without its upstream checklist (media + lots, sterilisation, seed train, probe calibration, strain).
+const UPSTREAM = [
+  ["media", { medium_name: "YPD", components: [{ name: "Glucose", quantity: 20, unit: "g/L", lot_number: "LOT-G-001" }, { name: "Yeast extract", quantity: 10, unit: "g/L", lot_number: "LOT-Y-014" }] }],
+  ["sterilisation", { temperature_c: 121, hold_minutes: 20 }],
+  ["seed-train", { seed_id: "SEED-AUTO-001", inoculum_volume_ml: 50, od600: 4.2, age_hours: 16 }],
+  ["calibration", { probe: "ph", buffer_low: 4.01, buffer_high: 7.0 }],
+  ["calibration", { probe: "do", buffer_low: 0, buffer_high: 100 }],
+  ["strain", { cell_bank_id: "MCB-AUTO-01", passage_number: 3 }],
+];
+async function startBatch(hdr, id) {
+  for (const [name, body] of UPSTREAM) {
+    const r = await fetch(API + `api/batches/${id}/upstream/${name}/`, { method: "PUT", headers: hdr, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error(`upstream ${name}: ${r.status} ${await r.text()}`);
+  }
+  const r = await fetch(API + `api/batches/${id}/`, { method: "PATCH", headers: hdr, body: JSON.stringify({ status: "active" }) });
+  if (!r.ok) throw new Error(`start: ${r.status} ${await r.text()}`);
+}
 (async () => {
   const dom = new JSDOM('<!doctype html><html><body><div id="app"></div></body></html>', { url: "http://localhost/", runScripts: "outside-only", pretendToBeVisual: true });
   const w = dom.window; w.fetch = (u, o) => fetch(u, o); w.FormData = FormData;
@@ -56,6 +73,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await fetch(API + `api/batches/${id}/`, { method: "PATCH", headers: { "Content-Type": "application/json", Authorization: "Bearer " + w.localStorage.getItem("fa") }, body: JSON.stringify({ s0_g_l: 30, x0_g_l: 0.4 }) });   // restore for the simulator checks
 
   // ---- samples
+  click("batch_tab_samples");                    // samples live in their own tab of the batch page (the tab is remembered per batch)
   check("sample form visible", await until(() => $("batch_detail_sample_form")));
   check("no samples yet", !!$("batch_detail_samples_empty_text"));
   click("batch_detail_sample_add_btn");
@@ -100,6 +118,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // ---- completed batch: samples locked
   const hdr = { "Content-Type": "application/json", Authorization: "Bearer " + w.localStorage.getItem("fa") };
+  await startBatch(hdr, id);                      // planned -> upstream records -> running, then complete it
   await fetch(API + `api/batches/${id}/`, { method: "PATCH", headers: hdr, body: JSON.stringify({ status: "completed" }) });
   w.location.hash = "#/batches"; await sleep(300); w.location.hash = `#/batches/${id}`;
   check("completed batch hides the add form and edit/delete buttons", await until(() => $("batch_detail_samples_locked_text") && !$("batch_detail_sample_form") && !$("batch_detail_sample_0_edit_btn") && !$("batch_detail_sample_0_delete_btn")));

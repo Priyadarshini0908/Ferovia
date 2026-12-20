@@ -237,7 +237,7 @@ void main() {
     testWidgets('a QC-verified sample shows the verifier signature in the batch detail', (t) async {
       final be = FakeBackend();
       await boot(t, be, perms: lab);
-      await openFirstBatch(t);
+      await openFirstBatch(t, tab: 'samples');
       await scrollTo(t, 'batch_detail_sample_1_signature_image');
       expect(byTag('batch_detail_sample_1_signature_image'), findsOneWidget);
       expect(byTag('batch_detail_sample_0_signature_image'), findsNothing);

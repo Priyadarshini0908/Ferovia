@@ -34,6 +34,8 @@ SCENARIOS = {
     "FERM-2026-006": dict(hours=20, q=0.80, end_T=31.5, end_pH=6.6, drift_from=0.7),
     "FERM-2026-007": dict(hours=24, q=0.45, end_T=41.8, end_pH=8.1, end_DO=10.0, drift_from=0.6),
     "FERM-2026-008": dict(hours=10, q=1.02),
+    "FERM-2026-009": dict(hours=24, q=0.99),
+    "FERM-2026-010": dict(hours=24, q=1.0),
 }
 GOLD_QUALITY = {"A": 1.0, "B": 0.97}
 

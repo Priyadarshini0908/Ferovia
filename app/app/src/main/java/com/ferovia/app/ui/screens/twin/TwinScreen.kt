@@ -260,8 +260,6 @@ fun TwinScreen(vm: TwinViewModel = hiltViewModel()) {
         AppTopBar()
         Text("Kinetic Simulator", color = TealPrimary, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.testTag("twin_title_text"))
         Text("Batch-mode Monod kinetics, RK4 solver. Parameters are not fitted to data.", color = TextMuted, modifier = Modifier.testTag("twin_subtitle_text"))
-        Illustration(com.ferovia.app.R.drawable.ill_twin, Modifier.fillMaxWidth().height(110.dp))
-        PhotoCard(com.ferovia.app.R.drawable.photo_microscope, "Growth kinetics: from cells to curves", "twin_photo_image", height = 100.dp)
 
         if (s.presets.isNotEmpty()) {
             FeroviaDropdown(

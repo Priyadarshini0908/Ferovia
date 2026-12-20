@@ -5,8 +5,8 @@ class Sample {
   final int id;
   final double timeH;
   final double? biomassGL, biomassValue, od600, substrateGL, productGL;
-  final bool biomassEstimated, qcVerified;
-  final String? qcVerifiedBy, qcVerifiedAt;
+  final bool biomassEstimated, qcVerified, qcRejected;
+  final String? qcVerifiedBy, qcVerifiedAt, qcRejectReason, qcRejectedBy;
   const Sample({
     this.id = 0,
     this.timeH = 0,
@@ -19,6 +19,9 @@ class Sample {
     this.qcVerified = false,
     this.qcVerifiedBy,
     this.qcVerifiedAt,
+    this.qcRejected = false,
+    this.qcRejectReason,
+    this.qcRejectedBy,
   });
   factory Sample.fromJson(Map<String, dynamic> j) => Sample(
         id: (j['id'] as num?)?.toInt() ?? 0,
@@ -32,6 +35,9 @@ class Sample {
         qcVerified: j['qc_verified'] as bool? ?? false,
         qcVerifiedBy: j['qc_verified_by'] as String?,
         qcVerifiedAt: j['qc_verified_at'] as String?,
+        qcRejected: j['qc_rejected'] as bool? ?? false,
+        qcRejectReason: j['qc_reject_reason'] as String?,
+        qcRejectedBy: j['qc_rejected_by'] as String?,
       );
 }
 

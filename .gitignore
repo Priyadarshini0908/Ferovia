@@ -59,3 +59,8 @@ selenium-tests/node_modules/
 selenium-tests/report-out-login/
 test-reports/
 .tools/
+
+# never commit database URLs or backups
+dburl.txt*
+**/dburl.txt*
+ferovia_backups/

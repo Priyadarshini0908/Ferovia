@@ -243,7 +243,6 @@ Android `TwinV2BodyTest`, web jsdom checks and `scripts/smoke_live.py` cover the
 | `Batch` | one run | organism (text) + `organism_ref` FK, substrate_name, `s0_g_l`, `x0_g_l` (g/L), volume_liters (L), mode (batch / fed-batch; **only batch is modelled**), target_temperature / target_ph / `setpoint_do`, started_at / ended_at, computed `phase`, `product_yield` (g/L, **read-only**: the latest sample titre) |
 | `Reading` | online probe series, `/api/batches/<id>/readings/` | time_h (h), temperature_c (deg C), pH, do_pct (% air sat.), agitation_rpm (rpm, optional), source (manual/csv/sensor) |
 | `Sample` | offline lab analysis, `/api/batches/<id>/samples/` | time_h (h), biomass_g_l (g DCW/L), biomass_method (OD600/DCW), od600 (AU), substrate_g_l, product_g_l (g/L), method_note |
-| `KineticFit` | fit result, read-only `/api/batches/<id>/fits/` | model, parameters + standard_errors, R2 X/S/P, RMSE, AIC, n_samples, status (ok / insufficient data / poor fit). **The table exists; nothing fills it yet (Part 6 not implemented).** |
 
 Presets are **typical textbook defaults, not fitted to a strain** (stored note: "typical defaults, edit for your strain"). Notes on the seeded values:
 * T_min/T_max are Rosso growth limits; pH_min..pH_max is the acceptable control range for alerts (yeast 4.5-5.5, *A. niger* production phase < 3).

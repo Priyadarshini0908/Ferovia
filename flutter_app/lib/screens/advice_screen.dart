@@ -78,7 +78,7 @@ class _AdviceScreenState extends State<AdviceScreen> {
         if (c.afieError != null) ...[ErrorBanner(c.afieError!, tag: 'afie_error_banner'), const SizedBox(height: 10)],
         PrimaryButton(text: 'Evaluate with AFIE', tag: 'afie_evaluate_btn', icon: Icons.rule, loading: c.afieBusy, onPressed: () => c.evaluate(_map)),
         const SizedBox(height: 12),
-        if (c.afie != null) _AfieCard(result: c.afie!),
+        if (c.afie != null) AfieCard(result: c.afie!),
         const SectionTitle('AI advice', 'afie_ai_title_text'),
         AppCard(
           tag: 'afie_ai_form',
@@ -103,15 +103,15 @@ class _AdviceScreenState extends State<AdviceScreen> {
           ]),
         ),
         const SizedBox(height: 12),
-        if (c.advice != null) _AdviceCard(advice: c.advice!),
+        if (c.advice != null) AdviceCard(advice: c.advice!),
       ],
     );
   }
 }
 
-class _AfieCard extends StatelessWidget {
+class AfieCard extends StatelessWidget {
   final AfieResult result;
-  const _AfieCard({required this.result});
+  const AfieCard({super.key, required this.result});
   @override
   Widget build(BuildContext context) {
     final fx = context.fx;
@@ -149,9 +149,9 @@ class _AfieCard extends StatelessWidget {
   }
 }
 
-class _AdviceCard extends StatelessWidget {
+class AdviceCard extends StatelessWidget {
   final AiAdvice advice;
-  const _AdviceCard({required this.advice});
+  const AdviceCard({super.key, required this.advice});
   @override
   Widget build(BuildContext context) {
     final fx = context.fx;

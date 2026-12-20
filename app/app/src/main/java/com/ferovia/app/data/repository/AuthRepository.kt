@@ -197,6 +197,11 @@ class AuthRepository @Inject constructor(
                 val json = JSONObject(raw)
                 when {
                     json.has("detail") -> json.getString("detail")
+                    // lifecycle gates ("Cannot move to Running yet: ...") come as {"status": [reason]}: show the reason itself
+                    json.optJSONArray("status") != null -> {
+                        val arr = json.getJSONArray("status")
+                        (0 until arr.length()).joinToString(" ") { arr.getString(it) }
+                    }
                     json.keys().hasNext() -> {
                         val firstKey = json.keys().next()
                         val value = json.get(firstKey)

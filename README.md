@@ -1,4 +1,8 @@
-# Ferovia (FermentIQ)
+<p align="center"><img src="ferovia_brand/logo/ferovia_icon_dark.svg" width="120" alt="Ferovia logo"></p>
+
+# Ferovia
+
+**Monitor. Predict. Verify.**
 
 **Open the web app: https://priyadarshini0908.github.io/Ferovia/** (same data as the Android app, live-synced every 5 s; deep links such as `/Ferovia/#/batches` work). Test reports: `/Ferovia/reports/`.
 

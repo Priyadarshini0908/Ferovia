@@ -41,7 +41,9 @@ class ProfileScreen extends StatelessWidget {
       child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
         const AppTopBar(),
         const SizedBox(height: 12),
-        tagged('profile_title_text', Text('Profile', style: Theme.of(context).textTheme.headlineMedium?.copyWith(color: context.fx.accent)), label: 'Profile'),
+        tagged('settings_page_title_text', Text('Settings', style: Theme.of(context).textTheme.headlineMedium?.copyWith(color: context.fx.accent)), label: 'Settings'),
+        const SizedBox(height: 4),
+        tagged('profile_title_text', Text('My account', style: Theme.of(context).textTheme.titleLarge), label: 'My account'),
         const SizedBox(height: 12),
         _Header(me: me, title: title),
         const SizedBox(height: 14),
@@ -58,18 +60,25 @@ class ProfileScreen extends StatelessWidget {
         _Permissions(granted: perms),
         const SectionTitle('Preferences', 'profile_prefs_title'),
         const _Preferences(),
-        if (RolePolicy.canManageUsers(perms)) ...[
-          const SizedBox(height: 14),
-          SecondaryButton(
-            text: 'Settings: employees and roles',
-            tag: 'profile_settings_btn',
-            icon: Icons.settings_outlined,
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
-          ),
-        ],
         const SizedBox(height: 14),
         PrimaryButton(text: 'Sign out', tag: 'profile_logout_btn', icon: Icons.logout, onPressed: () => context.read<AuthController>().logout()),
-        const SizedBox(height: 12),
+        if (RolePolicy.canManageUsers(perms)) ...[
+          const SectionTitle('Users and employees', 'settings_users_title'),
+          SecondaryButton(
+            text: 'Open users and employees',
+            tag: 'profile_settings_btn',
+            icon: Icons.groups_outlined,
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen(initialTab: 0))),
+          ),
+          const SectionTitle('Roles and permissions', 'settings_roles_title'),
+          SecondaryButton(
+            text: 'Open roles and permissions',
+            tag: 'settings_roles_btn',
+            icon: Icons.admin_panel_settings_outlined,
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen(initialTab: 1))),
+          ),
+        ],
+        const SectionTitle('About', 'settings_about_title'),
         Center(child: tagged('profile_version_text', Text('Ferovia $kAppVersion', style: TextStyle(color: context.fx.textMuted, fontSize: 12)), label: 'App version $kAppVersion')),
       ]),
     );
@@ -87,8 +96,8 @@ class _Header extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        gradient: const LinearGradient(colors: [Color(0xFF1D4ED8), Color(0xFF0EA5E9)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-        boxShadow: [BoxShadow(color: const Color(0xFF1D4ED8).withValues(alpha: 0.28), blurRadius: 18, offset: const Offset(0, 8))],
+        gradient: const LinearGradient(colors: [brandNavy2, brandTeal], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        boxShadow: [BoxShadow(color: brandNavy2.withValues(alpha: 0.28), blurRadius: 18, offset: const Offset(0, 8))],
       ),
       child: Row(children: [
         tagged(
@@ -151,7 +160,7 @@ class _IdBadge extends StatelessWidget {
               label: id.isEmpty ? 'No employee ID yet' : 'Employee ID $id',
             ),
             const SizedBox(height: 2),
-            Text(id.isEmpty ? 'An Admin assigns it.' : title, style: TextStyle(color: fx.textSecondary, fontSize: 12.5)),
+            Text(id.isEmpty ? 'An Admin assigns it.' : 'Scan to identify this account', style: TextStyle(color: fx.textSecondary, fontSize: 12.5)),
           ]),
         ),
       ]),

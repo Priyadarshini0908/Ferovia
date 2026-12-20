@@ -65,7 +65,7 @@ def test_detail_open(admin_app, record_property):
     _record(record_property, "detail", time.perf_counter() - t, 8)
 
 
-@pytest.mark.tc(id="TC_PERF_010", module=M, name="Digital Twin simulation round-trip", priority="P1", expected="<= 10s")
+@pytest.mark.tc(id="TC_PERF_010", module=M, name="Kinetic Simulator simulation round-trip", priority="P1", expected="<= 10s")
 def test_twin_roundtrip(admin_app, record_property):
     NavBar(admin_app).go("twin")
     p = TwinPage(admin_app)

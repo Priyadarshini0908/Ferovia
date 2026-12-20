@@ -83,6 +83,21 @@ class FakeBackend {
   bool noReadings = false;
   bool reportFails = false;
   Map<String, dynamic>? kpisBody; // overrides the default KPI answer
+  // ---- lifecycle (upstream records, downstream cascade, traceability)
+  String? batch1Status; // overrides B-100's status (planned, prepared, active, completed, downstream, released ...)
+  List<Map<String, dynamic>> _batches() => [for (final b in _allBatches()) b['id'] == 1 && batch1Status != null ? {...b, 'status': batch1Status} : b];
+  bool upstreamEditable = true;
+  List<String> upstreamMissing = []; // empty = the checklist is complete
+  String? writeError; // makes every upstream/downstream/product-qc/reject write answer 400 with this reason
+  bool releaseReady = false;
+  List<String> releaseBlockers = ['2 sample(s) neither QC verified nor rejected with a reason (t = 0 h, 6 h)', 'downstream step(s) not recorded: Purification, Formulation and packaging', 'final product QC (purity, potency) not entered'];
+  Map<String, dynamic>? productQc;
+  final List<Map<String, dynamic>> dsSteps = [
+    {'kind': 'harvest', 'label': 'Harvest', 'recorded': true, 'input_g': 1000.0, 'output_g': 950.0, 'yield_pct': 95.0, 'operator': 'Op Erator', 'recorded_at': '2026-12-19T10:00:00Z'},
+    {'kind': 'separation', 'label': 'Separation', 'recorded': false},
+    {'kind': 'purification', 'label': 'Purification', 'recorded': false},
+    {'kind': 'formulation', 'label': 'Formulation and packaging', 'recorded': false},
+  ];
   List<Map<String, dynamic>> certs = [
     {'id': 1, 'user': 7, 'kind': 'training', 'name': 'Aseptic technique', 'issuer': 'QA dept', 'valid_until': '2099-01-01', 'days_left': 5000, 'expired': false, 'state': 'valid'},
     {'id': 2, 'user': 7, 'kind': 'certification', 'name': 'Autoclave licence', 'issuer': 'Safety', 'valid_until': '2020-01-01', 'days_left': -2000, 'expired': true, 'state': 'expired'},
@@ -225,6 +240,13 @@ class FakeBackend {
             'summary': {'titre': 7.0, 'productivity': 0.29, 'yp_s': 0.29, 'peak_growth_rate': body['mu_opt'], 'time_to_95pct_substrate_h': 22.5},
           });
         }
+        if (path.endsWith('/ml/predict/')) {
+          return jsonResponse({
+            'predictions': {'titre_g_l': 41.2, 'titre_range_g_l': [38.0, 44.1], 'yp_s_g_g': 0.43, 'yp_s_range_g_g': [0.4, 0.46]},
+            'anomaly': {'is_anomaly': false, 'score': 0.1, 'threshold': -0.1},
+            'notes': ['The model is a surrogate of the Kinetic Simulator.'],
+          });
+        }
         if (path.endsWith('/afie/evaluate/')) {
           final body = jsonDecode(req.body) as Map<String, dynamic>;
           final hot = (body['current_temperature'] as num) > 33;
@@ -237,7 +259,7 @@ class FakeBackend {
           return jsonResponse({'source': 'fallback', 'model': '', 'risk_level': 'medium', 'predicted_yield_gain_pct': 4.5, 'summary': 'Slightly warm.', 'recommendations': ['Lower the temperature by 1 C']});
         }
         if (path.endsWith('/api/batches/')) {
-          var list = _allBatches();
+          var list = _batches();
           final search = (q['search'] ?? '').toLowerCase();
           if (search.isNotEmpty) {
             list = list.where((b) => '${b['batch_code']} ${b['name']} ${b['organism']}'.toLowerCase().contains(search)).toList();
@@ -250,13 +272,105 @@ class FakeBackend {
         if (m != null) {
           final id = int.parse(m.group(1)!);
           final rest = m.group(2)!;
-          final b = _allBatches().firstWhere((e) => e['id'] == id, orElse: () => {});
+          final b = _batches().firstWhere((e) => e['id'] == id, orElse: () => {});
           if (rest.isEmpty) {
             if (req.method == 'PATCH') {
               final body = jsonDecode(req.body) as Map<String, dynamic>;
               return jsonResponse({...b, ...body});
             }
             return jsonResponse(b);
+          }
+          const stepper = [
+            {'status': 'planned', 'label': 'Planned'}, {'status': 'prepared', 'label': 'Prepared'}, {'status': 'active', 'label': 'Running'},
+            {'status': 'completed', 'label': 'Completed'}, {'status': 'downstream', 'label': 'Downstream'}, {'status': 'released', 'label': 'Released'},
+          ];
+          if (rest == 'lifecycle/') {
+            final st = b['status'] as String;
+            final gaps = upstreamMissing;
+            final next = <Map<String, dynamic>>[
+              if (st == 'planned') {'to': 'prepared', 'label': 'Prepared', 'permission': 'batch.operate', 'permitted': true, 'blocked_by': gaps, 'reopen': false},
+              if (st == 'planned' || st == 'prepared') {'to': 'active', 'label': 'Running', 'permission': 'batch.operate', 'permitted': true, 'blocked_by': gaps, 'reopen': false},
+              if (st == 'downstream') {'to': 'released', 'label': 'Released', 'permission': 'batch.release', 'permitted': true, 'blocked_by': releaseReady ? <String>[] : releaseBlockers, 'reopen': false},
+            ];
+            return jsonResponse({'batch_id': id, 'status': st, 'label': st, 'steps': stepper, 'step_index': stepper.indexWhere((e) => e['status'] == st), 'side_state': null, 'next': next});
+          }
+          if (rest == 'upstream/') {
+            final ready = upstreamMissing.isEmpty;
+            return jsonResponse({
+              'batch_id': id, 'ready': ready, 'missing': upstreamMissing, 'editable': upstreamEditable,
+              'checklist': [
+                {'key': 'media', 'label': 'Media and lots', 'done': ready || !upstreamMissing.any((g) => g.contains('media'))},
+                {'key': 'sterilisation', 'label': 'Sterilisation', 'done': ready},
+                {'key': 'seed_train', 'label': 'Seed train', 'done': ready},
+                {'key': 'calibration', 'label': 'Probe calibration', 'done': ready},
+                {'key': 'strain', 'label': 'Strain reference', 'done': ready},
+              ],
+              'media': {'medium_name': 'YPD', 'components': [{'name': 'Glucose', 'quantity': 20, 'unit': 'g/L', 'lot_number': 'LOT-GLC-2026-14'}]},
+              'sterilisation': ready ? {'temperature_c': 121, 'hold_minutes': 20, 'f0_value': 20.0, 'f0_source': 'calculated', 'recorded_by_name': 'Op Erator'} : null,
+              'seed_train': ready ? {'parent_batch_code': null, 'seed_id': 'SEED-SC-001', 'inoculum_volume_ml': 25000, 'od600': 4.5, 'age_hours': 14} : null,
+              'strain': {'cell_bank_id': 'MCB-SC-2401', 'passage_number': 3},
+              'calibrations': ready ? [{'probe': 'ph', 'buffer_low': 4.01, 'buffer_high': 7.0, 'calibrated_on': '2026-12-19'}, {'probe': 'do', 'buffer_low': 0, 'buffer_high': 100, 'calibrated_on': '2026-12-19'}] : [],
+            });
+          }
+          if (rest.startsWith('upstream/') && req.method == 'PUT') {
+            if (writeError != null) return jsonResponse({'detail': writeError}, 400);
+            return jsonResponse(jsonDecode(req.body));
+          }
+          if (rest == 'downstream/') {
+            final steps = dsSteps;
+            final last = steps.lastWhere((s) => s['recorded'] == true, orElse: () => {});
+            return jsonResponse({
+              'batch_id': id, 'status': b['status'], 'editable': b['status'] == 'downstream',
+              'fermentation': {'titre_g_l': 20.0, 'volume_l': 50, 'quantity_g': 1000.0},
+              'steps': steps,
+              'stages': [
+                {'label': 'Fermentation', 'quantity_g': 1000.0, 'pct_of_start': 100.0},
+                for (final s in steps) if (s['recorded'] == true) {'label': s['label'], 'quantity_g': s['output_g'], 'pct_of_start': (s['output_g'] as double) / 10},
+              ],
+              'complete': steps.every((s) => s['recorded'] == true),
+              'overall_recovery_pct': steps.every((s) => s['recorded'] == true) ? ((steps.last['output_g'] as double) / 10) : null,
+              'recovery_so_far_pct': last.isEmpty ? null : (last['output_g'] as double) / 10,
+              'final_product_g': steps.last['recorded'] == true ? steps.last['output_g'] : null,
+              'product_qc': productQc, 'release_blockers': releaseReady ? <String>[] : releaseBlockers, 'ready_to_release': releaseReady,
+              'released': b['status'] == 'released', 'released_by': b['status'] == 'released' ? 'Q. Analyst' : '',
+            });
+          }
+          final mds = RegExp(r'^downstream/(\w+)/$').firstMatch(rest);
+          if (mds != null && req.method == 'PUT') {
+            if (writeError != null) return jsonResponse({'detail': writeError}, 400);
+            final body = jsonDecode(req.body) as Map<String, dynamic>;
+            final step = dsSteps.firstWhere((s) => s['kind'] == mds.group(1));
+            step.addAll({'recorded': true, 'input_g': (body['input_g'] as num).toDouble(), 'output_g': (body['output_g'] as num).toDouble(),
+                'yield_pct': ((body['output_g'] as num) / (body['input_g'] as num) * 100).toDouble(), 'operator': 'Op Erator', 'recorded_at': '2026-12-20T09:00:00Z'});
+            return jsonResponse({'ok': true});
+          }
+          if (rest == 'product-qc/' && req.method == 'PUT') {
+            if (writeError != null) return jsonResponse({'detail': writeError}, 400);
+            final body = jsonDecode(req.body) as Map<String, dynamic>;
+            productQc = {'purity_pct': body['purity_pct'], 'potency_value': body['potency_value'], 'potency_unit': body['potency_unit'] ?? 'IU/mg', 'entered_by': 'Q. Analyst'};
+            return jsonResponse({'ok': true});
+          }
+          if (rest == 'trace/') {
+            return jsonResponse({
+              'batch_id': id, 'batch_code': b['batch_code'],
+              'chain': [
+                {'type': 'product', 'label': 'Final product', 'ref': {'kind': 'batch', 'batch_id': id, 'tab': 'downstream'}, 'final_product_g': null, 'qc': null, 'released': false},
+                {'type': 'downstream', 'label': 'Downstream run', 'ref': {'kind': 'batch', 'batch_id': id, 'tab': 'downstream'}, 'steps': [{'label': 'Harvest', 'yield_pct': 95.0, 'operator': 'Op Erator'}], 'overall_recovery_pct': null},
+                {'type': 'batch', 'label': 'Fermentation batch', 'ref': {'kind': 'batch', 'batch_id': id, 'tab': 'overview'}, 'batch_code': b['batch_code'], 'name': b['name'], 'organism': b['organism'], 'status': b['status']},
+                {'type': 'seed', 'label': 'Seed', 'ref': {'kind': 'batch', 'batch_id': 3, 'tab': 'overview'}, 'seed_id': '', 'parent_batch': {'batch_id': 3, 'batch_code': 'B-300'}, 'inoculum_volume_ml': 25000, 'od600': 4.5, 'age_hours': 14, 'genealogy': [{'batch_id': 3, 'batch_code': 'B-300'}]},
+                {'type': 'media', 'label': 'Media lots', 'ref': {'kind': 'batch', 'batch_id': id, 'tab': 'upstream'}, 'medium': 'YPD', 'lots': [{'component': 'Glucose', 'lot_number': 'LOT-GLC-2026-14', 'quantity': 20, 'unit': 'g/L', 'ref': {'kind': 'lot', 'value': 'LOT-GLC-2026-14'}, 'also_used_in': ['B-300']}]},
+                {'type': 'strain', 'label': 'Strain', 'ref': {'kind': 'cellbank', 'value': 'MCB-SC-2401'}, 'cell_bank_id': 'MCB-SC-2401', 'passage_number': 3, 'also_used_in': ['B-300']},
+              ],
+              'cascade': {'stages': [], 'overall_recovery_pct': null, 'complete': false},
+            });
+          }
+          final mrj = RegExp(r'^samples/(\d+)/reject/$').firstMatch(rest);
+          if (mrj != null && req.method == 'POST') {
+            if (writeError != null) return jsonResponse({'detail': writeError}, 400);
+            final smp = samples.firstWhere((e) => e['id'] == int.parse(mrj.group(1)!));
+            final reason = (jsonDecode(req.body) as Map<String, dynamic>)['reason'];
+            smp.addAll({'qc_verified': false, 'qc_rejected': true, 'qc_reject_reason': reason, 'qc_rejected_by': 'Q. Analyst'});
+            return jsonResponse(smp);
           }
           if (rest == 'kpis/') {
             return jsonResponse(kpisBody ?? {

@@ -8,9 +8,11 @@ from helpers import *
 LIST_CONTROLS = {"batches_add_btn": {"admin", "engineer"}, "batches_import_csv_btn": {"admin", "engineer"}}
 DETAIL_CONTROLS = {"batch_detail_edit_btn": {"admin", "engineer"}, "batch_detail_delete_btn": {"admin"},
                    "batch_detail_complete_btn": {"admin", "engineer"}, "batch_detail_sample_add_btn": {"admin", "qc"},
-                   "batch_detail_upload_photo_btn": {"admin", "engineer"}, "batch_detail_report_btn": {"admin", "qc", "engineer"},
-                   "batch_detail_simulate_btn": {"admin", "engineer"}, "batch_detail_pause_btn": {"admin", "operator"},
+                   "batch_detail_report_btn": {"admin", "qc", "engineer"},
+                   "batch_tab_analysis": {"admin", "engineer"}, "batch_tab_report": {"admin", "qc", "engineer"}, "batch_detail_pause_btn": {"admin", "operator"},
                    "batch_detail_abort_btn": {"admin", "operator"}, "batch_detail_reading_add_btn": {"admin", "operator"}}
+# controls that sit in a tab of the batch page rather than on the Overview
+DETAIL_TAB = {"batch_detail_sample_add_btn": "samples", "batch_detail_reading_add_btn": "readings", "batch_detail_report_btn": "report"}
 SETTINGS_CONTROLS = {"profile_organisms_btn": {"admin", "engineer"}, "profile_admin_users_card": {"admin"}, "profile_roles_btn": {"admin"}}
 
 
@@ -31,8 +33,9 @@ def open_batch():
     """Our own open batch. Picking "any active batch" on the live site can pick one that another worker then deletes."""
     code = "SEL-RBAC-" + uuid.uuid4().hex[:8]
     r = api("POST", "api/batches/", "admin", json={"batch_code": code, "name": "Selenium permissions", "organism": "Saccharomyces cerevisiae",
-                                                  "status": "active", "volume_liters": 5})
+                                                  "volume_liters": 5})
     assert r.status_code == 201, r.text
+    start_batch(r.json()["id"])       # planned -> upstream records -> running
     yield r.json()["id"]
     api("DELETE", f"api/batches/{r.json()['id']}/", "admin")
 
@@ -42,20 +45,33 @@ def open_batch():
 @pytest.mark.parametrize("tid", DETAIL_CONTROLS)
 def test_batch_detail_controls(fresh, open_batch, role, tid):
     go(fresh, f"batches/{open_batch}", role); assert has(fresh, "batch_detail_code_text", 40)
+    if tid in DETAIL_TAB and has(fresh, f"batch_tab_{DETAIL_TAB[tid]}", 5): click(fresh, f"batch_tab_{DETAIL_TAB[tid]}")
     _check(fresh, role, tid, DETAIL_CONTROLS[tid])
 
 
 @pytest.mark.parametrize("role", ROLES)
 @pytest.mark.parametrize("tid", SETTINGS_CONTROLS)
 def test_admin_settings_controls(fresh, role, tid):
-    go(fresh, "settings", role)   # accounts with nothing to set are sent back to their profile
-    assert has(fresh, "settings_title_text" if role in ("admin", "engineer") else "profile_title_text", 40)
+    go(fresh, "profile", role)   # the Settings tab: My account first, then the sections this role may use
+    assert has(fresh, "profile_title_text", 40)
+    if role in ("admin", "engineer"): assert has(fresh, "profile_organisms_btn", 40)
     _check(fresh, role, tid, SETTINGS_CONTROLS[tid])
 
 
-def test_admin_opens_settings_with_the_gear(fresh):
-    go(fresh, "profile", "admin"); click(fresh, "settings_gear_btn", 40)
-    assert has(fresh, "settings_title_text") and has(fresh, "profile_admin_users_card", 40)
+SECTIONS = ["settings_my_account_title_text", "settings_users_title_text", "settings_roles_title_text", "settings_organisms_title_text", "settings_about_title_text"]
+
+
+def test_admin_settings_reads_my_account_users_roles_presets_about(fresh):
+    go(fresh, "profile", "admin")
+    assert has(fresh, "profile_admin_users_card", 40) and has(fresh, "settings_about_title_text", 40)
+    assert find(fresh, "profile_title_text").text == "Settings"
+    ys = [fresh.execute_script("return document.querySelector('[data-testid=\"%s\"]').getBoundingClientRect().top + window.scrollY" % t) for t in SECTIONS]
+    assert ys == sorted(ys), ys
+
+
+def test_old_settings_link_lands_on_the_settings_tab(fresh):
+    go(fresh, "settings", "admin"); assert has(fresh, "profile_title_text", 40) and has(fresh, "profile_admin_users_card", 40)
+    assert fresh.execute_script("return location.hash") == "#/profile"
 
 
 @pytest.mark.parametrize("role", ROLES)
@@ -97,8 +113,9 @@ def test_admin_add_employee_form(fresh):
 @pytest.mark.parametrize("role", [r for r in ROLES if r != "admin"])
 def test_non_admin_cannot_add_employee(fresh, role):
     go(fresh, "profile", role); assert has(fresh, "profile_title_text", 40)
-    if role == "engineer":   # has the gear for alert thresholds, but no user management inside
-        click(fresh, "settings_gear_btn"); assert has(fresh, "profile_organisms_btn", 40)
+    if role == "engineer":   # has the Organism presets section, but no user management
+        assert has(fresh, "profile_organisms_btn", 40)
     else:
-        assert absent(fresh, "settings_gear_btn", 1.5)
+        assert absent(fresh, "profile_organisms_btn", 1.5)
+    assert absent(fresh, "settings_gear_btn", 0)
     assert absent(fresh, "profile_add_employee_btn", 0)

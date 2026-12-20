@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="330" viewBox="0 0 460 330" fill="none"><defs><linearGradient id="d1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14B8A6" stop-opacity=".40"/><stop offset="1" stop-color="#14B8A6" stop-opacity=".10"/></linearGradient><linearGradient id="d2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22D3EE" stop-opacity=".35"/><stop offset="1" stop-color="#22D3EE" stop-opacity=".08"/></linearGradient></defs><g stroke="#94A3B8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+ <circle cx="232" cy="162" r="128" fill="#A78BFA" opacity=".07" stroke="none"/>
+ <!-- harvest tank -->
+ <path d="M64 96 h72 v116 a30 30 0 0 1-30 30 h-12 a30 30 0 0 1-30-30z" fill="url(#d1)"/>
+ <path d="M58 96 h84" stroke-width="3"/>
+ <path d="M64 150 h72" stroke="#14B8A6" stroke-width="2.2" stroke-dasharray="6 7"/>
+ <!-- arrow 1 -->
+ <path d="M142 166 h30" stroke="#14B8A6" stroke-width="3"/>
+ <path d="M166 160 l7 6 -7 6" stroke="#14B8A6" stroke-width="3"/>
+ <!-- centrifuge -->
+ <circle cx="212" cy="166" r="38" fill="#22D3EE" fill-opacity=".10"/>
+ <circle cx="212" cy="166" r="12" stroke-width="2.4"/>
+ <path d="M212 128 a38 38 0 0 1 33 19" stroke="#22D3EE" stroke-width="3.4"/>
+ <path d="M245 185 a38 38 0 0 1-66 0" stroke="#22D3EE" stroke-width="3.4" opacity=".55"/>
+ <path d="M240 134 l8-6 2 11" stroke="#22D3EE" stroke-width="2.6"/>
+ <!-- arrow 2 -->
+ <path d="M254 166 h26" stroke="#14B8A6" stroke-width="3"/>
+ <path d="M274 160 l7 6 -7 6" stroke="#14B8A6" stroke-width="3"/>
+ <!-- distillation column -->
+ <path d="M292 60 h48 v152 a24 24 0 0 1-24 24 a24 24 0 0 1-24-24z" fill="url(#d2)"/>
+ <path d="M286 60 h60" stroke-width="3"/>
+ <path d="M292 96 h48 M292 128 h48 M292 160 h48" stroke="#22D3EE" stroke-width="2.2" opacity=".8"/>
+ <!-- condenser out -->
+ <path d="M340 84 h34 a12 12 0 0 1 12 12 v44"/>
+ <path d="M386 140 l-7 -9 M386 140 l7 -9" stroke="#14B8A6"/>
+ <!-- product box -->
+ <path d="M352 168 h66 a10 10 0 0 1 10 10 v52 a10 10 0 0 1-10 10 h-66 a10 10 0 0 1-10-10 v-52 a10 10 0 0 1 10-10z"
+       fill="#A78BFA" fill-opacity=".12"/>
+ <path d="M342 192 h84"/>
+ <path d="M385 168 v24"/>
+ <path d="M368 216 h34" stroke="#14B8A6" stroke-width="3"/>
+ <!-- yield meter -->
+ <path d="M64 272 h300" stroke="#94A3B8" stroke-width="7" opacity=".18" stroke-linecap="round"/>
+ <path d="M64 272 h226" stroke="#14B8A6" stroke-width="7" stroke-linecap="round"/>
+ <circle cx="290" cy="272" r="8" fill="#fff" stroke="#14B8A6" stroke-width="3"/>
+ </g></svg>

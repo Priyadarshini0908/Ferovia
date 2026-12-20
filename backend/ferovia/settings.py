@@ -97,6 +97,9 @@ DATABASES = {
 # Persistent connections (Postgres on Render); harmless for SQLite.
 DATABASES["default"]["CONN_MAX_AGE"] = env.int("DB_CONN_MAX_AGE", default=60)
 DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
+if DATABASES["default"]["ENGINE"].endswith("sqlite3"):
+    # parallel test workers share one SQLite file: wait for the lock instead of failing with "database is locked" after 5 s
+    DATABASES["default"].setdefault("OPTIONS", {}).update(timeout=30, transaction_mode="IMMEDIATE")   # IMMEDIATE: take the write lock up front, so two writers queue instead of deadlocking on a lock upgrade
 
 AUTH_USER_MODEL = "core.User"
 
@@ -191,7 +194,7 @@ SIMPLE_JWT = {
 # OpenAPI / drf-spectacular
 SPECTACULAR_SETTINGS = {
     "TITLE": "Ferovia (FermentIQ) API",
-    "DESCRIPTION": "AI-powered fermentation monitoring, Digital Twin, AFIE, and batch management API.",
+    "DESCRIPTION": "AI-powered fermentation monitoring, Kinetic Simulator, AFIE, and batch management API.",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "REDOC_DIST": "https://cdn.jsdelivr.net/npm/redoc@2.1.5",   # pinned: redoc@latest ships a bundle browsers cannot run

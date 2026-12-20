@@ -1,4 +1,4 @@
-"""Digital Twin simulation using Monod kinetics integrated via 4th-order Runge-Kutta (RK4)."""
+"""Kinetic Simulator (RK4 Monod kinetics) using Monod kinetics integrated via 4th-order Runge-Kutta (RK4)."""
 
 
 def simulate_monod_rk4(

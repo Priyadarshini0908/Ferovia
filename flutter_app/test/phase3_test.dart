@@ -67,10 +67,18 @@ Future<void> scrollTo(WidgetTester t, String tag) async {
   await t.pumpAndSettle();
 }
 
-Future<void> openFirstBatch(WidgetTester t) async {
+Future<void> openFirstBatch(WidgetTester t, {String tab = ''}) async {
   await t.tap(byTag('nav_batches_tab'));
   await t.pumpAndSettle();
   await t.tap(byTag('batches_item_0_card'));
+  await t.pumpAndSettle();
+  if (tab.isNotEmpty) await openBatchTab(t, tab);
+}
+
+/// The batch page has tabs (Overview, Upstream, Readings, Samples, Analysis, Downstream, Report).
+Future<void> openBatchTab(WidgetTester t, String tab) async {
+  await Scrollable.ensureVisible(t.element(byTag('batch_tab_$tab')));
+  await t.tap(byTag('batch_tab_$tab'));
   await t.pumpAndSettle();
 }
 
@@ -119,7 +127,7 @@ void main() {
     testWidgets('rows show values and the QC badge; Verify only with qc.verify and only for unverified', (t) async {
       final be = FakeBackend();
       await boot(t, be, perms: qc);
-      await openFirstBatch(t);
+      await openFirstBatch(t, tab: 'samples');
       await scrollTo(t, 'batch_detail_sample_0_row');
       expect(byTag('batch_detail_sample_1_verified_badge'), findsOneWidget);
       expect(byTag('batch_detail_sample_0_verified_badge'), findsNothing);
@@ -138,7 +146,7 @@ void main() {
     testWidgets('a viewer sees samples but no buttons', (t) async {
       final be = FakeBackend();
       await boot(t, be, perms: ['batch.view']);
-      await openFirstBatch(t);
+      await openFirstBatch(t, tab: 'samples');
       await scrollTo(t, 'batch_detail_sample_0_row');
       expect(byTag('batch_detail_sample_0_verify_btn'), findsNothing);
       expect(byTag('batch_detail_sample_0_edit_btn'), findsNothing);
@@ -150,7 +158,7 @@ void main() {
     testWidgets('add a sample: bad input refused locally, a good one is sent', (t) async {
       final be = FakeBackend();
       await boot(t, be, perms: lab);
-      await openFirstBatch(t);
+      await openFirstBatch(t, tab: 'samples');
       await scrollTo(t, 'batch_detail_sample_add_btn');
       await t.enterText(byTag('batch_detail_sample_time_h_input'), '12');
       await scrollTo(t, 'batch_detail_sample_add_btn');
@@ -173,7 +181,7 @@ void main() {
     testWidgets('edit prefills the form; delete needs a second tap', (t) async {
       final be = FakeBackend();
       await boot(t, be, perms: lab);
-      await openFirstBatch(t);
+      await openFirstBatch(t, tab: 'samples');
       await scrollTo(t, 'batch_detail_sample_0_edit_btn');
       await t.tap(byTag('batch_detail_sample_0_edit_btn'));
       await t.pumpAndSettle();
@@ -200,7 +208,7 @@ void main() {
       final be = FakeBackend();
       final saver = FakeSaver();
       await boot(t, be, perms: lab, saver: saver);
-      await openFirstBatch(t);
+      await openFirstBatch(t, tab: 'report');
       await scrollTo(t, 'batch_detail_report_btn');
       await t.tap(byTag('batch_detail_report_btn'));
       await t.pumpAndSettle();
@@ -216,7 +224,7 @@ void main() {
       final be = FakeBackend()..reportFails = true;
       final saver = FakeSaver();
       await boot(t, be, perms: lab, saver: saver);
-      await openFirstBatch(t);
+      await openFirstBatch(t, tab: 'report');
       await scrollTo(t, 'batch_detail_report_btn');
       await t.tap(byTag('batch_detail_report_btn'));
       await t.pumpAndSettle();
@@ -227,7 +235,7 @@ void main() {
       final be2 = FakeBackend();
       final saver2 = FakeSaver()..cancel = true;
       await boot(t, be2, perms: lab, saver: saver2);
-      await openFirstBatch(t);
+      await openFirstBatch(t, tab: 'report');
       await scrollTo(t, 'batch_detail_report_btn');
       await t.tap(byTag('batch_detail_report_btn'));
       await t.pumpAndSettle();
@@ -239,7 +247,7 @@ void main() {
       final be = FakeBackend();
       await boot(t, be, perms: qc);
       await openFirstBatch(t);
-      await scrollTo(t, 'batch_detail_samples_title_text');
+      expect(byTag('batch_tab_report'), findsNothing); // the tab is hidden without the permission
       expect(byTag('batch_detail_report_btn'), findsNothing);
       await close(t);
     });
@@ -323,41 +331,39 @@ void main() {
       final be2 = FakeBackend();
       await boot(t, be2, perms: ['batch.view']);
       await openFirstBatch(t);
-      await scrollTo(t, 'batch_detail_samples_title_text');
       expect(byTag('batch_detail_edit_btn'), findsNothing);
       await close(t);
     });
   });
 
   group('simulator', () {
-    testWidgets('tab exists only with simulator.run; a preset fills the form; the run shows KPIs and a chart', (t) async {
+    testWidgets('the Analysis tab exists only with simulator.run or ai.recommend; the simulator is filled in from the batch and runs', (t) async {
       final be = FakeBackend();
       await boot(t, be, perms: ['batch.view']);
-      expect(byTag('nav_digital_twin_tab'), findsNothing);
+      expect(byTag('nav_digital_twin_tab'), findsNothing); // no separate Simulator tab any more
+      await openFirstBatch(t);
+      expect(byTag('batch_tab_analysis'), findsNothing);
       await close(t);
 
       final be2 = FakeBackend();
       await boot(t, be2, perms: engineer);
-      await t.tap(byTag('nav_digital_twin_tab'));
-      await t.pumpAndSettle();
-      expect(byTag('twin_title_text'), findsOneWidget);
-      await scrollTo(t, 'twin_empty');
-      expect(byTag('twin_empty'), findsOneWidget);
-      await scrollTo(t, 'twin_preset_yeast');
-      await t.tap(byTag('twin_preset_yeast'));
-      await t.pumpAndSettle();
+      expect(byTag('nav_digital_twin_tab'), findsNothing);
+      await openFirstBatch(t, tab: 'analysis');
+      expect(byTag('analysis_context_card'), findsOneWidget);
+      // organism preset for the kinetics, this batch's own first sample for S0 and X0
       await scrollTo(t, 'twin_mu_max_input');
       expect(t.widget<TextField>(byTag('twin_mu_max_input')).controller!.text, '0.4');
       await scrollTo(t, 'twin_s0_input');
-      expect(t.widget<TextField>(byTag('twin_s0_input')).controller!.text, '100');
+      expect(t.widget<TextField>(byTag('twin_s0_input')).controller!.text, '25');
+      await scrollTo(t, 'twin_x0_input');
+      expect(t.widget<TextField>(byTag('twin_x0_input')).controller!.text, '1');
       await scrollTo(t, 'twin_run_btn');
       await t.tap(byTag('twin_run_btn'));
       await t.pumpAndSettle();
       final sent = be2.posts('/simulate/').single.body;
       expect(sent, contains('"mu_opt":0.4'));
-      expect(sent, contains('"duration_hours":30.0'));
+      expect(sent, contains('"s0":25.0'));
       await scrollTo(t, 'twin_titre_card');
-      expect(byTag('twin_titre_card'), findsOneWidget);
       expect(find.text('7.00'), findsOneWidget);
       await close(t);
     });
@@ -372,11 +378,14 @@ void main() {
   });
 
   group('AFIE and AI advice', () {
-    testWidgets('AFIE shows findings with severity; AI advice shows risk and the recommendation list', (t) async {
+    testWidgets('AFIE and AI advice are filled in from the batch; findings show with severity, the AI advice with its risk', (t) async {
       final be = FakeBackend();
       await boot(t, be, perms: engineer);
-      await t.tap(byTag('nav_afie_tab'));
-      await t.pumpAndSettle();
+      await openFirstBatch(t, tab: 'analysis');
+      // latest reading of B-100 (31 C, pH 5.7, DO 50 at 2 h) and the batch's own setpoints
+      expect(t.widget<TextField>(byTag('afie_current_temperature_input')).controller!.text, '31');
+      expect(t.widget<TextField>(byTag('afie_target_temperature_input')).controller!.text, '30');
+      expect(t.widget<TextField>(byTag('afie_elapsed_hours_input')).controller!.text, '2');
       await t.enterText(byTag('afie_current_temperature_input'), '36');
       await scrollTo(t, 'afie_evaluate_btn');
       await t.tap(byTag('afie_evaluate_btn'));
@@ -385,29 +394,27 @@ void main() {
       expect(byTag('afie_finding_0_card'), findsOneWidget);
       expect(find.text('Temperature too high'), findsOneWidget);
 
-      // AI advice needs an organism first
+      // no organism to choose: it is the batch's own
       await scrollTo(t, 'afie_ai_btn');
       await t.tap(byTag('afie_ai_btn'));
       await t.pumpAndSettle();
-      expect(find.text('Choose an organism.'), findsOneWidget);
-      expect(be.posts('/ai/recommend/'), isEmpty);
-      await t.tap(byTag('afie_organism_dropdown'));
-      await t.pumpAndSettle();
-      await t.tap(find.text('Escherichia coli').last);
-      await t.pumpAndSettle();
-      await scrollTo(t, 'afie_ai_btn');
-      await t.tap(byTag('afie_ai_btn'));
-      await t.pumpAndSettle();
+      expect(be.posts('/ai/recommend/').single.body, contains('Saccharomyces cerevisiae'));
       expect(byTag('afie_ai_risk_chip'), findsOneWidget);
       expect(find.text('MEDIUM RISK'), findsOneWidget);
       expect(find.textContaining('Lower the temperature'), findsOneWidget);
       await close(t);
     });
 
-    testWidgets('AFIE and AI tabs exist only with ai.recommend', (t) async {
+    testWidgets('the ML prediction uses the batch and shows the predicted titre, its spread and the anomaly check', (t) async {
       final be = FakeBackend();
-      await boot(t, be, perms: ['batch.view', 'reading.add']);
-      expect(byTag('nav_afie_tab'), findsNothing);
+      await boot(t, be, perms: engineer);
+      await openFirstBatch(t, tab: 'analysis');
+      await scrollTo(t, 'analysis_ml_btn');
+      await t.tap(byTag('analysis_ml_btn'));
+      await t.pumpAndSettle();
+      expect(be.posts('/ml/predict/').single.body, contains('"batch_id":1'));
+      expect(find.textContaining('Predicted titre: 41.2 g/L (38.0 to 44.1)'), findsOneWidget);
+      expect(find.textContaining('nothing unusual'), findsOneWidget);
       await close(t);
     });
   });

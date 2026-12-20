@@ -1,5 +1,5 @@
 name: ferovia_flutter
-description: "Ferovia FermentIQ - Flutter version of the mobile app (same live backend as the Kotlin app)."
+description: "Ferovia Ferovia - Flutter version of the mobile app (same live backend as the Kotlin app)."
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -26,7 +26,7 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/images/
+    - assets/brand/
   fonts:
     - family: Poppins
       fonts:

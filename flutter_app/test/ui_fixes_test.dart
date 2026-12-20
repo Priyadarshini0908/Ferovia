@@ -88,11 +88,12 @@ Future<void> scrollTo(WidgetTester t, String tag) async {
   await t.pumpAndSettle();
 }
 
-Future<void> openFirstBatch(WidgetTester t) async {
+Future<void> openFirstBatch(WidgetTester t, {String tab = ''}) async {
   await openTab(t, 'nav_batches_tab');
   await scrollTo(t, 'batches_item_0_card');
   await t.tap(byTag('batches_item_0_card'));
   await t.pumpAndSettle();
+  if (tab.isNotEmpty) await openTab(t, 'batch_tab_$tab');
 }
 
 /// The test framework draws text in a wide placeholder font. Load the app's real font (Poppins) so widths are what a phone shows.
@@ -143,7 +144,7 @@ void main() {
         (t) async {
       final be = FakeBackend();
       await boot(t, be, perms: lab);
-      await openFirstBatch(t);
+      await openFirstBatch(t, tab: 'samples');
       await scrollTo(t, 'batch_detail_sample_1_edit_btn');
       await t.tap(byTag('batch_detail_sample_1_edit_btn'));
       await t.pumpAndSettle();
@@ -211,16 +212,9 @@ void main() {
         try {
           await resize(t, e.value);
           final be = FakeBackend();
-          await boot(t, be, perms: lab);
-          // Dashboard, Batches, Simulator, AFIE, Alerts, Profile
-          for (final tab in [
-            'nav_dashboard_tab',
-            'nav_batches_tab',
-            'nav_digital_twin_tab',
-            'nav_afie_tab',
-            'nav_alerts_tab',
-            'nav_profile_tab'
-          ]) {
+          await boot(t, be, perms: [...lab, 'simulator.run', 'ai.recommend']);
+          // Home, Batches, Alerts, Settings
+          for (final tab in ['nav_dashboard_tab', 'nav_batches_tab', 'nav_alerts_tab', 'nav_profile_tab']) {
             await openTab(t, tab);
             noOverflow(t, '$tab on ${e.key}');
           }
@@ -235,14 +229,22 @@ void main() {
           // Batch detail: tiles (Temperature, pH, Dissolved O2, Biomass...), KPI panel, charts, samples, form
           await openFirstBatch(t);
           noOverflow(t, 'batch detail tiles on ${e.key}');
-          for (final tag in [
-            'batch_detail_kpi_panel',
-            'batch_detail_temp_chart',
-            'batch_detail_sample_0_row',
-            'batch_detail_sample_form'
-          ]) {
-            await scrollTo(t, tag);
-            noOverflow(t, '$tag on ${e.key}');
+          // every tab of the batch page, with something real on it
+          for (final tab in {
+            'upstream': ['batch_upstream_checklist', 'batch_upstream_media_card'],
+            'readings': ['batch_detail_temp_chart'],
+            'samples': ['batch_detail_sample_0_row', 'batch_detail_sample_form'],
+            'analysis': ['analysis_context_card', 'afie_form', 'twin_run_btn'],
+            'downstream': ['batch_downstream_cascade', 'batch_downstream_harvest_card', 'batch_downstream_release_card'],
+            'report': ['batch_report_card', 'batch_trace_product_node'],
+            'overview': ['batch_detail_stepper', 'batch_detail_kpi_panel'],
+          }.entries) {
+            await openTab(t, 'batch_tab_${tab.key}');
+            noOverflow(t, 'tab ${tab.key} on ${e.key}');
+            for (final tag in tab.value) {
+              await scrollTo(t, tag);
+              noOverflow(t, '$tag on ${e.key}');
+            }
           }
           // the value that used to wrap ("23.0 g/L") must stay on one line
           await scrollTo(t, 'batch_detail_metrics_text');

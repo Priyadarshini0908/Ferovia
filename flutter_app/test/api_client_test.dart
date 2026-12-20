@@ -109,11 +109,10 @@ void main() {
       expect(RolePolicy.hasSettings({'qc.verify', 'batch.view'}), false);
     });
     test('navigation tabs follow the permissions', () {
-      final operator = RolePolicy.navTags({'batch.view', 'reading.add'});
-      expect(operator, isNot(contains('nav_digital_twin_tab')));
-      expect(operator, isNot(contains('nav_afie_tab')));
-      final engineer = RolePolicy.navTags({'simulator.run', 'ai.recommend'});
-      expect(engineer, containsAll(['nav_digital_twin_tab', 'nav_afie_tab']));
+      // Home, Batches, Alerts and Settings for everyone: the Simulator and AFIE now live in the batch page's Analysis tab
+      final expected = ['nav_dashboard_tab', 'nav_batches_tab', 'nav_alerts_tab', 'nav_profile_tab'];
+      expect(RolePolicy.navTags({'batch.view', 'reading.add'}), expected);
+      expect(RolePolicy.navTags({'simulator.run', 'ai.recommend'}), expected);
     });
     test('password rules match the server', () {
       expect(PasswordRules.problem('Abcdef1!', 'Abcdef1!'), isNull);

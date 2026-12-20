@@ -64,7 +64,6 @@ fun LoginScreen(
             .padding(24.dp),
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
-            Illustration(com.ferovia.app.R.drawable.ill_login_header, Modifier.fillMaxWidth().height(130.dp))
             Illustration(com.ferovia.app.R.drawable.ic_logo, Modifier.height(110.dp))
         }
         Text(
@@ -74,7 +73,7 @@ fun LoginScreen(
             modifier = Modifier.testTag("login_title_text"),
         )
         Text(
-            text = "FermentIQ Bioprocess Monitor",
+            text = "Monitor. Predict. Verify.",
             style = MaterialTheme.typography.bodyMedium,
             color = TextSecondary,
             modifier = Modifier.testTag("login_subtitle_text"),

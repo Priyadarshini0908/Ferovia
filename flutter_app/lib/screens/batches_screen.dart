@@ -118,6 +118,7 @@ class _BatchesScreenState extends State<BatchesScreen> {
                   ? 'Try a different word or clear the filter.'
                   : 'When a batch is created it will show up here.',
               tag: 'batches_empty',
+              illustration: 'bioreactor',
             )
           else ...[
             LegendText('${c.count} batch${c.count == 1 ? '' : 'es'}', tag: 'batches_count_text'),

@@ -1,12 +1,20 @@
 import 'package:flutter/material.dart';
 
-// ---- Ferovia brand colours (same as the Kotlin app) --------------------------------------------------------------
-const navyBackground = Color(0xFF060D26);
-const navySurface = Color(0xFF0E1738);
-const navySurfaceVariant = Color(0xFF16224D);
-const navyBorder = Color(0xFF24346E);
-const tealPrimary = Color(0xFF2DD4BF);
-const tealOnPrimary = Color(0xFF042F2E);
+// ---- Ferovia brand palette (ferovia_brand/README.txt) ------------------------------------------------------------
+const brandNavy = Color(0xFF0A2540);
+const brandNavy2 = Color(0xFF0E2F4F);
+const brandTeal = Color(0xFF2A9D8F);
+const brandTealLight = Color(0xFF45B3A4);
+const brandSlate = Color(0xFF64748B);
+const brandMist = Color(0xFFF1F5F9);
+const brandLine = Color(0xFFE2E8F0);
+
+const navyBackground = brandNavy;
+const navySurface = brandNavy2;
+const navySurfaceVariant = Color(0xFF1B3A5A); // navy 2 with a little white, for fields and nested cards
+const navyBorder = Color(0xFF2B4A69); // slate over navy 2
+const tealPrimary = brandTeal;
+const tealOnPrimary = brandNavy;
 const skySecondary = Color(0xFF38BDF8);
 const indigoTertiary = Color(0xFF818CF8);
 const textPrimary = Color(0xFFF8FAFC);
@@ -28,6 +36,12 @@ Color statusColor(String status) {
   switch (status.toLowerCase()) {
     case 'planned':
       return skySecondary;
+    case 'prepared':
+      return statusInfo;
+    case 'downstream':
+      return amberAccent;
+    case 'released':
+      return statusSuccess;
     case 'active':
       return tealPrimary;
     case 'paused':
@@ -82,24 +96,24 @@ class FxColors extends ThemeExtension<FxColors> {
     surface: navySurface,
     surfaceAlt: navySurfaceVariant,
     border: navyBorder,
-    text: Color(0xFFF8FAFC),
-    textSecondary: Color(0xFFCBD5E1),
-    textMuted: Color(0xFF94A3B8),
+    text: brandMist,
+    textSecondary: brandLine,
+    textMuted: Color(0xFF9BA9BC), // slate lifted so it reads on navy
     shadow: Color(0x66000000),
-    accent: tealPrimary,
+    accent: brandTealLight,
     dark: true,
   );
 
   static const lightColors = FxColors(
-    background: Color(0xFFF2F6FB),
+    background: brandMist,
     surface: Colors.white,
-    surfaceAlt: Color(0xFFE9EFF8),
-    border: Color(0xFFD3DCEA),
-    text: Color(0xFF0B1330),
-    textSecondary: Color(0xFF334155),
-    textMuted: Color(0xFF64748B),
-    shadow: Color(0x1A1E293B),
-    accent: Color(0xFF0D9488),
+    surfaceAlt: brandMist,
+    border: brandLine,
+    text: brandNavy,
+    textSecondary: brandNavy2,
+    textMuted: brandSlate,
+    shadow: Color(0x1A0A2540),
+    accent: brandTeal,
     dark: false,
   );
 
@@ -160,22 +174,22 @@ ThemeData feroviaTheme({required bool dark}) {
       ? const ColorScheme.dark(
           primary: tealPrimary,
           onPrimary: tealOnPrimary,
-          secondary: skySecondary,
-          tertiary: indigoTertiary,
+          secondary: brandTealLight,
+          tertiary: brandSlate,
           surface: navySurface,
-          onSurface: textPrimary,
+          onSurface: brandMist,
           error: statusCritical,
           outline: navyBorder,
         )
       : const ColorScheme.light(
-          primary: Color(0xFF0D9488),
-          onPrimary: Colors.white,
-          secondary: Color(0xFF0284C7),
-          tertiary: Color(0xFF6366F1),
+          primary: brandTeal,
+          onPrimary: brandNavy,
+          secondary: brandTealLight,
+          tertiary: brandSlate,
           surface: Colors.white,
-          onSurface: Color(0xFF0B1330),
+          onSurface: brandNavy,
           error: statusCritical,
-          outline: Color(0xFFD3DCEA),
+          outline: brandLine,
         );
   final base = ThemeData(
     useMaterial3: true,
@@ -260,7 +274,7 @@ ThemeData feroviaTheme({required bool dark}) {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: fx.dark ? navySurfaceVariant : const Color(0xFF0B1330),
+      backgroundColor: fx.dark ? navySurfaceVariant : brandNavy,
       contentTextStyle: const TextStyle(color: Colors.white, fontFamily: 'Poppins'),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ),

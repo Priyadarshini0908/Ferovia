@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../api/api_client.dart';
 import '../api/csv_picker.dart';
-import '../api/file_saver.dart';
+import '../models/lifecycle.dart';
 import '../models/batch.dart';
 import '../policy/role_policy.dart';
 import '../state/auth_controller.dart';
@@ -15,6 +15,11 @@ import '../theme.dart';
 import '../widgets/charts.dart';
 import '../widgets/common.dart';
 import '../widgets/samples_section.dart';
+import 'batch/analysis_tab.dart';
+import 'batch/downstream_tab.dart';
+import 'batch/report_tab.dart';
+import 'batch/stepper_card.dart';
+import 'batch/upstream_tab.dart';
 import 'batch_form_screen.dart';
 
 /// Opens a batch. A pushed page is not below the home screen's providers, so the sync controller is handed over here.
@@ -114,16 +119,20 @@ class _DetailBodyState extends State<_DetailBody> {
     if (mounted) showMessage(context, err ?? 'Status is now $status.', error: err != null);
   }
 
-  Future<void> _report() async {
-    final c = context.read<BatchDetailController>();
-    final (msg, isErr) = await c.downloadReport(context.read<FileSaver>());
-    if (mounted) showMessage(context, msg, error: isErr);
-  }
-
   Future<void> _edit() async {
     final c = context.read<BatchDetailController>();
     final saved = await Navigator.of(context).push<Batch>(MaterialPageRoute(builder: (_) => BatchFormScreen(batch: c.batch)));
     if (saved != null && mounted) c.load();
+  }
+
+  Widget _page(BatchDetailController c, List<Widget> children) {
+    final fx = context.fx;
+    return RefreshIndicator(
+      color: fx.accent,
+      backgroundColor: fx.surface,
+      onRefresh: c.load,
+      child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: children),
+    );
   }
 
   @override
@@ -132,59 +141,93 @@ class _DetailBodyState extends State<_DetailBody> {
     final perms = context.watch<AuthController>().permissions;
     final fx = context.fx;
     final b = c.batch;
-    return Scaffold(
-      appBar: AppBar(
-        leading: tagged('batch_detail_back_btn', BackButton(onPressed: () => Navigator.of(context).maybePop())),
-        title: tagged('batch_detail_code_text', Text(b?.batchCode ?? 'Batch')),
-        actions: const [ThemeToggle()],
-      ),
-      body: RefreshIndicator(
-        color: fx.accent,
-        backgroundColor: fx.surface,
-        onRefresh: c.load,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
-          children: [
-            if (b == null)
-              LoadState(loading: c.loading, error: c.error, prefix: 'batch_detail', onRetry: c.load)
-            else ...[
-              _Header(batch: b),
-              const SizedBox(height: 14),
-              _ParamGrid(batch: b),
-              if (c.kpis != null) ...[const SectionTitle('Yield and quality', 'batch_detail_kpi_title_text'), _KpiPanel(k: c.kpis!, note: yieldDataNote(c.samples, c.kpis!))],
-              const SectionTitle('Readings', 'batch_detail_charts_title_text'),
-              _Charts(readings: c.readings),
-              if (RolePolicy.canAddReadings(perms, b.status)) _ReadingForm(vals: _vals, onAdd: _addReading, onImport: _importCsv, ctrl: c),
-              SamplesSection(ctrl: c, perms: perms, status: b.status),
-              const SectionTitle('Open alerts', 'batch_detail_alerts_title_text'),
-              if (c.alerts.isEmpty)
-                const EmptyState(icon: Icons.verified_outlined, message: 'No open alerts for this batch.', tag: 'batch_detail_alerts_empty')
-              else
-                for (final a in c.alerts)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: AppCard(
-                      accent: severityColor(a.severity),
-                      tag: 'batch_detail_alert_${a.id}_card',
-                      label: a.title,
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Row(children: [
-                          Expanded(child: Text(a.title, style: const TextStyle(fontWeight: FontWeight.w600))),
-                          PillChip(a.severity.toUpperCase(), color: severityColor(a.severity)),
-                        ]),
-                        if (a.message.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(a.message, style: TextStyle(fontSize: 13, color: fx.textSecondary))),
-                        if (a.occurrences > 1) tagged('batch_detail_alert_${a.id}_count_text', Text('seen ${a.occurrences}×', style: TextStyle(fontSize: 12, color: fx.textMuted))),
-                      ]),
-                    ),
-                  ),
-              _Actions(batch: b, perms: perms, busy: c.busy, onStatus: _setStatus, onReport: _report, onEdit: _edit, reportBusy: c.reportBusy),
-            ],
-          ],
+    final appBar = AppBar(
+      leading: tagged('batch_detail_back_btn', BackButton(onPressed: () => Navigator.of(context).maybePop())),
+      title: tagged('batch_detail_code_text', Text(b?.batchCode ?? 'Batch')),
+      actions: const [ThemeToggle()],
+    );
+    if (b == null) {
+      return Scaffold(
+        appBar: appBar,
+        body: RefreshIndicator(
+          color: fx.accent,
+          backgroundColor: fx.surface,
+          onRefresh: c.load,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+            children: [LoadState(loading: c.loading, error: c.error, prefix: 'batch_detail', onRetry: c.load)],
+          ),
         ),
+      );
+    }
+    // Tabs without a permission are not shown at all.
+    final tabs = <(String, String, Widget)>[
+      ('overview', 'Overview', _page(c, _overview(c, b, perms))),
+      ('upstream', 'Upstream', UpstreamTab(perms: perms)),
+      ('readings', 'Readings', _page(c, _readings(c, b, perms))),
+      ('samples', 'Samples', _page(c, [SamplesSection(ctrl: c, perms: perms, status: b.status)])),
+      if (RolePolicy.canSimulate(perms) || RolePolicy.canUseAfieAndAi(perms)) ('analysis', 'Analysis', const AnalysisTab()),
+      ('downstream', 'Downstream', DownstreamTab(perms: perms)),
+      if (RolePolicy.canDownloadReport(perms)) ('report', 'Report', ReportTab(perms: perms)),
+    ];
+    return DefaultTabController(
+      length: tabs.length,
+      child: Scaffold(
+        appBar: AppBar(
+          leading: appBar.leading,
+          title: appBar.title,
+          actions: appBar.actions,
+          bottom: TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            tabs: [for (final t in tabs) Tab(key: Key('batch_tab_${t.$1}'), text: t.$2)],
+          ),
+        ),
+        body: TabBarView(physics: const NeverScrollableScrollPhysics(), children: [for (final t in tabs) t.$3]),
       ),
     );
   }
+
+  List<Widget> _overview(BatchDetailController c, Batch b, Set<String> perms) {
+    final fx = context.fx;
+    return [
+      LifecycleStepper(lifecycle: c.lifecycle, status: b.status),
+      const SizedBox(height: 12),
+      _Header(batch: b),
+      const SizedBox(height: 14),
+      _ParamGrid(batch: b),
+      if (c.kpis != null) ...[const SectionTitle('Yield and quality', 'batch_detail_kpi_title_text'), _KpiPanel(k: c.kpis!, note: yieldDataNote(c.samples, c.kpis!))],
+      const SectionTitle('Open alerts', 'batch_detail_alerts_title_text'),
+      if (c.alerts.isEmpty)
+        const EmptyState(icon: Icons.verified_outlined, message: 'No open alerts for this batch.', tag: 'batch_detail_alerts_empty')
+      else
+        for (final a in c.alerts)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: AppCard(
+              accent: severityColor(a.severity),
+              tag: 'batch_detail_alert_${a.id}_card',
+              label: a.title,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(child: Text(a.title, style: const TextStyle(fontWeight: FontWeight.w600))),
+                  PillChip(a.severity.toUpperCase(), color: severityColor(a.severity)),
+                ]),
+                if (a.message.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(a.message, style: TextStyle(fontSize: 13, color: fx.textSecondary))),
+                if (a.occurrences > 1) tagged('batch_detail_alert_${a.id}_count_text', Text('seen ${a.occurrences}×', style: TextStyle(fontSize: 12, color: fx.textMuted))),
+              ]),
+            ),
+          ),
+      _Actions(batch: b, perms: perms, lifecycle: c.lifecycle, busy: c.busy, onStatus: _setStatus, onEdit: _edit),
+    ];
+  }
+
+  List<Widget> _readings(BatchDetailController c, Batch b, Set<String> perms) => [
+        const SectionTitle('Readings', 'batch_detail_charts_title_text'),
+        _Charts(readings: c.readings),
+        if (RolePolicy.canAddReadings(perms, b.status)) _ReadingForm(vals: _vals, onAdd: _addReading, onImport: _importCsv, ctrl: c),
+      ];
 }
 
 class _Header extends StatelessWidget {
@@ -420,35 +463,62 @@ class _ReadingForm extends StatelessWidget {
 class _Actions extends StatelessWidget {
   final Batch batch;
   final Set<String> perms;
+  final Lifecycle? lifecycle;
   final bool busy;
   final Future<void> Function(String status, {bool confirm}) onStatus;
-  final VoidCallback onReport, onEdit;
-  final bool reportBusy;
-  const _Actions({required this.batch, required this.perms, required this.busy, required this.onStatus, required this.onReport, required this.onEdit, required this.reportBusy});
+  final VoidCallback onEdit;
+  const _Actions({required this.batch, required this.perms, required this.lifecycle, required this.busy, required this.onStatus, required this.onEdit});
+
   @override
   Widget build(BuildContext context) {
     final s = batch.status;
+    // What the server says blocks a step (for example missing upstream records) is shown instead of letting the user hit an error.
+    List<String> blocked(String to) => lifecycle?.to(to)?.blockedBy ?? const [];
+    final startBlock = s == 'paused' ? const <String>[] : blocked('active');
+    final prepBlock = blocked('prepared');
     final buttons = <Widget>[
-      if (RolePolicy.canDownloadReport(perms))
-        reportBusy
-            ? const Center(key: Key('batch_detail_report_progress'), child: Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator()))
-            : SecondaryButton(text: 'Download PDF report', tag: 'batch_detail_report_btn', icon: Icons.picture_as_pdf_outlined, onPressed: onReport),
-      if (RolePolicy.canEditBatch(perms))
+      if (RolePolicy.canEditBatch(perms) && !RolePolicy.isLocked(s))
         SecondaryButton(text: 'Edit batch', tag: 'batch_detail_edit_btn', icon: Icons.edit_outlined, onPressed: onEdit),
+      if (RolePolicy.canPrepare(perms, s))
+        SecondaryButton(text: 'Mark prepared', tag: 'batch_detail_prepare_btn', icon: Icons.fact_check_outlined, onPressed: busy || prepBlock.isNotEmpty ? null : () => onStatus('prepared')),
       if (RolePolicy.canStart(perms, s))
-        SecondaryButton(text: s == 'paused' ? 'Resume' : 'Start', tag: 'batch_detail_start_btn', icon: Icons.play_arrow, onPressed: busy ? null : () => onStatus('active')),
+        SecondaryButton(text: s == 'paused' ? 'Resume' : 'Start', tag: 'batch_detail_start_btn', icon: Icons.play_arrow, onPressed: busy || startBlock.isNotEmpty ? null : () => onStatus('active')),
       if (RolePolicy.canPause(perms, s))
         SecondaryButton(text: 'Pause', tag: 'batch_detail_pause_btn', icon: Icons.pause, onPressed: busy ? null : () => onStatus('paused')),
       if (RolePolicy.canComplete(perms, s))
         SecondaryButton(text: 'Complete', tag: 'batch_detail_complete_btn', icon: Icons.check_circle_outline, onPressed: busy ? null : () => onStatus('completed')),
+      if (RolePolicy.canStartDownstream(perms, s))
+        SecondaryButton(text: 'Start downstream', tag: 'batch_detail_downstream_btn', icon: Icons.filter_alt_outlined, onPressed: busy ? null : () => onStatus('downstream')),
       if (RolePolicy.canReopen(perms, s))
-        SecondaryButton(text: 'Reopen', tag: 'batch_detail_reopen_btn', icon: Icons.lock_open, onPressed: busy ? null : () => onStatus('active')),
+        SecondaryButton(
+            text: s == 'downstream' ? 'Back to completed' : 'Reopen',
+            tag: 'batch_detail_reopen_btn',
+            icon: Icons.lock_open,
+            onPressed: busy ? null : () => onStatus(s == 'downstream' ? 'completed' : 'active')),
       if (RolePolicy.canAbort(perms, s))
         SecondaryButton(text: 'Abort', tag: 'batch_detail_abort_btn', icon: Icons.cancel_outlined, color: statusCritical, onPressed: busy ? null : () => onStatus('aborted', confirm: true)),
     ];
-    if (buttons.isEmpty) return const SizedBox.shrink();
+    final notes = <Widget>[
+      if ((RolePolicy.canStart(perms, s) && startBlock.isNotEmpty) || (RolePolicy.canPrepare(perms, s) && prepBlock.isNotEmpty))
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: AppCard(
+            accent: statusWarning,
+            tag: 'batch_detail_start_blocked_card',
+            label: 'Cannot start yet: ${(startBlock.isNotEmpty ? startBlock : prepBlock).join('; ')}',
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Row(children: [Icon(Icons.pending_actions, color: statusWarning, size: 18), SizedBox(width: 8), Text('Cannot start yet', style: TextStyle(fontWeight: FontWeight.w700))]),
+              for (final r in (startBlock.isNotEmpty ? startBlock : prepBlock)) Padding(padding: const EdgeInsets.only(top: 4), child: Text('• $r', style: const TextStyle(fontSize: 13))),
+              const SizedBox(height: 4),
+              const Text('Record these on the Upstream tab.', style: TextStyle(fontSize: 12)),
+            ]),
+          ),
+        ),
+    ];
+    if (buttons.isEmpty && notes.isEmpty) return const SizedBox.shrink();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const SectionTitle('Actions', 'batch_detail_actions_title_text'),
+      ...notes,
       for (final b in buttons) Padding(padding: const EdgeInsets.only(bottom: 10), child: b),
     ]);
   }

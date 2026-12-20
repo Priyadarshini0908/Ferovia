@@ -125,7 +125,7 @@ def test_operator_and_admin_batch_crud(api_client, role_users):
             "batch_code": "FERM-OP-101",
             "name": "Operator Batch",
             "organism": "Pichia pastoris",
-            "status": BatchStatus.ACTIVE,
+            "status": BatchStatus.PLANNED,
             "volume_liters": 250.0,
             "target_temperature": 29.0,
             "current_temperature": 29.2,
@@ -139,6 +139,10 @@ def test_operator_and_admin_batch_crud(api_client, role_users):
     assert create_resp.status_code == status.HTTP_201_CREATED
     batch_id = create_resp.data["id"]
     assert create_resp.data["created_by"] == role_users["operator"].id
+    # a batch is started through the lifecycle: upstream records first, then Running, then Completed
+    from core.testing import record_upstream
+    record_upstream(Batch.objects.get(pk=batch_id))
+    assert api_client.patch(reverse("batch-detail", args=[batch_id]), {"status": BatchStatus.ACTIVE}, format="json").status_code == status.HTTP_200_OK
 
     update_resp = api_client.patch(
         reverse("batch-detail", args=[batch_id]),
@@ -290,7 +294,7 @@ def test_batch_csv_import_validation_and_atomicity(api_client, role_users):
         (
             b"batch_code,name,organism,status,target_temperature\n"
             b"FERM-CSV-101,CSV Batch One,Saccharomyces cerevisiae,planned,30.0\n"
-            b"FERM-CSV-102,CSV Batch Two,Escherichia coli,active,37.0\n"
+            b"FERM-CSV-102,CSV Batch Two,Escherichia coli,completed,37.0\n"
         ),
         content_type="text/csv",
     )

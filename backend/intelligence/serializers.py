@@ -1,4 +1,4 @@
-"""Serializers for Digital Twin, AFIE, AI recommendations, and Alerts."""
+"""Serializers for Kinetic Simulator, AFIE, AI recommendations, and Alerts."""
 
 from rest_framework import serializers
 

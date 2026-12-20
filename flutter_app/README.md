@@ -1,6 +1,6 @@
 # Ferovia (Flutter app)
 
-The Flutter version of the Ferovia / FermentIQ mobile app. It talks to the **same live backend** as the Kotlin app and the web app
+The Flutter version of the Ferovia mobile app. It talks to the **same live backend** as the Kotlin app and the web app
 (default `https://ferovia-backend-knl6.onrender.com/`), so everything you do here shows up there within about 5 seconds, and the other way round.
 Package `com.ferovia.ferovia_flutter`, name on the phone "Ferovia" (same as the Kotlin app; the two apps differ by package) (it installs next to the Kotlin app).
 

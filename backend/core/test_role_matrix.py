@@ -11,13 +11,14 @@ from batches.models import Batch, BatchStatus, Organism, Reading, Sample
 
 from .models import Designation, User
 from .permission_codes import ADMIN_CODES, ALL_CODES, SEED_DESIGNATIONS
-from .testing import account
+from .testing import account, record_upstream
 
 MATRIX = {
     "Process Engineer": {"batch.view", "batch.create", "batch.edit_setpoints", "batch.complete", "simulator.run", "ai.recommend",
                          "report.generate", "device.view", "alert.thresholds"},
-    "Process Operator": {"batch.view", "batch.operate", "reading.add", "alert.acknowledge", "device.view"},
-    "QC Analyst": {"batch.view", "sample.manage", "qc.verify", "report.generate"},
+    "Process Operator": {"batch.view", "batch.operate", "reading.add", "alert.acknowledge", "device.view",
+                         "upstream.record", "downstream.record"},
+    "QC Analyst": {"batch.view", "sample.manage", "qc.verify", "sample.reject", "product_qc.enter", "batch.release", "report.generate"},
 }
 
 
@@ -52,6 +53,8 @@ def test_the_matrix():
 @pytest.mark.parametrize("target", ["active", "paused", "aborted"])
 def test_start_pause_abort(kind, allowed, target):
     batch = _batch(BatchStatus.ACTIVE if target != "active" else BatchStatus.PLANNED)
+    if target == "active":
+        record_upstream(batch)       # starting needs the upstream records; who may start is what this test checks
     r = _client(kind).patch(_detail(batch), {"status": target}, format="json")
     assert r.status_code == (200 if allowed else 403)
     batch.refresh_from_db()
@@ -147,18 +150,24 @@ def test_migration_updates_existing_standard_roles_only():
     old = apps.get_model("core", "Designation")
     for name in [*MATRIX, "Custom"]:
         old.objects.update_or_create(name=name, defaults={"permissions": ["batch.view", "batch.delete"]})
+    lifecycle_codes = {"upstream.record", "downstream.record", "sample.reject", "product_qc.enter", "batch.release"}   # added by 0010
     MigrationExecutor(connection).migrate([("core", "0008_role_matrix")])
     for name, codes in MATRIX.items():
-        assert set(Designation.objects.get(name=name).permissions) == codes, name
+        assert set(Designation.objects.get(name=name).permissions) == codes - lifecycle_codes, name
     assert Designation.objects.get(name="Custom").permissions == ["batch.view", "batch.delete"]
     executor = MigrationExecutor(connection)
     executor.migrate(executor.loader.graph.leaf_nodes())
+    # 0010 adds the lifecycle codes to the standard roles only (nothing removed, the custom role untouched)
+    for name, codes in MATRIX.items():
+        assert set(Designation.objects.get(name=name).permissions) == codes, name
+    assert Designation.objects.get(name="Custom").permissions == ["batch.view", "batch.delete"]
 
 
 @pytest.mark.django_db
 def test_admin_does_not_hold_qc_verify_but_can_assign_the_qc_designation():
     """Stricter segregation of duties: only a QC Analyst verifies samples; the Admin manages who is one."""
-    assert "qc.verify" in ALL_CODES and "qc.verify" not in ADMIN_CODES and set(ADMIN_CODES) == set(ALL_CODES) - {"qc.verify"}
+    qc_duties = {"qc.verify", "sample.reject", "product_qc.enter", "batch.release"}   # only QC verifies, rejects, enters product QC and releases
+    assert qc_duties <= set(ALL_CODES) and not qc_duties & set(ADMIN_CODES) and set(ADMIN_CODES) == set(ALL_CODES) - qc_duties
     admin = _client("admin")
     batch = _batch(BatchStatus.ACTIVE, "RM-QC")
     sample = Sample.objects.create(batch=batch, time_h=1.0, biomass_g_l=2.0, substrate_g_l=10.0)

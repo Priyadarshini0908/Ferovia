@@ -1,4 +1,4 @@
-"""Tests for Digital Twin RK4, AFIE, Alerts, AI recommendation + fallback, and OpenAPI."""
+"""Tests for the Kinetic Simulator (RK4), AFIE, Alerts, AI recommendation + fallback, and OpenAPI."""
 
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -47,7 +47,7 @@ def intel_users(db):
 def test_batch(intel_users):
     return Batch.objects.create(
         batch_code="FERM-INT-001",
-        name="Digital Twin Reference",
+        name="Simulator Reference",
         organism="Saccharomyces cerevisiae",
         status=BatchStatus.ACTIVE,
         target_temperature=30.0,

@@ -23,7 +23,7 @@ class BatchesController extends ChangeNotifier {
 
   BatchesController(this.api);
 
-  static const statuses = ['planned', 'active', 'paused', 'completed', 'aborted'];
+  static const statuses = ['planned', 'prepared', 'active', 'paused', 'completed', 'downstream', 'released', 'aborted'];
 
   Future<void> load() async {
     final gen = ++_generation;

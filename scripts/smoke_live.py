@@ -207,6 +207,21 @@ def main():
         r = check("batch appears for admin (cross-client visibility)", "GET", f"api/batches/{bid}/", A)
         check("batch duplicate code -> 400", "POST", "api/batches/", E, expect=(400,), json={**BATCH, "status": "planned", "batch_code": code})
         check("start forbidden for Process Engineer (403)", "PATCH", f"api/batches/{bid}/", E, expect=(403,), json={"status": "active"})
+        # the lifecycle gate: a batch cannot start without its upstream records, and only the Operator records them
+        check("create as Running is refused (400)", "POST", "api/batches/", E, expect=(400,), json={**BATCH, "status": "active", "batch_code": f"SM-R-{STAMP}"})
+        check("start refused without upstream records (400)", "PATCH", f"api/batches/{bid}/", O, expect=(400,), json={"status": "active"})
+        up = [("media", {"medium_name": "YPD", "components": [{"name": "Glucose", "quantity": 20, "unit": "g/L", "lot_number": "LOT-G-001"}]}),
+              ("sterilisation", {"temperature_c": 121, "hold_minutes": 20}),
+              ("seed-train", {"seed_id": "SEED-SMOKE", "inoculum_volume_ml": 50, "od600": 4.2, "age_hours": 16}),
+              ("calibration", {"probe": "ph", "buffer_low": 4.01, "buffer_high": 7.0}),
+              ("calibration", {"probe": "do", "buffer_low": 0, "buffer_high": 100}),
+              ("strain", {"cell_bank_id": "MCB-SMOKE", "passage_number": 3})]
+        check("upstream record forbidden for QC (403)", "PUT", f"api/batches/{bid}/upstream/media/", Q, expect=(403,), json=up[0][1])
+        check("upstream record forbidden for Process Engineer (403)", "PUT", f"api/batches/{bid}/upstream/media/", E, expect=(403,), json=up[0][1])
+        for name, body in up:
+            check(f"upstream {name} recorded (operator)", "PUT", f"api/batches/{bid}/upstream/{name}/", O, json=body)
+        r = check("upstream checklist complete", "GET", f"api/batches/{bid}/upstream/", Q)
+        rec("checklist says ready", bool(r) and r.json()["ready"] is True, r.json() if r else None)
         check("batch start (operator)", "PATCH", f"api/batches/{bid}/", O, json={"status": "active"})
         rd = {"time_h": 0, "temperature_c": 30.0, "ph": 5.0, "do_pct": 60, "agitation_rpm": 300}
         sm1 = {"time_h": 0, "od600": 1.0, "substrate_g_l": 50, "product_g_l": 0.0}

@@ -19,10 +19,10 @@ from rest_framework.views import APIView
 
 from core.permissions import check_code, has_code, requires
 
-from . import science
-from .models import Batch, BatchStatus, KineticFit, Organism, Reading, ReadingSource, Sample
+from . import lifecycle, science
+from .models import Batch, BatchStatus, Organism, Reading, ReadingSource, Sample
 from .serializers import (
-    BatchSerializer, KineticFitSerializer, OrganismSerializer, ReadingSerializer, SampleSerializer,
+    BatchSerializer, OrganismSerializer, ReadingSerializer, SampleSerializer,
 )
 from .uploads import parse_and_validate_csv, validate_and_sanitize_photo
 
@@ -61,6 +61,12 @@ MEASURED_BY_SAMPLE = {"substrate_concentration", "biomass_concentration"}
 
 def _check_initial_status(user, status_value) -> None:
     """A new batch is only planned; creating it already running or finished needs that permission too."""
+    if status_value in (BatchStatus.PREPARED, BatchStatus.ACTIVE, BatchStatus.PAUSED, BatchStatus.DOWNSTREAM, BatchStatus.RELEASED):
+        if status_value in (BatchStatus.ACTIVE, BatchStatus.PAUSED):
+            check_code(user, "batch.operate")      # who is not allowed gets 403 first; whoever is allowed is told how to do it properly
+        raise ValidationError({"status": [f"A new batch cannot be created as {BatchStatus(status_value).label}: create it Planned, "
+                                          "record the upstream checklist (media, sterilisation, seed train, probe calibration, strain), then start it. "
+                                          "Only finished history (Completed or Aborted) can be imported directly."]})
     if status_value == BatchStatus.COMPLETED:
         check_code(user, "batch.complete")
     elif status_value and status_value != BatchStatus.PLANNED:
@@ -74,7 +80,7 @@ class BatchViewSet(viewsets.ModelViewSet):
 
     def get_permissions(self):
         write = {"create": ("batch.create",), "destroy": ("batch.delete",)}.get(
-            self.action, ("batch.edit_setpoints", "batch.operate", "batch.complete", "batch.reopen"))
+            self.action, ("batch.edit_setpoints", "batch.operate", "batch.complete", "batch.reopen", "downstream.record", "batch.release"))
         return [IsAuthenticated(), requires(read="batch.view", any_of=write)()]
 
     def get_queryset(self):
@@ -127,12 +133,7 @@ class BatchViewSet(viewsets.ModelViewSet):
         batch, data = serializer.instance, serializer.validated_data
         old, new = batch.status, data.get("status", batch.status)
         if new != old:
-            if new == BatchStatus.COMPLETED:
-                check_code(self.request.user, "batch.complete")
-            elif old == BatchStatus.COMPLETED:
-                check_code(self.request.user, "batch.reopen")
-            else:
-                check_code(self.request.user, "batch.operate")
+            lifecycle.check_transition(self.request.user, batch, new)   # allowed step? permission? gates met?
         changed = {k for k, v in data.items() if k != "status" and getattr(batch, k) != v}
         if changed & MEASURED_BY_READING:
             check_code(self.request.user, "reading.add")
@@ -141,6 +142,12 @@ class BatchViewSet(viewsets.ModelViewSet):
         if changed - MEASURED_BY_READING - MEASURED_BY_SAMPLE:
             check_code(self.request.user, "batch.edit_setpoints")
         serializer.save()
+        if new != old and new == BatchStatus.RELEASED:      # the QC sign-off that releases the batch is recorded with name and time
+            who = self.request.user
+            Batch.objects.filter(pk=batch.pk).update(released_by=who, released_by_name=who.full_name or who.email, released_at=timezone.now())
+            batch.refresh_from_db()
+        elif new != old and old == BatchStatus.RELEASED:
+            Batch.objects.filter(pk=batch.pk).update(released_by=None, released_by_name="", released_at=None)
 
 
 class DashboardSummaryView(APIView):
@@ -313,7 +320,9 @@ def _require_open_batch(batch: Batch) -> None:
     """A Completed batch keeps its samples and frozen KPIs untouched: no add, edit or delete until it is reopened."""
     from .models import BatchStatus as _BS
 
-    if batch.status == _BS.COMPLETED:
+    from .models import LOCKED_STATUSES
+
+    if batch.status in LOCKED_STATUSES:
         raise ValidationError({"detail": SAMPLES_LOCKED_MESSAGE})
 
 
@@ -427,7 +436,9 @@ class BatchSampleVerifyView(APIView):
                 sample.qc_verified_by = request.user
                 sample.qc_verified_by_name = request.user.full_name or request.user.email
                 sample.qc_verified_at = timezone.now()
-                sample.save(update_fields=["qc_verified_by", "qc_verified_by_name", "qc_verified_at", "updated_at"])
+                sample.qc_rejected_by, sample.qc_rejected_by_name, sample.qc_rejected_at, sample.qc_reject_reason = None, "", None, ""   # the latest decision stands
+                sample.save(update_fields=["qc_verified_by", "qc_verified_by_name", "qc_verified_at", "qc_rejected_by", "qc_rejected_by_name",
+                                           "qc_rejected_at", "qc_reject_reason", "updated_at"])
         return Response(SampleSerializer(sample).data)
 
 
@@ -505,21 +516,21 @@ class OrganismViewSet(viewsets.ModelViewSet):
         serializer.save()
 
 
-class BatchFitsView(APIView):
-    """Kinetic fits of a batch (read-only; produced by the fitting service)."""
-
-    permission_classes = [IsAuthenticated, requires(read="batch.view")]
-
-    def get(self, request, pk: int):
-        batch = get_object_or_404(Batch, pk=pk)
-        return Response({"batch_id": batch.id, "results": KineticFitSerializer(batch.fits.all(), many=True).data})
-
-
 def _batch_science(batch: Batch, points: list[science.Point]) -> dict:
     return {
         "kpis": science.batch_kpis(batch),
         "spec": science.spec_kpis(points, batch.target_temperature, batch.target_ph, science.do_min_for(batch.organism)),
     }
+
+
+class BatchLifecycleView(APIView):
+    """The stepper for one batch: where it is, what the next steps are, who may take them and what blocks them."""
+
+    permission_classes = [IsAuthenticated, requires(read="batch.view")]
+
+    def get(self, request, pk: int):
+        batch = get_object_or_404(Batch, pk=pk)
+        return Response({"batch_id": batch.id, "batch_code": batch.batch_code, **lifecycle.describe(batch, request.user)})
 
 
 class BatchKpiView(APIView):
@@ -555,7 +566,7 @@ def best_past_batch(batches, exclude_id=None):
     """The completed batch with the highest final titre among `batches` (same organism); None when there is none."""
     best = None
     for b in batches:
-        if b.status != BatchStatus.COMPLETED or b.id == exclude_id:
+        if b.status not in (BatchStatus.COMPLETED, BatchStatus.DOWNSTREAM, BatchStatus.RELEASED) or b.id == exclude_id:
             continue
         titre = science.batch_kpis(b).get("titre")
         if titre is not None and (best is None or titre > best["titre"]):

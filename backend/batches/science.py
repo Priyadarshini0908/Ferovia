@@ -83,7 +83,7 @@ def to_points(readings, samples=()) -> list[Point]:
 
 
 def batch_points(batch) -> list[Point]:
-    return to_points(batch.online_readings.all(), batch.samples.all())
+    return to_points(batch.online_readings.all(), batch.samples.filter(qc_rejected_at__isnull=True))   # a sample QC rejected is not data
 
 
 def _r(x: float | None, nd: int = 3) -> float | None:

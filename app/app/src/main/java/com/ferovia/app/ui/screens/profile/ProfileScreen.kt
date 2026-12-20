@@ -101,7 +101,6 @@ fun ProfileScreen(
             .padding(16.dp),
     ) {
         com.ferovia.app.ui.components.AppTopBar()
-        com.ferovia.app.ui.components.SectionBanner(com.ferovia.app.R.drawable.ill_profile, "profile_banner_image", height = 72.dp)
         if (uiState.refreshing) {
             androidx.compose.material3.LinearProgressIndicator(
                 color = TealPrimary, modifier = Modifier.fillMaxWidth().testTag("profile_loading_indicator"),
@@ -151,10 +150,8 @@ fun ProfileScreen(
             modifier = Modifier.fillMaxWidth().testTag("profile_summary_card"),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(16.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(session.fullName.ifBlank { session.email }, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("profile_name_text"))
-                    FeroviaRoleBadge(role = session.title, tag = "profile_role_badge")
-                }
+                // the role is shown once, in the header above (profile_role_text); the card only repeats nothing
+                Text(session.fullName.ifBlank { session.email }, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("profile_name_text"))
                 Text("Employee ID (set by an Admin): ${me?.employeeId?.ifBlank { "–" } ?: "–"}", color = TextSecondary, modifier = Modifier.testTag("profile_employee_id_text"))
                 Text("Joined: ${shortDate(me?.dateJoined, "–")}", color = TextSecondary, modifier = Modifier.testTag("profile_joined_text"))
                 Text("Last login: ${shortDate(me?.lastLogin, "Never")}", color = TextSecondary, modifier = Modifier.testTag("profile_last_login_text"))
