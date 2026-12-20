@@ -140,13 +140,17 @@ class _IdBadge extends StatelessWidget {
       tag: 'profile_id_badge',
       label: 'Digital ID badge',
       child: Row(children: [
+        // A real QR code must stay dark on white to be scannable. With no employee ID there is nothing to scan, so the placeholder takes the
+        // theme's own surface and border instead of a white block on a dark page.
         Container(
           width: 92,
           height: 92,
           padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+          decoration: id.isEmpty
+              ? BoxDecoration(color: fx.surfaceAlt, borderRadius: BorderRadius.circular(14), border: Border.all(color: fx.border, width: 1.5))
+              : BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
           child: id.isEmpty
-              ? const Center(child: Icon(Icons.qr_code_2, size: 48, color: Color(0xFFCBD5E1)))
+              ? Center(child: tagged('profile_qr_placeholder', Icon(Icons.qr_code_2, size: 44, color: fx.textMuted), label: 'No QR code yet'))
               : tagged('profile_qr_code', QrImageView(data: id, padding: EdgeInsets.zero, backgroundColor: Colors.white), label: 'QR code of employee ID $id'),
         ),
         const SizedBox(width: 16),

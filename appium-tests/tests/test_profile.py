@@ -101,9 +101,11 @@ def test_change_password_invalid(new_user, old, new, confirm, fragment):
 def _change_password(p, old, new):
     """Fill the three password fields, submit, and wait for the success message.
     If it does not come, fail with what the form actually holds (lengths only, never the values) and what the screen says."""
-    p.type(p.OLD, old)
-    p.type(p.NEW, new)
-    p.type(p.CONFIRM, new)
+    steps = []
+    for tag, value in ((p.OLD, old), (p.NEW, new), (p.CONFIRM, new)):
+        p.type(tag, value)
+        steps.append(f"{tag.split('_')[1]}: typed {len(value)}, field shows {len(p.wait_visible(tag).text)}")
+    typed_new = p.wait_visible(p.NEW).text
     p.hide_keyboard()
     p.tap(p.CHANGE_PW)
     try:
@@ -118,7 +120,7 @@ def _change_password(p, old, new):
             shown = p.wait_visible(p.ERROR, 3).text
         except Exception:
             shown = "no error banner"
-        raise AssertionError(f"password change did not succeed: field lengths old={length(p.OLD)} new={length(p.NEW)} (expected {len(new)}) "
+        raise AssertionError(f"password change did not succeed: after typing [{'; '.join(steps)}]; new field read back as {typed_new!r}; field lengths old={length(p.OLD)} new={length(p.NEW)} (expected {len(new)}) "
                              f"confirm={length(p.CONFIRM)} (expected {len(new)}); screen says: {shown!r}") from exc
 
 

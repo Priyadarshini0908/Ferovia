@@ -112,4 +112,4 @@ def test_alert_consistency(admin_app, api):
     nav.go("alerts")
     from pages.screens import AlertsPage
     AlertsPage(admin_app).wait_loaded()
-    assert nav.badge_count() == api.unread_count()
+    nav.wait_badge_matches(api.unread_count)   # equal once the app has synced (it asks every 5 s)

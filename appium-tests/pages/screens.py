@@ -1,5 +1,6 @@
 """Page objects for every screen. Locators come from docs/TEST_IDS.md (testTag == resource-id)."""
 import re
+import time
 
 from appium.webdriver.common.appiumby import AppiumBy
 from selenium.common.exceptions import TimeoutException
@@ -79,6 +80,19 @@ class NavBar(BasePage):
         inside = self.d.find_elements(AppiumBy.XPATH, f'//*[@resource-id="{self.TABS["alerts"]}"]//*[contains(@content-desc, " unread")]')
         found = re.search(r"(\d+) unread", inside[0].get_attribute("content-desc")) if inside else None
         return int(found.group(1)) if found else 0
+
+    def wait_badge_matches(self, expected, timeout=40):
+        """Wait until the unread number in the tab equals expected() (a callable, read again on every look).
+        The app learns of new server alerts by asking for a sync token every 5 s while a screen is open, so on a busy CI emulator
+        the badge trails the server by a few seconds. This waits for that convergence; it does not retry the test. Returns the badge."""
+        deadline = time.time() + timeout
+        seen = (None, None)
+        while time.time() < deadline:
+            seen = (self.badge_count(), expected())
+            if seen[0] == seen[1]:
+                return seen[0]
+            time.sleep(1)
+        raise AssertionError(f"the badge did not catch up with the server within {timeout} s: badge {seen[0]}, server {seen[1]}")
 
 
 class DashboardPage(BasePage):
@@ -251,7 +265,7 @@ class TwinPage(BasePage):
             tag = f"twin_{k}_input"
             for _ in range(3):   # a value typed into a Compose field is occasionally not taken (the run then used the old one): read it back
                 self.type(tag, str(v))
-                if self._same(self.wait_visible(tag).text, v):
+                if self._same(self.text(tag), v):   # text() re-finds the field when Compose recomposes it between finding and reading
                     break
         self.hide_keyboard()
 

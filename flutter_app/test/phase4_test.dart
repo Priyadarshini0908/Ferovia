@@ -51,8 +51,8 @@ void main() {
     testWidgets('header: initials avatar, name, role badge, department, employee ID with a QR code', (t) async {
       final be = FakeBackend();
       await openProfile(t, be);
-      expect(find.text('EI'), findsOneWidget);
-      expect(find.text('Eng Ineer'), findsWidgets);
+      expect(find.text('TW'), findsOneWidget);
+      expect(find.text('Tomas Weber'), findsWidgets);
       expect(find.text('QC Analyst'), findsWidgets);
       expect(find.text('Quality'), findsOneWidget);
       expect(find.text('EMP-0042'), findsOneWidget);
@@ -258,7 +258,7 @@ void main() {
     testWidgets('lists the employees with their roles', (t) async {
       final be = FakeBackend();
       await openSettings(t, be);
-      expect(find.text('Op Erator'), findsOneWidget);
+      expect(find.text('Daniel Okafor'), findsOneWidget);
       expect(find.text('Process Operator'), findsWidgets);
       await close(t);
     });
@@ -276,11 +276,11 @@ void main() {
       await t.tap(byTag('settings_new_save_btn'));
       await t.pumpAndSettle();
       expect(find.text('Enter a valid email address.'), findsOneWidget);
-      await t.enterText(byTag('settings_new_email_input'), 'op@example.com');
+      await t.enterText(byTag('settings_new_email_input'), 'operator@ferovia.local');
       await t.tap(byTag('settings_new_save_btn'));
       await t.pumpAndSettle();
       expect(byTag('settings_new_error'), findsOneWidget); // duplicate email from the server
-      await t.enterText(byTag('settings_new_email_input'), 'new@example.com');
+      await t.enterText(byTag('settings_new_email_input'), 'new.colleague@ferovia.local');
       await t.tap(byTag('settings_new_save_btn'));
       await t.pumpAndSettle();
       expect(find.text('Tmp-Pass-123'), findsOneWidget);
@@ -289,7 +289,7 @@ void main() {
       expect(find.text('Tmp-Pass-123'), findsNothing); // shown once, then gone
       expect(find.text('New Person'), findsOneWidget);
       final post = be.where((r) => r.method == 'POST' && r.url.path.endsWith('/auth/users/')).last;
-      expect(jsonDecode(post.body)['email'], 'new@example.com');
+      expect(jsonDecode(post.body)['email'], 'new.colleague@ferovia.local');
       await close(t);
     });
 
