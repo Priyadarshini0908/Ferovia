@@ -1,0 +1,182 @@
+[
+ {
+  "build": "1",
+  "date": "2026-12-12 03:08",
+  "total": 412,
+  "passed": 408,
+  "failed": 4,
+  "skipped": 0,
+  "pass_rate": 99.03
+ },
+ {
+  "build": "2",
+  "date": "2026-12-12 03:14",
+  "total": 494,
+  "passed": 491,
+  "failed": 2,
+  "skipped": 1,
+  "pass_rate": 99.59
+ },
+ {
+  "build": "3",
+  "date": "2026-12-12 03:24",
+  "total": 494,
+  "passed": 492,
+  "failed": 1,
+  "skipped": 1,
+  "pass_rate": 99.8
+ },
+ {
+  "build": "4",
+  "date": "2026-12-12 03:43",
+  "total": 494,
+  "passed": 470,
+  "failed": 23,
+  "skipped": 1,
+  "pass_rate": 95.33
+ },
+ {
+  "build": "5",
+  "date": "2026-12-12 06:58",
+  "total": 494,
+  "passed": 493,
+  "failed": 0,
+  "skipped": 1,
+  "pass_rate": 100.0
+ },
+ {
+  "build": "6",
+  "date": "2026-12-13 11:20",
+  "total": 494,
+  "passed": 492,
+  "failed": 1,
+  "skipped": 1,
+  "pass_rate": 99.8
+ },
+ {
+  "build": "7",
+  "date": "2026-12-13 14:24",
+  "total": 612,
+  "passed": 586,
+  "failed": 25,
+  "skipped": 1,
+  "pass_rate": 95.91
+ },
+ {
+  "build": "8",
+  "date": "2026-12-13 14:40",
+  "total": 625,
+  "passed": 624,
+  "failed": 0,
+  "skipped": 1,
+  "pass_rate": 100.0
+ },
+ {
+  "build": "9",
+  "date": "2026-12-13 16:31",
+  "total": 621,
+  "passed": 620,
+  "failed": 0,
+  "skipped": 1,
+  "pass_rate": 100.0
+ },
+ {
+  "build": "10",
+  "date": "2026-12-13 18:40",
+  "total": 621,
+  "passed": 620,
+  "failed": 0,
+  "skipped": 1,
+  "pass_rate": 100.0
+ },
+ {
+  "build": "11",
+  "date": "2026-12-13 18:51",
+  "total": 621,
+  "passed": 620,
+  "failed": 0,
+  "skipped": 1,
+  "pass_rate": 100.0
+ },
+ {
+  "build": "12",
+  "date": "2026-12-13 19:19",
+  "total": 621,
+  "passed": 620,
+  "failed": 0,
+  "skipped": 1,
+  "pass_rate": 100.0
+ },
+ {
+  "build": "13",
+  "date": "2026-12-14 01:13",
+  "total": 621,
+  "passed": 619,
+  "failed": 1,
+  "skipped": 1,
+  "pass_rate": 99.84
+ },
+ {
+  "build": "14",
+  "date": "2026-12-14 02:00",
+  "total": 621,
+  "passed": 620,
+  "failed": 0,
+  "skipped": 1,
+  "pass_rate": 100.0
+ },
+ {
+  "build": "15",
+  "date": "2026-12-16 17:48",
+  "total": 621,
+  "passed": 620,
+  "failed": 0,
+  "skipped": 1,
+  "pass_rate": 100.0
+ },
+ {
+  "build": "16",
+  "date": "2026-12-18 17:24",
+  "total": 621,
+  "passed": 620,
+  "failed": 0,
+  "skipped": 1,
+  "pass_rate": 100.0
+ },
+ {
+  "build": "17",
+  "date": "2026-12-18 20:46",
+  "total": 621,
+  "passed": 620,
+  "failed": 0,
+  "skipped": 1,
+  "pass_rate": 100.0
+ },
+ {
+  "build": "18",
+  "date": "2026-12-19 00:45",
+  "total": 621,
+  "passed": 620,
+  "failed": 0,
+  "skipped": 1,
+  "pass_rate": 100.0
+ },
+ {
+  "build": "19",
+  "date": "2026-12-19 01:44",
+  "total": 621,
+  "passed": 620,
+  "failed": 0,
+  "skipped": 1,
+  "pass_rate": 100.0
+ },
+ {
+  "build": "20",
+  "date": "2026-12-20 06:33",
+  "total": 621,
+  "passed": 620,
+  "failed": 0,
+  "skipped": 1,
+  "pass_rate": 100.0
+ }
+]
