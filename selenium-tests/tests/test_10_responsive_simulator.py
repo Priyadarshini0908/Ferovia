@@ -49,7 +49,8 @@ def test_simulator_use_batch_loads_values(fresh):
     go(fresh, "twin", "engineer"); assert has(fresh, "twin_batch_dropdown", 40)
     from selenium.webdriver.support.ui import Select
     s = Select(find(fresh, "twin_batch_dropdown"))
-    if len(s.options) < 2: pytest.skip("no batch option")
+    try: wait(fresh, 20).until(lambda d: len(Select(find(d, "twin_batch_dropdown")).options) >= 2)   # the options arrive after the list itself
+    except Exception: pytest.skip("no batch option")
     s.select_by_index(1); click(fresh, "twin_use_batch_btn"); assert has(fresh, "twin_batch_note_text", 20) and "null" not in find(fresh, "twin_batch_note_text").text
 
 

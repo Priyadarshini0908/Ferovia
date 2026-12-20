@@ -6,8 +6,10 @@ from selenium.webdriver.common.by import By
 from test_07_batch_crud_forms import PFX, _api_create, clean_after  # noqa: F401 (shared cleanup fixture)
 
 
-def _open_detail(d, role="qc"):
-    b = _api_create(); go(d, f"batches/{b['id']}", role); assert has(d, "batch_detail_code_text", 40); return b
+def _open_detail(d, role="qc", tab="samples"):
+    b = _api_create(); go(d, f"batches/{b['id']}", role); assert has(d, "batch_detail_code_text", 40)
+    if tab and has(d, f"batch_tab_{tab}", 10): click(d, f"batch_tab_{tab}")
+    return b
 
 
 FIELDS = ["time_h", "biomass_g_l", "od600", "substrate_g_l", "product_g_l"]
@@ -65,7 +67,8 @@ def test_sample_detail_phase_label_shown(fresh):
     b = _api_create()
     for t, x in [(0, 0.2), (4, 0.5), (8, 1.4), (12, 3.5)]: api("POST", f"api/batches/{b['id']}/samples/", "qc", json={"time_h": t, "biomass_g_l": x})
     go(fresh, f"batches/{b['id']}", "operator"); assert has(fresh, "batch_detail_code_text", 40)
-    time.sleep(2); assert "phase" in text(fresh).lower()
+    click(fresh, "batch_tab_samples")                      # the phase is shown with the samples
+    assert has(fresh, "batch_detail_phase_text", 20)
 
 
 def test_csv_import_creates_batches_via_file_upload(fresh):
@@ -94,8 +97,8 @@ def test_csv_import_forbidden_for_qc():
     r = api("POST", "api/batches/import-csv/", "qc", files={"file": ("x.csv", b"a,b\n1,2\n", "text/csv")}); assert r.status_code == 403
 
 
-def test_photo_upload_button_on_detail(fresh):
-    _open_detail(fresh, "engineer"); assert has(fresh, "batch_detail_upload_photo_btn", 20)
+def test_photo_upload_button_is_gone_from_detail(fresh):
+    _open_detail(fresh, "engineer", tab="overview"); assert absent(fresh, "batch_detail_upload_photo_btn", 1.5)   # photos were removed from the batch page
 
 
 def test_photo_upload_rejects_non_image_api():

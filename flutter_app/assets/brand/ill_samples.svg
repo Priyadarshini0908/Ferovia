@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="330" viewBox="0 0 460 330" fill="none"><defs><linearGradient id="s1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14B8A6" stop-opacity=".45"/><stop offset="1" stop-color="#14B8A6" stop-opacity=".12"/></linearGradient><linearGradient id="s2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F59E0B" stop-opacity=".45"/><stop offset="1" stop-color="#F59E0B" stop-opacity=".12"/></linearGradient><linearGradient id="s3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A78BFA" stop-opacity=".45"/><stop offset="1" stop-color="#A78BFA" stop-opacity=".12"/></linearGradient></defs><g stroke="#94A3B8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+ <circle cx="228" cy="164" r="126" fill="#14B8A6" opacity=".07" stroke="none"/>
+ <!-- rack -->
+ <path d="M116 244 h228 a12 12 0 0 1 12 12 v10 a12 12 0 0 1-12 12 h-228 a12 12 0 0 1-12-12 v-10 a12 12 0 0 1 12-12z"
+       fill="#94A3B8" fill-opacity=".10"/>
+ <!-- vial 1 -->
+ <path d="M146 78 h44 v148 a22 22 0 0 1-44 0z"/>
+ <path d="M146 150 v76 a22 22 0 0 0 44 0 v-76z" fill="url(#s1)" stroke="none"/>
+ <path d="M146 150 h44" stroke="#14B8A6" stroke-width="2.4"/>
+ <path d="M138 78 h60" stroke-width="3"/>
+ <path d="M196 170 h10 M196 194 h10 M196 146 h14" stroke-width="2" opacity=".6"/>
+ <!-- vial 2 -->
+ <path d="M216 78 h44 v148 a22 22 0 0 1-44 0z"/>
+ <path d="M216 128 v98 a22 22 0 0 0 44 0 v-98z" fill="url(#s2)" stroke="none"/>
+ <path d="M216 128 h44" stroke="#F59E0B" stroke-width="2.4"/>
+ <path d="M208 78 h60" stroke-width="3"/>
+ <!-- vial 3 -->
+ <path d="M286 78 h44 v148 a22 22 0 0 1-44 0z"/>
+ <path d="M286 176 v50 a22 22 0 0 0 44 0 v-50z" fill="url(#s3)" stroke="none"/>
+ <path d="M286 176 h44" stroke="#A78BFA" stroke-width="2.4"/>
+ <path d="M278 78 h60" stroke-width="3"/>
+ <!-- pipette -->
+ <path d="M372 44 h26 v68 l-13 22 -13-22z" fill="#22D3EE" fill-opacity=".14"/>
+ <path d="M376 60 h18 M376 76 h18" stroke-width="2" opacity=".6"/>
+ <path d="M385 148 c0 0-11 14-11 21a11 11 0 0 0 22 0c0-7-11-21-11-21z" fill="#22D3EE" fill-opacity=".35" stroke="#22D3EE" stroke-width="2.2"/>
+ <!-- verified badge -->
+ <circle cx="86" cy="196" r="26" fill="#14B8A6" fill-opacity=".16" stroke="#14B8A6" stroke-width="2.6"/>
+ <path d="M74 196 l9 9 16-18" stroke="#14B8A6" stroke-width="4"/>
+ </g></svg>

@@ -190,3 +190,17 @@ def test_seed_demo_records_upstream_for_the_demo_batches_and_leaves_the_planned_
     assert len(gaps) == 4 and any("sterilisation" in g for g in gaps) and any("seed train" in g for g in gaps)
     from batches.upstream import MediaComponent
     assert MediaComponent.objects.filter(media__batch=started).count() == 3          # replaced, not multiplied by the second run
+
+
+@pytest.mark.django_db
+def test_seed_demo_never_writes_upstream_records_for_batches_people_created(monkeypatch):
+    """seed_demo runs on every deploy: a user's own batch (planned or running) must not get demo records."""
+    from django.core.management import call_command
+    for var in ("SEED_ADMIN_PASSWORD", "SEED_OPERATOR_PASSWORD", "SEED_VIEWER_PASSWORD"):
+        monkeypatch.setenv(var, "Seed#Password123")
+    call_command("seed_demo")
+    mine = Batch.objects.create(batch_code="USER-OWN-1", name="mine", organism="Saccharomyces cerevisiae", status="planned", volume_liters=5)
+    started = Batch.objects.create(batch_code="USER-OWN-2", name="mine too", organism="Saccharomyces cerevisiae", status="active", volume_liters=5)
+    call_command("seed_demo")
+    for b in (mine, started):
+        assert not hasattr(b, "media") and not b.calibrations.exists() and not hasattr(b, "strain_ref"), b.batch_code

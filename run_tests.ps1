@@ -145,7 +145,8 @@ function Run-Selenium {
     if (Test-Path $tokens) { Remove-Item $tokens -Confirm:$false }
     Step "Python Selenium suite against the local copy (about 10 minutes)"
     Push-Location $dir
-    try { & $py -m pytest -n 4 --reruns 1 --reruns-delay 3 -p no:cacheprovider --junitxml="$out\junit.xml"; $script:ExitCode = $LASTEXITCODE }
+    $extra = @($env:SELENIUM_ARGS -split " " | Where-Object { $_ })   # optional: SELENIUM_ARGS="tests/test_11_lifecycle_ui.py" runs just those files
+    try { & $py -m pytest -n 4 --reruns 1 --reruns-delay 3 -p no:cacheprovider --junitxml="$out\junit.xml" @extra; $script:ExitCode = $LASTEXITCODE }
     finally { Pop-Location }
     & $BackendPy $Excel junit "$out\junit.xml" "$out\Selenium_Test_Report.xlsx" "Selenium (Python)" "http://127.0.0.1:5500/ (local copy)"
     Show-Report "$out\Selenium_Test_Report.xlsx"

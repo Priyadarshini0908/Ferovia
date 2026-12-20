@@ -25,7 +25,7 @@ def test_email_field_type(fresh):
 
 
 def test_login_title_text(fresh):
-    go(fresh, "login"); assert find(fresh, "login_title_text").text == "Ferovia"
+    go(fresh, "login"); assert find(fresh, "login_title_text").text.lower() == "ferovia"   # shown as FEROVIA, the brand wordmark
 
 
 def test_login_has_no_register_link(fresh):

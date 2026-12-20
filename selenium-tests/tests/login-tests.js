@@ -211,7 +211,7 @@ describe("Ferovia web: login-tests.js", function () {
         assert.strictEqual(got, want); return got;
       });
     }
-    const texts = [["login_title_text", "Ferovia"], ["login_subtitle_text", "FermentIQ Bioprocess Monitor"], ["login_submit_btn", "Sign In"]];
+    const texts = [["login_title_text", "FEROVIA"], ["login_subtitle_text", "MONITOR. PREDICT. VERIFY."], ["login_submit_btn", "Sign In"]];   // the wordmark and the tagline are shown in capitals
     for (const [tid, want] of texts) {
       tc(id("LOGIN_UI"), "Login UI", `${tid} reads "${want}"`, "Read the text", want, async () => {
         await loggedOut(); const got = (await text(tid)).trim(); assert.strictEqual(got, want); return got;
@@ -371,27 +371,28 @@ describe("Ferovia web: login-tests.js", function () {
 
   describe("Roles", () => {
     const planner = (r) => r === "admin" || r === "engineer";
-    const TABS = [["nav_dashboard_tab", () => true], ["nav_batches_tab", () => true], ["nav_digital_twin_tab", planner],
-      ["nav_afie_tab", planner], ["nav_alerts_tab", () => true], ["nav_profile_tab", () => true]];
+    const TABS = [["nav_dashboard_tab", () => true], ["nav_batches_tab", () => true], ["nav_digital_twin_tab", () => false],
+      ["nav_afie_tab", () => false], ["nav_alerts_tab", () => true], ["nav_profile_tab", () => true]];   // Simulator and AFIE live in the Analysis tab of a batch now
     const ROUTES = [
       ["dashboard", () => "dashboard_title_text"], ["batches", () => "batches_title_text"], ["alerts", () => "alerts_title_text"],
       ["profile", () => "profile_title_text"],
       ["twin", (r) => (planner(r) ? "twin_title_text" : "dashboard_title_text")],
       ["afie", (r) => (planner(r) ? "afie_title_text" : "dashboard_title_text")],
-      ["settings", (r) => (planner(r) ? "settings_title_text" : "profile_title_text")],
+      ["settings", () => "profile_title_text"],   // Users and employees are a section of Settings now; the old link lands there
       ["organisms", (r) => (planner(r) ? "organisms_title_text" : "profile_title_text")],
       ["roles", (r) => (r === "admin" ? "roles_title_text" : "profile_title_text")],
       ["batches/new", (r) => (planner(r) ? "batch_form_title_text" : "batches_title_text")],
       ["set-password", () => "dashboard_title_text"], ["no-such-page", () => "dashboard_title_text"],
     ];
     const DETAIL = [ // control, who sees it
-      ["batch_detail_edit_btn", ["admin", "engineer"]], ["batch_detail_upload_photo_btn", ["admin", "engineer"]],
+      ["batch_detail_edit_btn", ["admin", "engineer"]], ["batch_tab_analysis", ["admin", "engineer"]],
       ["batch_detail_delete_btn", ["admin"]], ["batch_detail_complete_btn", ["admin", "engineer"]],
       ["batch_detail_sample_form", ["admin", "qc"]], ["batch_detail_report_btn", ["admin", "engineer", "qc"]],
-      ["batch_detail_simulate_btn", ["admin", "engineer"]], ["batch_detail_pause_btn", ["admin", "operator"]],
+      ["batch_tab_report", ["admin", "engineer", "qc"]], ["batch_detail_pause_btn", ["admin", "operator"]],
       ["batch_detail_abort_btn", ["admin", "operator"]], ["batch_detail_reading_form", ["admin", "operator"]],
       ["batch_detail_sample_0_verify_btn", ["qc"]], ["batch_detail_sample_0_delete_btn", ["admin"]],
     ];
+    const DETAIL_TAB = { batch_detail_sample_form: "samples", batch_detail_report_btn: "report", batch_detail_reading_form: "readings", batch_detail_sample_0_verify_btn: "samples", batch_detail_sample_0_delete_btn: "samples" };
     const shown = (want) => (want ? "Shown" : "Hidden");
     for (const role of ROLES) {
       for (const [tab, may] of TABS) {
@@ -419,14 +420,25 @@ describe("Ferovia web: login-tests.js", function () {
           assert.strictEqual(await present(tid), want);
         });
       }
-      tc(id("ROLE_UI"), "Roles", `${role}: settings gear is ${shown(planner(role)).toLowerCase()}`, "Open the profile", shown(planner(role)), async () => {
+      tc(id("ROLE_UI"), "Roles", `${role}: the Organism presets section is ${shown(planner(role)).toLowerCase()} in Settings`, "Open Settings", shown(planner(role)), async () => {
         await signedIn(role, "profile"); await seen("profile_summary_card", 20000);
-        assert.strictEqual(await present("settings_gear_btn"), planner(role));
+        if (planner(role)) await seen("profile_organisms_btn", 20000);
+        assert.strictEqual(await present("profile_organisms_btn"), planner(role));
+        assert.strictEqual(await present("settings_organisms_title_text"), planner(role));
       });
-      tc(id("ROLE_UI"), "Roles", `${role}: user management is ${shown(role === "admin").toLowerCase()} in settings`, "Open #/settings", shown(role === "admin"), async () => {
-        await signedIn(role, "settings");
+      tc(id("ROLE_UI"), "Roles", `${role}: Users and employees and Roles and permissions are ${shown(role === "admin").toLowerCase()} in Settings`, "Open Settings", shown(role === "admin"), async () => {
+        await signedIn(role, "profile");
         await seen(planner(role) ? "profile_organisms_btn" : "profile_summary_card", 20000);
         assert.strictEqual(await present("profile_admin_users_card"), role === "admin");
+        assert.strictEqual(await present("profile_roles_btn"), role === "admin");
+      });
+      tc(id("ROLE_UI"), "Roles", `${role}: Settings reads My account first, then the sections, then About`, "Open Settings", "Sections in order", async () => {
+        await signedIn(role, "profile"); await seen("profile_summary_card", 20000);
+        await seen("settings_about_title_text", 20000);
+        const want = ["settings_my_account_title_text", ...(role === "admin" ? ["settings_users_title_text", "settings_roles_title_text"] : []), ...(planner(role) ? ["settings_organisms_title_text"] : []), "settings_about_title_text"];
+        const ys = await js("return arguments[0].map((t) => { const e = document.querySelector('[data-testid=\"' + t + '\"]'); return e ? e.getBoundingClientRect().top + window.scrollY : null; })", want);
+        assert.ok(ys.every((y) => y !== null), `missing section: ${want[ys.indexOf(null)]}`);
+        assert.deepStrictEqual([...ys].sort((a, b) => a - b), ys, `sections out of order: ${want.join(", ")}`);
       });
       tc(id("ROLE_UI"), "Roles", `${role}: profile badge and permission chips`, "Open the profile", `Badge ${BADGE[role]} and the permission chip grid`, async () => {
         await signedIn(role, "profile");
@@ -455,7 +467,9 @@ describe("Ferovia web: login-tests.js", function () {
         tc(id("ROLE_BATCH"), "Roles", `${role}: ${tid} is ${shown(want).toLowerCase()} on an active batch`, "Open a batch detail page", shown(want), async () => {
           assert.ok(batchId, "no test batch");
           await signedIn(role, `batches/${batchId}`);
-          await seen("batch_detail_samples_table", 20000); await idle(); await sleep(150);
+          await seen("batch_detail_code_text", 20000);
+          if (DETAIL_TAB[tid] && (await present(`batch_tab_${DETAIL_TAB[tid]}`))) { await click(`batch_tab_${DETAIL_TAB[tid]}`); await seen(`batch_tab_${DETAIL_TAB[tid]}_panel`, 20000); }
+          await idle(); await sleep(150);
           assert.strictEqual(await present(tid), want);
         }, { localOnly: true });
       }
@@ -463,13 +477,53 @@ describe("Ferovia web: login-tests.js", function () {
   });
 
   const PAGES = [["dashboard", "nav_dashboard_tab", "dashboard_title_text"], ["batches", "nav_batches_tab", "batches_title_text"],
-    ["twin", "nav_digital_twin_tab", "twin_title_text"], ["afie", "nav_afie_tab", "afie_title_text"],
     ["alerts", "nav_alerts_tab", "alerts_title_text"], ["profile", "nav_profile_tab", "profile_title_text"]];
+
+  // Simulator and AFIE live in the Analysis tab of a batch: Home > Batches > open a batch > Analysis.
+  async function gotoAnalysis(role, vp = "desktop") {
+    await size(vp); await signedIn(role, `batches/${batchId}`); await seen("batch_detail_code_text", 20000);
+    await click("batch_tab_analysis"); await seen("twin_title_text", 20000); await idle();
+  }
+
+  describe("Analysis tab (Simulator, AFIE, AI advice)", () => {
+    for (const role of ROLES) {
+      const may = role === "admin" || role === "engineer";
+      tc(id("ANALYSIS"), "Analysis", `${role}: the Analysis tab is ${may ? "shown" : "hidden"} on a batch`, "Open a batch", may ? "Shown" : "Hidden", async () => {
+        assert.ok(batchId, "no test batch");
+        await size("desktop"); await signedIn(role, `batches/${batchId}`); await seen("batch_detail_code_text", 20000);
+        assert.strictEqual(await present("batch_tab_analysis"), may);
+      });
+      if (!may) continue;
+      tc(id("ANALYSIS"), "Analysis", `${role}: path Home > Batches > batch > Analysis opens the Simulator and AFIE`, "Click Batches, the first batch card, the Analysis tab", "Simulator and AFIE forms", async () => {
+        await size("desktop"); await signedIn(role, "dashboard"); await click("nav_batches_tab"); await seen("batches_title_text", 20000);
+        await js("location.hash = arguments[0]", `#/batches/${batchId}`); await seen("batch_detail_code_text", 20000);
+        await click("batch_tab_analysis"); await seen("twin_run_btn", 20000); await seen("afie_evaluate_btn"); await seen("afie_ai_btn"); await seen("analysis_ml_btn");
+      });
+      tc(id("ANALYSIS"), "Analysis", `${role}: AFIE is filled in from the batch and Evaluate shows an overall result`, "Open Analysis, press Evaluate", "Overall status and findings", async () => {
+        await gotoAnalysis(role);
+        assert.ok((await (await seen("afie_organism_input")).getAttribute("value")).length > 3, "organism was not filled in from the batch");
+        await click("afie_evaluate_btn"); const t = await text("afie_overall_text"); assert.ok(/Overall:/.test(t), t);
+      });
+      tc(id("ANALYSIS"), "Analysis", `${role}: AI recommendation returns a source and a summary`, "Open Analysis, press Get AI recommendation", "Source and summary", async () => {
+        await gotoAnalysis(role);
+        await click("afie_ai_btn"); assert.ok((await text("afie_ai_source_text")).startsWith("Source:")); await seen("afie_ai_summary_text");
+      });
+      tc(id("ANALYSIS"), "Analysis", `${role}: the Simulator is pointed at this batch and Run draws the chart`, "Open Analysis, press Run simulation", "Chart and KPI cards", async () => {
+        await gotoAnalysis(role);
+        await until(async () => (await js("return document.getElementById('tw_batch') && document.getElementById('tw_batch').value")) === String(batchId), "simulator batch", 20000);
+        await click("twin_run_btn"); await seen("twin_chart_title_text", 30000); await seen("twin_final_x_card");
+      });
+      tc(id("ANALYSIS"), "Analysis", `${role}: ML prediction answers (a prediction, or a plain reason why not)`, "Open Analysis, press Predict with ML", "Result or error banner", async () => {
+        await gotoAnalysis(role);
+        await click("analysis_ml_btn");
+        await until(async () => (await present("analysis_ml_titre_text")) || (await present("analysis_ml_error_banner")), "ML answer", 30000);
+      });
+    }
+  });
 
   describe("Navigation", () => {
     for (const role of ROLES) {
       for (const [route, tab, title] of PAGES) {
-        if ((route === "twin" || route === "afie") && (role === "operator" || role === "qc")) continue;
         tc(id("NAV"), "Navigation", `${role}: tab ${route}`, `Click ${tab}`, `#/${route} with its title`, async () => {
           await size("desktop"); await signedIn(role, route === "dashboard" ? "profile" : "dashboard"); await click(tab);
           await seen(title, 20000); assert.strictEqual(await hash(), `#/${route}`);
@@ -515,9 +569,10 @@ describe("Ferovia web: login-tests.js", function () {
 
   describe("UI checks", () => {
     async function open(vp, route, title) {
+      if (route === "analysis") return gotoAnalysis("admin", vp);
       await size(vp); await signedIn("admin", route); await seen(title, 20000); await idle();
     }
-    for (const [route, , title] of PAGES) {
+    for (const [route, , title] of [...PAGES, ["analysis", null, "twin_title_text"]]) {
       for (const vp of Object.keys(VIEWPORTS)) {
         tc(id("UI"), "UI checks", `${route}: title visible (${vp})`, `Open #/${route}`, "Title displayed", async () => { await open(vp, route, title); });
         tc(id("UI"), "UI checks", `${route}: no horizontal scrolling (${vp})`, `Open #/${route}`, "Page is not wider than the window", async () => {
@@ -545,7 +600,9 @@ describe("Ferovia web: login-tests.js", function () {
       tc(id("UI"), "UI checks", `${route}: no errors in the browser console`, "Read the console log", "No severe entries", async () => {
         await size("desktop"); await signedIn("admin", "profile");
         await driver.manage().logs().get(logging.Type.BROWSER);
-        await js("location.hash = arguments[0]", `#/${route}`); await seen(title, 20000); await idle(); await sleep(300);
+        if (route === "analysis") await gotoAnalysis("admin");
+        else { await js("location.hash = arguments[0]", `#/${route}`); await seen(title, 20000); await idle(); }
+        await sleep(300);
         const severe = (await driver.manage().logs().get(logging.Type.BROWSER)).filter((e) => e.level.name === "SEVERE").map((e) => e.message);
         assert.strictEqual(severe.join(" | ").slice(0, 300), "");
       });

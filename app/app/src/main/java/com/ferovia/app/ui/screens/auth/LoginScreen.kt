@@ -73,7 +73,7 @@ fun LoginScreen(
             modifier = Modifier.testTag("login_title_text"),
         )
         Text(
-            text = "FermentIQ Bioprocess Monitor",
+            text = "Monitor. Predict. Verify.",
             style = MaterialTheme.typography.bodyMedium,
             color = TextSecondary,
             modifier = Modifier.testTag("login_subtitle_text"),

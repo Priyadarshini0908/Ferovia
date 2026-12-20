@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="330" viewBox="0 0 460 330" fill="none"><defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F59E0B" stop-opacity=".35"/><stop offset="1" stop-color="#F59E0B" stop-opacity=".05"/></linearGradient></defs><g stroke="#94A3B8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+ <circle cx="230" cy="160" r="122" fill="#F59E0B" opacity=".09" stroke="none"/>
+ <!-- stacked cards -->
+ <rect x="112" y="214" width="236" height="52" rx="16" fill="#fff" fill-opacity=".55" opacity=".5"/>
+ <rect x="128" y="228" width="204" height="52" rx="16" fill="#fff" fill-opacity=".7" opacity=".75"/>
+ <!-- bell -->
+ <path d="M230 60 a62 62 0 0 1 62 62 v36 l20 30 h-164 l20-30 v-36 a62 62 0 0 1 62-62z" fill="url(#ag)"/>
+ <path d="M230 44 v16" stroke-width="3"/>
+ <path d="M208 188 a22 22 0 0 0 44 0" stroke-width="3"/>
+ <!-- clapper detail -->
+ <path d="M230 106 v38" stroke="#F59E0B" stroke-width="4"/>
+ <circle cx="230" cy="162" r="5" fill="#F59E0B" stroke="none"/>
+ <!-- ring waves -->
+ <path d="M126 96 a56 56 0 0 1 20-34" stroke="#F59E0B" stroke-width="3" opacity=".8"/>
+ <path d="M98 104 a86 86 0 0 1 32-54" stroke="#F59E0B" stroke-width="2.6" opacity=".45"/>
+ <path d="M334 96 a56 56 0 0 0-20-34" stroke="#F59E0B" stroke-width="3" opacity=".8"/>
+ <path d="M362 104 a86 86 0 0 0-32-54" stroke="#F59E0B" stroke-width="2.6" opacity=".45"/>
+ <!-- card rows -->
+ <circle cx="156" cy="254" r="9" stroke="#FB7185" stroke-width="2.6"/>
+ <path d="M156 249 v6" stroke="#FB7185" stroke-width="2.4"/>
+ <path d="M180 248 h92" stroke-width="2.6"/>
+ <path d="M180 262 h58" opacity=".55" stroke-width="2.4"/>
+ <!-- hysteresis mini chart -->
+ <path d="M60 196 h26 l12-26 14 44 12-30 10 16 h22" stroke="#14B8A6" stroke-width="2.6"/>
+ <path d="M60 180 h96" stroke="#14B8A6" stroke-width="1.8" stroke-dasharray="6 6" opacity=".6"/>
+ </g></svg>

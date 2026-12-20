@@ -65,6 +65,14 @@ class FeroviaApp extends StatelessWidget {
   }
 }
 
+class _SplashName extends StatelessWidget {
+  const _SplashName();
+  @override
+  Widget build(BuildContext context) => tagged('splash_title_text',
+      Text('FEROVIA', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, letterSpacing: 28 * 0.12, color: context.fx.dark ? Colors.white : brandNavy)),
+      label: 'Ferovia');
+}
+
 class _Root extends StatelessWidget {
   final Duration syncInterval;
   const _Root({required this.syncInterval});
@@ -75,7 +83,10 @@ class _Root extends StatelessWidget {
     final Widget child;
     switch (auth.status) {
       case AuthStatus.unknown:
-        child = const Scaffold(key: ValueKey('splash'), body: Center(child: FeroviaLogo(height: 120)));
+        child = const Scaffold(
+          key: ValueKey('splash'),
+          body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [FeroviaLogo(height: 120), SizedBox(height: 16), _SplashName(), SizedBox(height: 10), Tagline(tag: 'splash_tagline_text')])),
+        );
       case AuthStatus.signedOut:
         child = const LoginScreen(key: ValueKey('login'));
       case AuthStatus.signedIn:

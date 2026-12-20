@@ -372,9 +372,12 @@ class Command(BaseCommand):
 
         golden = {b.organism.lower(): b for b in Batch.objects.filter(is_golden=True).order_by("id")}
         done = 0
+        # ONLY the demo batches: this runs on every deploy, and batches people created (and the records an operator typed in) must never be
+        # touched or overwritten with demo values.
+        demo_codes = {d["batch_code"] for d in SAMPLE_BATCHES}
         for n, batch in enumerate(Batch.objects.order_by("id")):
             spec = self.UPSTREAM.get((batch.organism or "").lower())
-            if spec is None:
+            if spec is None or not (batch.is_golden or batch.batch_code in demo_codes):
                 continue
             medium, comps, bank, od, (temp, hold) = spec
             started = batch.started_at or now

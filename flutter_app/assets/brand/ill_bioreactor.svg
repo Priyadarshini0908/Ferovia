@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="330" viewBox="0 0 460 330" fill="none"><defs><linearGradient id="brl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22D3EE" stop-opacity=".55"/><stop offset="1" stop-color="#14B8A6" stop-opacity=".22"/></linearGradient><linearGradient id="brg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14B8A6" stop-opacity=".10"/><stop offset="1" stop-color="#14B8A6" stop-opacity=".02"/></linearGradient></defs><g stroke="#94A3B8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+ <circle cx="230" cy="165" r="128" fill="#14B8A6" opacity=".07" stroke="none"/>
+ <!-- support legs -->
+ <path d="M168 268 l-10 26 M292 268 l10 26"/>
+ <!-- vessel -->
+ <path d="M156 92 h148 a16 16 0 0 1 16 16 v126 a34 34 0 0 1-34 34 h-112 a34 34 0 0 1-34-34 v-126 a16 16 0 0 1 16-16z" fill="url(#brg)"/>
+ <!-- liquid -->
+ <path d="M140 160 c20-10 36 8 58 0 c22-8 36 10 58 2 c22-8 40 6 64-2 v74 a34 34 0 0 1-34 34 h-112 a34 34 0 0 1-34-34z"
+       fill="url(#brl)" stroke="none"/>
+ <path d="M140 160 c20-10 36 8 58 0 c22-8 36 10 58 2 c22-8 40 6 64-2" stroke="#14B8A6" stroke-width="2.8"/>
+ <!-- lid -->
+ <path d="M146 92 h168" stroke-width="3.4"/>
+ <!-- impeller -->
+ <path d="M230 54 v150"/>
+ <path d="M202 186 h56 M202 204 h56" stroke="#14B8A6"/>
+ <path d="M206 186 l-8 -10 M254 186 l8 -10 M206 204 l-8 10 M254 204 l8 10" stroke="#14B8A6" stroke-width="2.2"/>
+ <!-- motor -->
+ <rect x="206" y="32" width="48" height="26" rx="9" fill="#A78BFA" fill-opacity=".18"/>
+ <!-- bubbles -->
+ <circle cx="180" cy="238" r="8" stroke="#22D3EE" stroke-width="2.2"/>
+ <circle cx="212" cy="256" r="5" stroke="#22D3EE" stroke-width="2"/>
+ <circle cx="258" cy="232" r="7" stroke="#22D3EE" stroke-width="2.2"/>
+ <circle cx="286" cy="254" r="4.5" stroke="#22D3EE" stroke-width="2"/>
+ <circle cx="198" cy="212" r="4" stroke="#22D3EE" stroke-width="2"/>
+ <!-- inlet pipe -->
+ <path d="M156 118 h-44 a14 14 0 0 0-14 14 v52"/>
+ <path d="M98 184 l-9 -12 M98 184 l9 -12" stroke="#14B8A6"/>
+ <!-- sparger -->
+ <path d="M320 128 h34 a14 14 0 0 1 14 14 v30"/>
+ <!-- control panel -->
+ <rect x="334" y="176" width="86" height="74" rx="14" fill="#A78BFA" fill-opacity=".10"/>
+ <path d="M348 200 h58" stroke="#14B8A6" stroke-width="3"/>
+ <path d="M348 216 h40" stroke="#F59E0B" stroke-width="3"/>
+ <path d="M348 232 h50" stroke="#22D3EE" stroke-width="3"/>
+ <!-- probes -->
+ <path d="M196 92 v-22 M264 92 v-30"/>
+ <circle cx="264" cy="56" r="7" stroke="#F59E0B" stroke-width="2.4"/>
+ <circle cx="196" cy="64" r="6" stroke="#22D3EE" stroke-width="2.4"/>
+ </g></svg>

@@ -147,6 +147,7 @@ class _AnalysisBodyState extends State<_AnalysisBody> {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: [
+        const Center(child: Illustration(name: 'growth', caption: 'Simulate, evaluate and predict this batch.', tag: 'analysis_illustration')),
         AppCard(
           tag: 'analysis_context_card',
           label: 'Analysis of ${b.batchCode}',

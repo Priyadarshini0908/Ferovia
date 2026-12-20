@@ -148,6 +148,8 @@ void main() {
       await boot(t, be, perms: operatorPerms);
       await openFirstBatch(t, tab: 'upstream');
       expect(find.textContaining('cannot be started yet'), findsOneWidget);
+      expect(byTag('upstream_illustration'), findsOneWidget); // the section header picture
+      await scrollTo(t, 'batch_upstream_sterilisation_card');
       expect(byTag('batch_upstream_sterilisation_card'), findsOneWidget);
       await scrollTo(t, 'batch_upstream_sterilisation_edit_btn');
       await t.tap(byTag('batch_upstream_sterilisation_edit_btn'));

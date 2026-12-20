@@ -38,6 +38,7 @@ class DownstreamTab extends StatelessWidget {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: [
+        const Center(child: Illustration(name: 'downstream', caption: 'From harvest to a released product.', tag: 'downstream_illustration')),
         if (!started)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),

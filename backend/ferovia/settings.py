@@ -97,6 +97,9 @@ DATABASES = {
 # Persistent connections (Postgres on Render); harmless for SQLite.
 DATABASES["default"]["CONN_MAX_AGE"] = env.int("DB_CONN_MAX_AGE", default=60)
 DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
+if DATABASES["default"]["ENGINE"].endswith("sqlite3"):
+    # parallel test workers share one SQLite file: wait for the lock instead of failing with "database is locked" after 5 s
+    DATABASES["default"].setdefault("OPTIONS", {}).update(timeout=30, transaction_mode="IMMEDIATE")   # IMMEDIATE: take the write lock up front, so two writers queue instead of deadlocking on a lock upgrade
 
 AUTH_USER_MODEL = "core.User"
 

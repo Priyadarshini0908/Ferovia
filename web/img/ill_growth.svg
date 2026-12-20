@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="330" viewBox="0 0 460 330" fill="none"><defs><linearGradient id="gx" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14B8A6" stop-opacity=".42"/><stop offset="1" stop-color="#14B8A6" stop-opacity=".02"/></linearGradient><linearGradient id="gy" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F59E0B" stop-opacity=".30"/><stop offset="1" stop-color="#F59E0B" stop-opacity=".02"/></linearGradient></defs><g stroke="#94A3B8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+ <circle cx="240" cy="160" r="130" fill="#22D3EE" opacity=".07" stroke="none"/>
+ <rect x="62" y="48" width="340" height="212" rx="18" fill="#0F172A" fill-opacity=".03"/>
+ <!-- phase bands -->
+ <rect x="86" y="62" width="62" height="166" fill="#94A3B8" opacity=".07" stroke="none"/>
+ <rect x="148" y="62" width="86" height="166" fill="#14B8A6" opacity=".07" stroke="none"/>
+ <rect x="234" y="62" width="92" height="166" fill="#F59E0B" opacity=".07" stroke="none"/>
+ <!-- axes -->
+ <path d="M86 228 h292" stroke-width="2.4"/>
+ <path d="M86 228 v-166" stroke-width="2.4"/>
+ <!-- product area -->
+ <path d="M86 214 C 140 212, 156 196, 178 146 C 200 96, 226 80, 268 78 C 312 76, 338 80, 370 82 L 370 228 L 86 228z"
+       fill="url(#gx)" stroke="none"/>
+ <path d="M86 214 C 140 212, 156 196, 178 146 C 200 96, 226 80, 268 78 C 312 76, 338 80, 370 82"
+       stroke="#14B8A6" stroke-width="4"/>
+ <!-- substrate -->
+ <path d="M86 86 C 140 90, 158 104, 180 148 C 204 196, 240 216, 370 222"
+       stroke="#F59E0B" stroke-width="3.2" stroke-dasharray="10 8"/>
+ <!-- measured points -->
+ <circle cx="178" cy="146" r="6.5" fill="#14B8A6" stroke="#fff" stroke-width="2.4"/>
+ <circle cx="236" cy="92" r="6.5" fill="#14B8A6" stroke="#fff" stroke-width="2.4"/>
+ <circle cx="300" cy="79" r="6.5" fill="#14B8A6" stroke="#fff" stroke-width="2.4"/>
+ <!-- ticks -->
+ <path d="M148 228 v8 M234 228 v8 M326 228 v8" stroke-width="2.2"/>
+ <path d="M78 150 h8 M78 104 h8" stroke-width="2.2"/>
+ <!-- tooltip -->
+ <rect x="252" y="112" width="104" height="48" rx="12" fill="#fff" fill-opacity=".92" stroke-width="2.2"/>
+ <path d="M266 130 h46" stroke="#14B8A6" stroke-width="3.2"/>
+ <path d="M266 144 h66" stroke="#94A3B8" stroke-width="2.4" opacity=".7"/>
+ <!-- sparkle (AI) -->
+ <path d="M372 52 l5 13 13 5 -13 5 -5 13 -5-13 -13-5 13-5z" fill="#A78BFA" stroke="none"/>
+ <path d="M58 44 l3 8 8 3 -8 3 -3 8 -3-8 -8-3 8-3z" fill="#22D3EE" stroke="none"/>
+ </g></svg>

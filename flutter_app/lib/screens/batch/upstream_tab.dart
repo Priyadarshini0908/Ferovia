@@ -76,6 +76,7 @@ class UpstreamTab extends StatelessWidget {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: [
+        const Center(child: Illustration(name: 'checklist', caption: 'Record what went into the batch before it starts.', tag: 'upstream_illustration')),
         AppCard(
           accent: u.ready ? statusSuccess : statusWarning,
           tag: 'batch_upstream_checklist',

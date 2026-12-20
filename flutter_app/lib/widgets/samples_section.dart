@@ -107,6 +107,7 @@ class _SamplesSectionState extends State<SamplesSection> {
           message: 'No samples yet.',
           hint: 'Lab measurements of biomass, substrate and product appear here.',
           tag: 'batch_detail_samples_empty',
+          illustration: 'samples',
         )
       else
         Column(key: const Key('batch_detail_samples_table'), children: [
