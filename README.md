@@ -36,7 +36,7 @@ Full rules and endpoints: [`docs/LIFECYCLE.md`](docs/LIFECYCLE.md).
 ## Web version
 
 Browser client: https://priyadarshini0908.github.io/Ferovia/ - source in `web/`. Navigation is **Home** (a task list for your role), **Batches**, **Alerts** and **Settings**.
-A batch opens with a lifecycle stepper and tabs: Overview, Upstream, Readings, Samples, Analysis, Downstream, Report.
+A batch opens with a lifecycle stepper and four tabs in the order the batch record is made: **Overview**, **Process** (upstream preparation, readings, samples, with a jump bar), **Analysis** and **Downstream** (steps, QC and release, report, traceability).
 **The Kinetic Simulator, AFIE and the ML prediction are in the Analysis tab of a batch** (Home, Batches, open a batch, Analysis; shown to roles with the simulator or AI permission), pre-filled from that batch.
 **Settings** reads: My account, Users and employees, Roles and permissions, Organism presets, About. Needs `CORS_ALLOWED_ORIGINS=https://priyadarshini0908.github.io` on Render (`docs/RENDER_DEPLOY.md`). Test reports: https://priyadarshini0908.github.io/Ferovia/reports/
 

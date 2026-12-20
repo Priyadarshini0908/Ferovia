@@ -54,7 +54,7 @@ Where each feature lives. `android/` below means `app/app/src/main/java/com/fero
 
 ## Web (`web/`, plain JavaScript)
 
-Routes: `#/` Home, `#/batches`, `#/batches/<id>` (tabs Overview, Upstream, Readings, Samples, Analysis, Downstream, Report), `#/alerts`, `#/profile` (Settings: My account, Users and employees, Roles and permissions, Organism presets, About). The Simulator and AFIE live in the batch's Analysis tab.
+Routes: `#/` Home, `#/batches`, `#/batches/<id>` (tabs Overview, Process, Analysis, Downstream; `processTab` holds upstream, readings and samples, the report and traceability are a section of Downstream), `#/alerts`, `#/profile` (Settings: My account, Users and employees, Roles and permissions, Organism presets, About). The Simulator and AFIE live in the batch's Analysis tab.
 
 | Feature | File | What it does |
 |---|---|---|
