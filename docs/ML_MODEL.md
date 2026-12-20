@@ -66,6 +66,24 @@ The forests beat a straight-line baseline clearly, which means the relationship 
 What drives the predictions (importance in the final fit, top three): titre: β (non-growth-associated product formation) 0.28, T_min 0.24, start substrate 0.19; Yp/s: T_min 0.37, β 0.32, α 0.17.
 T_min is largely acting as an *identity tag* for the organism preset, which is another sign the model has memorised the six presets.
 
+## Re-evaluation of 20 Dec 2026 (fresh run, nothing saved)
+
+To check that the card still tells the truth, the whole pipeline was run again on 20 Dec 2026 with `python ml/train_model.py --no-save` (default 6,000 simulated batches instead of the 4,000 behind version 1.0; the served model file and `metrics.json` were **not** changed). Same code, same fixed seed, a larger dataset and the current demo batches (18 usable instead of 16, because the lifecycle seed added two). Raw output of that run:
+
+| Check | Version 1.0 (served, above) | Fresh run, 6,000 batches |
+|---|---|---|
+| Hold-out titre R² / MAE / RMSE | 0.9005 / 5.32 / 13.67 g/L | 0.9355 / 4.75 / 11.13 g/L |
+| Hold-out Yp/s R² / MAE / RMSE | 0.9645 / 0.0516 / 0.1177 | 0.9668 / 0.0490 / 0.1135 |
+| Leave-one-organism-out R², mean (titre / Yp/s) | −0.79 / −4.89 | −1.59 / −3.95 |
+| False alarms on healthy runs | 6.5 % | 5.2 % |
+| Injected faults detected: product formation lost / waste metabolism (biomass yield) / extreme temperature / growth stalled / start substrate mis-recorded / mild drift | 100 / 89.7 / 68.0 / 35.5 / 7.3 / 8.7 % | 100 / 92.3 / 70.7 / 38.6 / 7.9 / 9.5 % |
+| The app's own demo batches, titre R² (MAE) | −1.01 (15.5 g/L) | −0.83 (14.7 g/L) |
+| The app's own demo batches, Yp/s R² (MAE) | −0.18 (0.244) | −0.51 (0.260) |
+
+What this changes: nothing in the conclusions. The hold-out scores are a little higher with more data; the model still cannot predict an organism it has not seen (negative R²), still disagrees with the app's synthetic demo batches (negative R²), and still does not notice mild drift or a mis-recorded start substrate. The hold-out numbers describe the simulator, not a real fermentation. If the served model is ever retrained on the larger set, the version, `metrics.json`, the tables above and the check in `intelligence/test_ml.py` have to be updated together.
+
+**Not used for:** release decisions, quality or safety decisions, process control, anything that must be right about a real batch, or any organism other than the six presets.
+
 ## API
 
 `POST /api/ml/predict/` with a bearer token whose account holds `ai.recommend` (Admin, Process Engineer). Others get 403, no token 401.
