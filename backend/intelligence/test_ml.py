@@ -138,3 +138,25 @@ def test_the_model_card_quotes_the_scores_in_the_metrics_file():
         assert f"{m['leave_one_organism_out'][name]['r2_mean']:.2f}".replace("-", "−") in card
     ext = m["real_batches_external_check"]
     assert f"{ext['titre']['r2']:.2f}".replace("-", "−") in card and f"{ext['yp_s']['r2']:.2f}".replace("-", "−") in card
+
+
+def test_a_temperature_outside_the_growth_range_is_flagged_as_extrapolation():
+    r = _client("engineer").post(reverse("ml-predict"), {**PLAN, "temperature": 70}, format="json")
+    assert r.status_code == 200
+    assert any("extrapolation" in n for n in r.data["notes"])
+
+
+@pytest.mark.parametrize("key,value", [("s0", 0.05), ("s0", 1001), ("x0", 0.0001), ("x0", 501), ("duration_hours", 0.1)])
+def test_inputs_outside_the_range_the_model_was_trained_on_are_refused(key, value):
+    r = _client("engineer").post(reverse("ml-predict"), {**PLAN, key: value}, format="json")
+    assert r.status_code == 400, (key, value, r.content)
+
+
+def test_a_batch_without_an_organism_preset_cannot_be_predicted():
+    b = _batch()
+    b.organism = "Unlisted mystery bug"
+    b.organism_ref = None
+    b.save()
+    assert b.organism_ref is None
+    r = _client("engineer").post(reverse("ml-predict"), {"batch_id": b.id}, format="json")
+    assert r.status_code == 400
