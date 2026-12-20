@@ -1,3 +1,4 @@
+# EARLIER VERSION: builds the native Kotlin app (app/), kept for reference and for its Appium suite. The current phone app is Flutter (flutter_app/).
 <#
 .SYNOPSIS  Build the Ferovia debug APK pointing at a chosen backend, optionally install it on a USB phone.
 .EXAMPLE   .\scripts\build_apk.ps1 -Target laptop -Install          # auto-detects this laptop's Wi-Fi/LAN IPv4, port 8000

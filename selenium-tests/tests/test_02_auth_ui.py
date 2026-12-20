@@ -11,6 +11,18 @@ SET_PASSWORD_IDS = ["set_password_title_text", "set_password_old_input", "set_pa
                     "set_password_save_btn", "set_password_logout_btn"]
 
 
+def test_login_page_offers_no_apk_download(fresh):
+    """The college does not want an APK: the login page has no install QR code, no install text and no link to an .apk."""
+    go(fresh, "login"); assert has(fresh, "login_title_text")
+    assert not has(fresh, "login_qr_apk_img") and not has(fresh, "login_qr_apk_text")
+    page = fresh.page_source.lower()
+    assert "scan to install" not in page and ".apk" not in page and "ferovia-apk-qr" not in page
+
+
+def test_login_page_still_shows_the_source_code_qr(fresh):
+    go(fresh, "login"); assert has(fresh, "login_qr_source_img") and has(fresh, "login_qr_source_text")
+
+
 @pytest.mark.parametrize("tid", LOGIN_IDS)
 def test_login_element_present(fresh, tid):
     go(fresh, "login"); assert has(fresh, tid)

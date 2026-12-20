@@ -217,7 +217,7 @@ describe("Ferovia web: login-tests.js", function () {
         await loggedOut(); const got = (await text(tid)).trim(); assert.strictEqual(got, want); return got;
       });
     }
-    for (const tid of ["login_register_btn", "register_title_text", "nav_dashboard_tab", "nav_profile_tab", "profile_logout_btn", "login_error_banner"]) {
+    for (const tid of ["login_register_btn", "register_title_text", "nav_dashboard_tab", "nav_profile_tab", "profile_logout_btn", "login_error_banner", "login_qr_apk_img", "login_qr_apk_text"]) {   // no app-download QR: the college does not want an APK
       tc(id("LOGIN_UI"), "Login UI", `${tid} is absent before signing in`, "Open the login page", "Element absent", async () => {
         await loggedOut(); await seen("login_title_text"); assert.ok(!(await present(tid)), `${tid} is present`);
       });

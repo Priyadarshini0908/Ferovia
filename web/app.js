@@ -367,8 +367,6 @@
           h("div", { style: "margin-top:16px" }, h("button", { class: "btn", style: "width:100%", type: "submit", ...T("login_submit_btn") }, "Sign In")),
           h("p", { class: "muted" }, "Accounts are created by your administrator."))),
       h("div", { class: "qr-row", ...T("login_qr_row") },
-        h("figure", { class: "qr" }, h("img", { src: "img/ferovia-apk-qr.png", alt: "QR code: install the Ferovia app", width: 112, height: 112, ...T("login_qr_apk_img") }),
-          h("figcaption", { class: "muted", ...T("login_qr_apk_text") }, "Scan to install the app")),
         h("figure", { class: "qr" }, h("img", { src: "img/ferovia-source-qr.png", alt: "QR code: view the Ferovia source code on GitHub", width: 112, height: 112, ...T("login_qr_source_img") }),
           h("figcaption", { class: "muted", ...T("login_qr_source_text") }, "Scan to view the source code")))));
   };
