@@ -1,5 +1,5 @@
 """
-Django settings for Ferovia (FermentIQ) backend.
+Django settings for the Ferovia backend.
 """
 
 from datetime import timedelta
@@ -193,7 +193,7 @@ SIMPLE_JWT = {
 
 # OpenAPI / drf-spectacular
 SPECTACULAR_SETTINGS = {
-    "TITLE": "Ferovia (FermentIQ) API",
+    "TITLE": "Ferovia API",
     "DESCRIPTION": "AI-powered fermentation monitoring, Kinetic Simulator, AFIE, and batch management API.",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,

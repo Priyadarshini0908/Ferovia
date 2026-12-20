@@ -227,7 +227,7 @@ def test_ai_recommend_claude_success_and_error_fallback(api_client, intel_users,
 def test_openapi_schema_and_docs_endpoints(api_client):
     schema_resp = api_client.get(reverse("schema"))
     assert schema_resp.status_code == status.HTTP_200_OK
-    assert b"Ferovia (FermentIQ) API" in schema_resp.content
+    assert b"Ferovia API" in schema_resp.content
 
     docs_resp = api_client.get(reverse("swagger-ui"))
     assert docs_resp.status_code == status.HTTP_200_OK

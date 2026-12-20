@@ -168,15 +168,15 @@ Upgrading an older database: the migration keeps Admins, turns `operator` into E
 
 ---
 
-## Tests (real runs, 2026-12-20)
+## Tests (real runs, 2026-12-20; local figures re-run on the `polish` branch that night)
 
 | Suite | Result | Where it runs |
 |---|---|---|
-| Backend (pytest) | 527 passed, 0 failed | local |
-| Flutter (`flutter test`, `flutter analyze` clean) | 112 passed | local |
-| Selenium, Python suite (web, all roles) | 658 passed, 2 skipped (HTTPS checks that only apply to the live site) locally; 660 passed against the live site | local; CI "Web CI/CD" |
+| Backend (pytest) | 552 passed, 0 failed | local |
+| Flutter (`flutter test`, `flutter analyze` clean) | 119 passed | local |
+| Selenium, Python suite (web, all roles) | 658 passed, 2 skipped (HTTPS checks that only apply to the live site), 2 passed on automatic rerun, locally; 660 passed against the live site | local; CI "Web CI/CD" |
 | Selenium, `login-tests.js` | 454 of 454 passed | local; CI |
-| Android E2E (Appium, Kotlin app) | 393 passed, 4 failed, 3 skipped of 400 (gate PASS) in the last CI run; the 4 failures are being investigated | CI emulator |
+| Android E2E (Appium, Kotlin app) | Last full CI run on `main`: 395 passed, 2 failed, 3 skipped of 400 (gate PASS). The two failures, `TC_PROF_010` and `TC_PROF_011` (change password in the Kotlin app), fail in every run since the lifecycle merge: the screenshot shows the form reporting "New passwords do not match"; not yet fixed. Four other cases (alert badge, simulator) fail in some runs and pass in others. | CI emulator |
 | Security Review, Load Test (k6 baseline) | green; 0.00% failed requests at 100 virtual users | CI |
 
 See [`PROGRESS.md`](PROGRESS.md) for the phase-by-phase log and pending steps.
