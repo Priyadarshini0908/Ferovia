@@ -2,19 +2,19 @@
 
 | Field | Value |
 |---|---|
-| Build Number | 49 |
-| Execution Date | 2026-12-19 04:44 UTC |
+| Build Number | 50 |
+| Execution Date | 2026-12-20 02:57 UTC |
 | Git Commit | d3dda252d2c44c95426048303cc5e89d4edf58c1 |
 | Branch | main |
 | APK Version | 1.0.0 |
 | Device | sdk_gphone64_x86_64 |
 | Android Version | 14 |
 | Total / Executed | 400 / 397 |
-| Passed / Failed | 394 / 3 |
+| Passed / Failed | 391 / 6 |
 | Skipped / Blocked | 3 / 0 |
-| Pass % / Fail % | 99.24% / 0.76% |
-| Critical failures | 1 of 107 (0.93%) |
-| Duration (sum of shards) | 9826.0s |
+| Pass % / Fail % | 98.49% / 1.51% |
+| Critical failures | 3 of 107 (2.8%) |
+| Duration (sum of shards) | 9704.3s |
 | **Gate** | **PASS**  |
 
 ## PASSED TESTS
@@ -253,12 +253,10 @@
 - ✓ TC_NOTIF_004 - Severity filter 'warning' shows only warning
 - ✓ TC_NOTIF_005 - Severity filter 'info' shows only info
 - ✓ TC_NOTIF_006 - 'All' filter restores every severity
-- ✓ TC_NOTIF_007 - Unread badge equals backend unread count
 - ✓ TC_NOTIF_008 - Marking an alert read decrements the badge
 - ✓ TC_NOTIF_009 - Alert flips to 'Read' after marking
 - ✓ TC_NOTIF_010 - Alert cards show severity chip and recommendation title
 - ✓ TC_NOTIF_011 - QC Analyst sees alerts but cannot acknowledge them
-- ✓ TC_NOTIF_012 - New backend alert increases the badge after refresh
 - ✓ TC_OFF_001 - Dashboard shows error banner and Retry when offline
 - ✓ TC_OFF_002 - Retry recovers once the network returns
 - ✓ TC_OFF_003 - Batch list shows error + Retry when offline
@@ -296,7 +294,6 @@
 - ✓ TC_REG_P0_005 - Seeded data is visible: 8+ batches, KPI and list agree
 - ✓ TC_REG_P0_006 - Digital Twin run works for Process Engineer; Operator has no tab
 - ✓ TC_REG_P0_007 - Permissions are also enforced by the backend (QC create)
-- ✓ TC_REG_P0_008 - Alert badge, list and backend unread count agree
 - ✓ TC_RESP_001 - Dashboard remains usable in landscape
 - ✓ TC_RESP_003 - Twin remains usable in landscape
 - ✓ TC_RESP_004 - Afie remains usable in landscape
@@ -414,7 +411,10 @@
 - ✓ TC_VAL_041 - Name longer than 150 chars is rejected by server
 
 ## FAILED TESTS
+- ✗ TC_NOTIF_007 - Unread badge equals backend unread count - appium-tests/tests/test_alerts.py:70: AssertionError
+- ✗ TC_NOTIF_012 - New backend alert increases the badge after refresh - appium-tests/tests/test_alerts.py:122: AssertionError
 - ✗ TC_PROF_010 - Change password succeeds and new password logs in - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_REG_P0_008 - Alert badge, list and backend unread count agree - appium-tests/tests/test_regression.py:115: AssertionError
 - ✗ TC_RESP_002 - Batches remains usable in landscape - appium-tests/tests/test_responsive.py:38: AssertionError
 - ✗ TC_RESP_005 - Alerts remains usable in landscape - appium-tests/tests/test_responsive.py:38: AssertionError
 
@@ -424,6 +424,6 @@
 - TC_UPLD_007 (Skipped) - Blocked: same DocumentsUI limitation as TC_UPLD_006; CSV parsing/validation is covered by backend tests.
 
 ## Top failing modules
-- Responsive UI: 2 failed- Profile Management: 1 failed
+- Notifications: 2 failed- Responsive UI: 2 failed- Profile Management: 1 failed- Regression: 1 failed
 
-Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-49/execution-report.html
+Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-50/execution-report.html
