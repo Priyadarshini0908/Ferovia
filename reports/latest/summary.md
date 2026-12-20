@@ -2,19 +2,19 @@
 
 | Field | Value |
 |---|---|
-| Build Number | 53 |
-| Execution Date | 2026-12-20 15:36 UTC |
-| Git Commit | aa2111fb3242782a940e2485fdbf7901a373d7f9 |
-| Branch | lifecycle |
+| Build Number | 54 |
+| Execution Date | 2026-12-20 16:16 UTC |
+| Git Commit | 83bd88e18e18b4a7d85741ef9281aed01783dcf3 |
+| Branch | main |
 | APK Version | 1.0.0 |
 | Device | sdk_gphone64_x86_64 |
 | Android Version | 14 |
 | Total / Executed | 400 / 397 |
-| Passed / Failed | 394 / 3 |
+| Passed / Failed | 393 / 4 |
 | Skipped / Blocked | 3 / 0 |
-| Pass % / Fail % | 99.24% / 0.76% |
+| Pass % / Fail % | 98.99% / 1.01% |
 | Critical failures | 3 of 107 (2.8%) |
-| Duration (sum of shards) | 9559.5s |
+| Duration (sum of shards) | 9079.7s |
 | **Gate** | **PASS**  |
 
 ## PASSED TESTS
@@ -258,7 +258,6 @@
 - ✓ TC_NOTIF_009 - Alert flips to 'Read' after marking
 - ✓ TC_NOTIF_010 - Alert cards show severity chip and recommendation title
 - ✓ TC_NOTIF_011 - QC Analyst sees alerts but cannot acknowledge them
-- ✓ TC_NOTIF_012 - New backend alert increases the badge after refresh
 - ✓ TC_OFF_001 - Dashboard shows error banner and Retry when offline
 - ✓ TC_OFF_002 - Retry recovers once the network returns
 - ✓ TC_OFF_003 - Batch list shows error + Retry when offline
@@ -414,6 +413,7 @@
 - ✓ TC_VAL_041 - Name longer than 150 chars is rejected by server
 
 ## FAILED TESTS
+- ✗ TC_NOTIF_012 - New backend alert increases the badge after refresh - appium-tests/tests/test_alerts.py:122: AssertionError
 - ✗ TC_PROF_010 - Change password succeeds and new password logs in - appium-tests/pages/base_page.py:84: TimeoutException
 - ✗ TC_PROF_011 - Old password no longer works after change - appium-tests/pages/base_page.py:84: TimeoutException
 - ✗ TC_REG_P0_008 - Alert badge, list and backend unread count agree - appium-tests/tests/test_regression.py:115: AssertionError
@@ -424,6 +424,6 @@
 - TC_UPLD_007 (Skipped) - Blocked: same DocumentsUI limitation as TC_UPLD_006; CSV parsing/validation is covered by backend tests.
 
 ## Top failing modules
-- Profile Management: 2 failed- Regression: 1 failed
+- Profile Management: 2 failed- Notifications: 1 failed- Regression: 1 failed
 
-Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-53/execution-report.html
+Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-54/execution-report.html
