@@ -2,19 +2,19 @@
 
 | Field | Value |
 |---|---|
-| Build Number | 52 |
-| Execution Date | 2026-12-20 07:45 UTC |
-| Git Commit | b55de3f2133341b0ec0f58b7976d6e4e2eb70622 |
-| Branch | main |
+| Build Number | 53 |
+| Execution Date | 2026-12-20 15:36 UTC |
+| Git Commit | aa2111fb3242782a940e2485fdbf7901a373d7f9 |
+| Branch | lifecycle |
 | APK Version | 1.0.0 |
 | Device | sdk_gphone64_x86_64 |
 | Android Version | 14 |
 | Total / Executed | 400 / 397 |
-| Passed / Failed | 395 / 2 |
+| Passed / Failed | 394 / 3 |
 | Skipped / Blocked | 3 / 0 |
-| Pass % / Fail % | 99.5% / 0.5% |
-| Critical failures | 0 of 107 (0.0%) |
-| Duration (sum of shards) | 9538.7s |
+| Pass % / Fail % | 99.24% / 0.76% |
+| Critical failures | 3 of 107 (2.8%) |
+| Duration (sum of shards) | 9559.5s |
 | **Gate** | **PASS**  |
 
 ## PASSED TESTS
@@ -134,8 +134,8 @@
 - ✓ TC_CRUD_003 - Process Engineer creates a batch through the UI
 - ✓ TC_CRUD_004 - Admin creates a batch through the UI
 - ✓ TC_CRUD_005 - Create batch with status 'planned' persists that status
-- ✓ TC_CRUD_006 - Create batch with status 'active' persists that status
-- ✓ TC_CRUD_007 - Create batch with status 'paused' persists that status
+- ✓ TC_CRUD_006 - Creating a batch as 'active' is refused: it must be started through the lifecycle
+- ✓ TC_CRUD_007 - Creating a batch as 'paused' is refused: it must be started through the lifecycle
 - ✓ TC_CRUD_008 - Create batch with status 'completed' persists that status
 - ✓ TC_CRUD_009 - Create batch with status 'aborted' persists that status
 - ✓ TC_CRUD_010 - Detail shows batch code
@@ -258,6 +258,7 @@
 - ✓ TC_NOTIF_009 - Alert flips to 'Read' after marking
 - ✓ TC_NOTIF_010 - Alert cards show severity chip and recommendation title
 - ✓ TC_NOTIF_011 - QC Analyst sees alerts but cannot acknowledge them
+- ✓ TC_NOTIF_012 - New backend alert increases the badge after refresh
 - ✓ TC_OFF_001 - Dashboard shows error banner and Retry when offline
 - ✓ TC_OFF_002 - Retry recovers once the network returns
 - ✓ TC_OFF_003 - Batch list shows error + Retry when offline
@@ -273,7 +274,7 @@
 - ✓ TC_PERF_007 - Tab 'profile' loads its screen
 - ✓ TC_PERF_008 - Tab 'dashboard' loads its screen
 - ✓ TC_PERF_009 - Batch detail opens
-- ✓ TC_PERF_010 - Digital Twin simulation round-trip
+- ✓ TC_PERF_010 - Kinetic Simulator simulation round-trip
 - ✓ TC_PERF_011 - AFIE evaluation round-trip
 - ✓ TC_PERF_012 - Search results update
 - ✓ TC_PROF_001 - Profile shows the logged-in email
@@ -285,8 +286,6 @@
 - ✓ TC_PROF_007 - Change password: too short rejected
 - ✓ TC_PROF_008 - Change password: wrong current password rejected
 - ✓ TC_PROF_009 - Change password: empty fields rejected
-- ✓ TC_PROF_010 - Change password succeeds and new password logs in
-- ✓ TC_PROF_011 - Old password no longer works after change
 - ✓ TC_PROF_012 - Logout returns to the login screen
 - ✓ TC_PROF_013 - Admin sees the user-management list with role buttons
 - ✓ TC_REG_P0_001 - Full batch lifecycle: create -> search -> edit -> delete
@@ -294,9 +293,8 @@
 - ✓ TC_REG_P0_003 - Login -> dashboard -> logout -> login round trip
 - ✓ TC_REG_P0_004 - Every main tab opens without an error banner
 - ✓ TC_REG_P0_005 - Seeded data is visible: 8+ batches, KPI and list agree
-- ✓ TC_REG_P0_006 - Digital Twin run works for Process Engineer; Operator has no tab
+- ✓ TC_REG_P0_006 - Kinetic Simulator run works for Process Engineer; Operator has no tab
 - ✓ TC_REG_P0_007 - Permissions are also enforced by the backend (QC create)
-- ✓ TC_REG_P0_008 - Alert badge, list and backend unread count agree
 - ✓ TC_RESP_001 - Dashboard remains usable in landscape
 - ✓ TC_RESP_002 - Batches remains usable in landscape
 - ✓ TC_RESP_003 - Twin remains usable in landscape
@@ -349,6 +347,7 @@
 - ✓ TC_TWIN_010 - Final biomass matches backend: substrate rich
 - ✓ TC_TWIN_011 - Final biomass matches backend: substrate poor
 - ✓ TC_TWIN_012 - Final biomass matches backend: high Ks
+- ✓ TC_TWIN_013 - Final biomass matches backend: low yield Yxs
 - ✓ TC_TWIN_014 - Final biomass matches backend: Ypx zero
 - ✓ TC_TWIN_015 - Rejects invalid input: mu_max zero
 - ✓ TC_TWIN_016 - Rejects invalid input: mu_max above 5
@@ -415,8 +414,9 @@
 - ✓ TC_VAL_041 - Name longer than 150 chars is rejected by server
 
 ## FAILED TESTS
-- ✗ TC_NOTIF_012 - New backend alert increases the badge after refresh - appium-tests/tests/test_alerts.py:122: AssertionError
-- ✗ TC_TWIN_013 - Final biomass matches backend: low yield Yxs - /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/selenium/webdriver/remote/errorhandler.py:234: StaleElementReferenceException
+- ✗ TC_PROF_010 - Change password succeeds and new password logs in - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_PROF_011 - Old password no longer works after change - appium-tests/pages/base_page.py:84: TimeoutException
+- ✗ TC_REG_P0_008 - Alert badge, list and backend unread count agree - appium-tests/tests/test_regression.py:115: AssertionError
 
 ## SKIPPED / BLOCKED TESTS
 - TC_A11Y_026 (Skipped) - Not measurable through Appium/UiAutomator2 (no rendered-pixel contrast API); theme colours are fixed in Color.kt and documented in docs/APPLICABILITY.md
@@ -424,6 +424,6 @@
 - TC_UPLD_007 (Skipped) - Blocked: same DocumentsUI limitation as TC_UPLD_006; CSV parsing/validation is covered by backend tests.
 
 ## Top failing modules
-- Digital Twin: 1 failed- Notifications: 1 failed
+- Profile Management: 2 failed- Regression: 1 failed
 
-Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-52/execution-report.html
+Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-53/execution-report.html
