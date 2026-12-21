@@ -196,5 +196,7 @@ def test_roles_without_simulator_or_ai_have_no_analysis_tab(fresh, role):
 def test_home_lists_the_operators_tasks(fresh):
     b = _api_create()
     go(fresh, "dashboard", "operator"); assert has(fresh, "home_tasks_title_text", 40)
-    assert wait(fresh, 30).until(lambda d: any(b["batch_code"] in e.text for e in d.find_elements(By.CSS_SELECTOR, '[data-testid^="home_task_"]')))
+    # Home shows only the five most urgent tasks; a freshly planned batch is the least urgent kind, so look for it in the full list
+    go(fresh, "tasks", "operator"); assert has(fresh, "tasks_title_text", 40)
+    assert wait(fresh, 30).until(lambda d: any(b["batch_code"] in e.text for e in d.find_elements(By.CSS_SELECTOR, '[data-testid^="tasks_item_"]')))
 

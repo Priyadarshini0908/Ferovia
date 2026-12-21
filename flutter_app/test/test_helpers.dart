@@ -88,7 +88,9 @@ class FakeBackend {
   String? batch1Status; // overrides B-100's status (planned, prepared, active, completed, downstream, released ...)
   /// Extra planned batches (ids 100 and up), to check that long lists stay tidy.
   int extraBatches = 0;
-  List<Map<String, dynamic>> _batches() => [
+  /// Replaces the three built-in batches (used by the screenshot harness to show the six-batch demo set).
+  List<Map<String, dynamic>>? batchesOverride;
+  List<Map<String, dynamic>> _batches() => batchesOverride ?? [
         for (final b in _allBatches()) b['id'] == 1 && batch1Status != null ? {...b, 'status': batch1Status} : b,
         for (var i = 0; i < extraBatches; i++)
           {'id': 100 + i, 'batch_code': 'X-${100 + i}', 'name': 'Extra run $i', 'organism': 'Escherichia coli', 'status': 'planned',

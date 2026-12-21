@@ -67,8 +67,7 @@ def test_sample_detail_phase_label_shown(fresh):
     b = _api_create()
     for t, x in [(0, 0.2), (4, 0.5), (8, 1.4), (12, 3.5)]: api("POST", f"api/batches/{b['id']}/samples/", "qc", json={"time_h": t, "biomass_g_l": x})
     go(fresh, f"batches/{b['id']}", "operator"); assert has(fresh, "batch_detail_code_text", 40)
-    click(fresh, "batch_tab_process")                      # the phase is shown with the samples (Process tab)
-    assert has(fresh, "batch_detail_phase_text", 20)
+    assert has(fresh, "batch_detail_phase_text", 20)       # the phase is part of the Overview header card
 
 
 def test_csv_import_creates_batches_via_file_upload(fresh):
