@@ -1,3 +1,57 @@
+# Morning summary (demo day, 22 Dec 2026): what the overnight review did
+
+Written at the end of the night's work. Everything below comes from runs I actually did; where I could not check something I say so.
+
+## Where things stand
+* **`polish` is merged into `main`** (merge commit `f6cc9f4`), after every run I could start on `b77980a` was green: Android E2E (full, 8 shards) **395 passed, 0 failed, 3 skipped of 398, gate PASS**, login suite green, Load Test (k6) green, Security Review green. Selenium-on-live-Pages, Publish web app, Web CI/CD and All Tests are tied to `main` by design (they publish to or test the live site), so they could only run after the merge.
+* **After the merge:** Publish web app green. The Android E2E run on `main` (`f6cc9f4`) passed again: 395 passed, 0 failed, 3 skipped, gate PASS, 1 automatic rerun. Login suite green. Web CI/CD (Selenium on the live site) first showed 3 failures (below); the final version of it on `cee29b7` is **703 passed, 0 failed, 2 reruns on the live site**.
+* **GitHub Pages incident (not caused by the code):** the first "pages build and deployment" after the merge timed out inside GitHub (`syncing_files`, the `gh-pages` branch has about 11,500 report files). I re-ran it; it was superseded by the next deployment, which succeeded. The failed attempt stays in the Actions history. The latest Pages deployment is green and the live site serves the new `app.js`.
+* **Last Android E2E on `main`:** commit `e65c556`: **394 passed, 1 failed, 3 skipped of 398, gate PASS** (the workflow shows green because the one failure is non-critical). The failure was `test_afie.py::test_ai_high_risk` (`afie_ai_summary_text` not visible: a timeout waiting for the AI summary on the CI backend). The same test passed in the three earlier full runs and that commit changed no Android code (only web CSS and tests), so I treat it as a timing flake, but I did not hide it: GitHub would not let me re-run that run, so I started a fresh full run on `main` (see the Actions tab, RESULT_FRESH below). Later commits only touched `selenium-tests/`, `docs/` and `README.md`, which that workflow ignores, so it does not re-run for them.
+
+## Live site and phone (honest status)
+* **Render backend:** `/api/health/` answered 200 after the deploy (a 502 for about a minute while it restarted). **I cannot see Render's deploy log, so I did not see the migrations run or `seed_demo` print.** Evidence they ran: the live-site Selenium run (703 tests, it logs in with the CI secrets and uses the lifecycle API on the live database) passes. If you want proof, open Render > Logs for the deploy.
+* **Live batch count: I did not read it.** I have no live login. Expected: **6 demo batches** on Batches and Home, plus your own **SCE-001** (a seventh) and **Check0908** until you delete it. To delete it and the impossible SCE-001 sample: `python scripts/live_fixups.py` (dry run) then `--apply`, with `FEROVIA_ADMIN_PASSWORD` set in your shell. Nothing on the live data was touched by me except what `seed_demo` does on deploy.
+* **Web:** https://priyadarshini0908.github.io/Ferovia/ serves the new build (verified: the live `app.js` contains the new Home list and the live Selenium run passes).
+* **Phone (Flutter):** release APK built from `main` pointing at the Render backend and **installed on your connected phone (`adb install` printed Success)**. I did not open or drive it (I do not touch the phone beyond installing). First thing you will see: the **Ferovia login screen** (icon, name, tagline). The first sign-in can take 30-60 s while Render wakes up.
+* **APK release:** GitHub release **v1.1.0** published with `ferovia.apk` (the Flutter app, 54.5 MB, debug-signed). `releases/latest/download/ferovia.apk` now serves it (checked: HTTP 200, 57,198,373 bytes). The README has the new QR (`docs/qr/ferovia-apk-qr.png`) pointing at that link. I could not scan the QR with a phone camera; it was generated with the `segno` library from the exact URL.
+
+## What I reviewed and fixed
+1. **Web, all four roles at 320x568, 360x740, landscape, 1280 and 1440:** a script visited Home, Tasks, Batches, four batch pages x four tabs, Alerts, Settings, Organisms, Roles for each role and size and looked for sideways overflow, "null/NaN/undefined/test" text, lowercase status words and tofu boxes. Result: no overflow, no lowercase status words, no placeholder text (the one "NaN" hit was the real chemical NaNO3).
+2. **Flutter, four roles at 320x568, 360x740 and landscape:** the same walk against a real local backend (Home, Batches, Alerts, Settings scrolled, FERM-2026-001 and -003 with Process/Analysis/Downstream tabs): **no overflow or layout exceptions, no wording problems**. The walk crashed on my harness when it tried to open FERM-2026-008, so that one batch was not covered by this scan; it was covered by the earlier screenshot round.
+3. **Real bug found by the live-site Selenium run, fixed:** the batch tab row was 15 px too wide on a real 360 px window (Linux Chrome with a classic scrollbar). My local desktop Chrome never goes that narrow, so the old narrow-screen tests were not testing what they claimed. The tabs now shrink to the row by construction (CSS), and the test uses an emulated viewport. Another test (`checklist uses drawn boxes`) failed only on the slow live server and now waits for the checklist. A third failure was my own test leaking its emulated viewport into the next test; fixed by clearing it.
+4. **Docs:** README install section (release QR, link), real test table; `docs/RELEASE.md` says v1.1.0 is current; the model card says plainly that its "app's own batches" check was measured on the 18 Dec seed and not re-run; the stale hand-off note `docs/WHERE_I_STOPPED.md` is removed. No FermentIQ left, no leftover APK QR on the web page, no debug prints, no TODOs and no commented-out code in app code (checked by search).
+5. **Scientific correctness:** checked by tests, which pass (substrate falls, biomass and product rise, Yp/s between 0 and 1, spec >= 90 %, with two documented exceptions: FERM-2026-003 is the one deliberately flagged batch and FERM-2026-001 drifts at the end on purpose so AFIE raises two real critical alerts).
+6. **`docs/DEMO_CHECKLIST.md`** written (one page: order, logins, which batch for which point, what to say about limits).
+
+## Test numbers (all from real runs)
+| Suite | Result |
+|---|---|
+| Backend pytest (local) | 562 passed, 0 failed |
+| Flutter `flutter test` (local) | 146 passed; `flutter analyze` no issues |
+| Selenium Python suite (local, final code) | 701 passed, 0 failed, 2 skipped (703) |
+| Login suite `login-tests.js` (local, final code) | 468 of 468 passed |
+| Android E2E on `b77980a` (CI, full) | 395 passed, 0 failed, 3 skipped of 398, gate PASS |
+| Android E2E on `main` `f6cc9f4` (CI) | 395 passed, 0 failed, 3 skipped, 1 rerun, gate PASS |
+| Android E2E on `main` `e65c556` (CI) | 394 passed, **1 failed** (`test_ai_high_risk`, timeout), 3 skipped, gate PASS |
+| Web CI/CD against the live site, `f6cc9f4` | 699 passed, **3 failed**, 6 reruns (gate PASS: no critical failures); the 3 failures are item 3 above |
+| Web CI/CD against the live site, `cee29b7` (final) | 703 passed, 0 failed, 2 reruns |
+| Security Review, Load Test (k6) | green on `b77980a`; Security Review green on later commits as listed in the Actions tab |
+
+## Still open (not done, or I could not verify)
+* **Live data:** Check0908 and the SCE-001 sample are still there until you run `scripts/live_fixups.py --apply`; the live QC user's department may still read "Quality Assurance" (change in Settings); the live batch count (6 or 7) was not read by me.
+* **Render deploy log** not seen (no access).
+* **The Kotlin app (`app/`)** was not reviewed beyond its CI suite; it is the first version and was not adapted to the lifecycle (stated in the README).
+* **Not reviewed in depth:** a line-by-line palette check of every colour, every empty/offline state by eye (they are covered by existing tests, which pass), the PDF report text (only its glyphs were fixed earlier), and manual probing of the permission gates beyond the automated role tests (the login suite has about 470 role checks and passes).
+* **ML external check** was not re-run on the new demo set (the model card says so).
+* The failed Pages attempt and the three live-run failures remain visible in the Actions history; I did not delete any run.
+
+## Decisions I made for you (safer option each time)
+* Published a **new release v1.1.0** instead of replacing the v1.0.0 asset, so the old Kotlin APK stays available under its own tag; "latest" points to the new one.
+* Treated Check0908 deletion as a **script you run** (dry run first), not something I do to live data.
+* Left SCE-001 alone: it is yours. Recommendation: keep it only if you want a batch with real data to show; the demo works with six.
+
+---
+
 # Morning summary (night of 20 Dec 2026, branch `polish`)
 
 ## Freeze round (five fixes, nothing new added). Branch `polish` only, nothing merged.
