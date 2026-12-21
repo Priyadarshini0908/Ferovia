@@ -6,7 +6,7 @@ from helpers import *
 from selenium.webdriver.common.by import By
 from test_07_batch_crud_forms import PFX, _api_create, clean_after  # noqa: F401 (shared cleanup fixture)
 
-SIZES = [("320x568", 320, 568), ("360x740", 360, 740), ("landscape 740x360", 740, 360)]
+SIZES = [("320x568", 320, 568), ("360x740", 360, 740), ("landscape 740x360", 740, 360), ("305x568, a 320 screen with a classic scrollbar", 305, 568)]
 OLD_TABS = ["batch_tab_upstream", "batch_tab_readings", "batch_tab_samples", "batch_tab_report"]
 
 
@@ -40,6 +40,8 @@ def test_the_analysis_tab_keeps_its_permission(fresh, role, labels):
 def test_the_four_tabs_and_the_process_page_do_not_overflow(fresh, name, w, h):
     _open(fresh, "admin", "process")
     fresh.set_window_size(w, h + 120); time.sleep(0.8)   # the window frame takes some of the height
+    if w < 320:   # Chrome will not make a window this narrow: emulate the viewport (a 320 px phone minus a 15 px scrollbar)
+        fresh.execute_cdp_cmd("Emulation.setDeviceMetricsOverride", {"width": w, "height": h, "deviceScaleFactor": 1, "mobile": False}); time.sleep(0.8)
     over = fresh.execute_script("const tabs=document.querySelector('[data-testid=batch_detail_tabs]');"
                                 "return {page: document.documentElement.scrollWidth - window.innerWidth, tabs: tabs ? tabs.scrollWidth - tabs.clientWidth : 0}")
     assert over["page"] <= 1, f"the page scrolls sideways at {name}: {over}"

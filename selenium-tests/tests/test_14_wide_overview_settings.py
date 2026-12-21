@@ -124,6 +124,7 @@ def test_upstream_checklist_uses_drawn_boxes_not_font_glyphs(fresh):
     b = _api_create()
     go(fresh, f"batches/{b['id']}", "admin"); assert has(fresh, "batch_detail_code_text", 40)
     click(fresh, "batch_tab_process"); assert has(fresh, "batch_tab_process_panel", 30)
+    wait(fresh, 30).until(lambda d: len(d.find_elements(By.CSS_SELECTOR, ".cb")) >= 5)   # the checklist loads after the panel on a slow (live) server
     boxes = fresh.find_elements(By.CSS_SELECTOR, ".cb")
     assert len(boxes) >= 5 and not any(c in fresh.find_element(By.CSS_SELECTOR, "main.shell").text for c in "☑☐")
 
