@@ -21,13 +21,13 @@ Checked by reading both code bases on 2026-12-20 (screens, controllers, test ids
 | Traceability chain and PDF report | Yes | Yes |
 | Analysis tab: Kinetic Simulator, AFIE, AI recommendation, ML prediction | Yes | Yes |
 | Alerts: list, severity filter, acknowledge, unread badge | Yes | Yes |
-| Settings: My account (ID badge with QR, training, signature, activity, permissions) | Yes | Yes |
+| Settings: My account (employee ID in the header, training, signature, activity, permissions; no ID badge) | Yes | Yes |
 | Settings: Users and employees (add, designation, employee ID, deactivate, reset password) | Yes | Yes |
 | Settings: Roles and permissions | Yes | Yes |
-| Settings: Organism presets editor | **No** | Yes |
+| Settings: Organism presets editor | Yes | Yes |
 | Settings: alert pop-ups on/off | Yes | **No** |
 | Dark/light theme, sync indicator | Yes | Yes |
-| Alert thresholds and Sample defaults sections | No (do not exist anywhere) | No (do not exist anywhere) |
+| Alert thresholds and Sample defaults sections (views of the organism records) | Yes | Yes |
 
 ## Gaps left on purpose
 Each needs more than a small, safe change (new screens plus tests): the Flutter envelope chart and glossary, the Flutter organism/date filters and batch CSV import, the Flutter organism presets editor,

@@ -1,5 +1,56 @@
 # Morning summary (night of 20 Dec 2026, branch `polish`)
 
+## Latest round (your two newest messages: the review list, and "cut the demo down"). Branch `polish` only, nothing merged.
+
+### Demo data: six batches, one per lifecycle stage
+| Stage | Batch | Name | Organism |
+|---|---|---|---|
+| Planned | FERM-2026-005 | Monoclonal Antibody Pre-Culture | Pichia pastoris |
+| Prepared | FERM-2026-008 | Yeast Seed Train, Stage 2 | Saccharomyces cerevisiae |
+| Running | FERM-2026-001 | Ethanol Pilot Run A | Saccharomyces cerevisiae |
+| Completed | FERM-2026-003 | Citric Acid Bioreactor 03 | Aspergillus niger |
+| Downstream | FERM-2026-009 | Citric Acid Production Run 09 | Aspergillus niger |
+| Released | FERM-2026-010 | Ethanol Production Run 10 | Saccharomyces cerevisiae |
+* **Removed (deleted by `seed_demo` on the next deploy, with their readings, samples, alerts and upstream records):** FERM-2026-002 (E. coli insulin fed-batch, active), FERM-2026-004 (Lactobacillus, completed), FERM-2026-006 (Corynebacterium, paused), FERM-2026-007 (Bacillus, aborted). **Changed:** FERM-2026-008 was a Running batch; it is now Prepared and its readings and samples are cleared so it is consistent. Only these five exact codes are touched; a test proves a batch a person made is never deleted.
+* **Recoverable?** Yes, two ways: your verified backup (dumpdata) has all of them, and they are deterministic seed data, so the old definitions are in git history (commit before `Demo set cut to six batches`). Nothing was deleted yet on the live site: that happens when Render deploys after you merge.
+* **Golden reference runs (14 `GOLD-*` batches)** are not deleted: they are the data behind the envelope chart and the organism KPIs. They no longer appear in the batch list, Home or the dashboard total (`?include_reference=true` shows them; opening one by id and the analytics are unchanged). This is why the live list will read 6, not 26.
+* **SCE-001** is your own live batch, not seed data, so a fresh deploy cannot create it. It is Running, so on the live site it is a **seventh** (it duplicates the Running slot). It is not touched. The live site also has `Check0908` ("Sync test", id 12), a test row of yours: delete it by hand if you want exactly seven. Both are live data, so I did not touch them.
+* Science: a test (`test_seeded_runs_are_scientifically_sensible`) checks, for the four batches that have data, that substrate falls (never rises beyond 1 g/L of analytical noise), product and biomass rise, Yp/s is between 0 and 1, titre, productivity > 0 and time in spec is at least 90 %.
+* **Home** shows the 5 most urgent tasks (alerts, live runs, release blockers, downstream, QC, completing, starting, preparing) and "View all N tasks" opens the full list, in both apps, whatever the number of batches.
+
+### The review list (items 1 to 13)
+1. **Digital ID badge removed** (card, QR and its empty state, code and CSS) in both apps. The employee ID stays in the account header ("Employee ID FRV-0001" or "No employee ID yet") and in Users and employees (Admin). Tests changed to assert it is gone and the ID is shown. The unused `qr_flutter` package is still listed in `pubspec.yaml` (harmless; remove with `flutter pub remove qr_flutter` when you have a network).
+2. **"Dissolved O2" tile**: the font (Poppins) has no subscript 2. The label is now "Dissolved oxygen" in both apps.
+3. **Downstream "In 1000 g, out 950 g"**: no arrow (the font has none). Same on web.
+4. **The solid square under "Verified by Q. Analyst"** was the verifier's saved signature image. In my test data that signature is a 1-pixel PNG stretched into the box, which is what the square was; a real signature is the drawn strokes on a white card. Nothing was broken in the app, but the card now has a border and a broken image shows nothing instead of a block. I cannot show a real signature without drawing one on your phone.
+5. **Stepper**: on a narrow card the six steps go in two rows of three (still in order) at a readable 11.5 px; one row on wide screens. Tested at 320x568, 360x740 and landscape: no label shrinks, overlaps or leaves the card.
+6. **Settings sections, the facts:** *Alert thresholds* were never a separate screen: they are the temperature, pH and DO limits inside **Organism presets** (permission `alert.thresholds`, or `organism.manage`): merged, not dropped. *Sample defaults* never existed anywhere in the project (git history only has my own notes about it). I put them back as real, separate Settings sections in both apps: **Organism presets** (everything, `organism.manage`), **Alert thresholds** (the five limits, `alert.thresholds` or `organism.manage`) and **Sample defaults** (the OD600-to-biomass factor `gdcw_per_od`, the only sample-related default the backend has, `organism.manage`). They edit the same organism records. The Flutter app had no organism editor at all; it now has one.
+7. **Web Overview rebuilt** like the phone app: stepper, a status-coloured header card (name, status, organism, phase, substrate and notes), six tiles with icons and colour by value (temperature, pH, dissolved oxygen, volume, biomass, product), "Yield and quality" (KPI cards, check-data banner, note) and Open alerts. The yield cards and alerts moved here from the Samples section, as on the phone.
+8. **Digital signature box**: dark surface, visible teal border, a "Draw your signature here" hint with an icon, a baseline; ink shows light on dark. The saved PNG is still dark ink on transparent, so it reads on the white PDF. Same in both apps.
+9. **Desktop**: from 900 px wide there is a left side navigation (Home, Batches, Alerts, Settings with the alert badge) and the content uses the rest of the width (the six tiles sit in one row). Phones and landscape phones keep the bottom navigation. Checked at 1280 and 1440 by tests (navigation at the left edge, full height, stacked; no horizontal scroll).
+10. **Upstream checklist**: drawn boxes (teal with a tick when done), not text glyphs.
+11. **Phone numbers**: seed accounts now have +91 98765 43201 to 43204 (obviously fake). `replace_user_identity` uses the same range. Test inputs typed by tests are unchanged.
+12. **Glyph sweep**: the font has no ₂ → ← Δ ✓ ☐ ☑ ☾ ☀ ★ ⚠ ✖ ✔ ↓ λ α. Every one was removed or redrawn (theme toggle is now a drawn sun/moon, stepper tick is drawn, "Mean |ΔT|" became "Mean temp. deviation", µ uses the micro sign the font has). Guard tests fail if one comes back: Selenium (web source, phone source, PDF source) and Flutter (`polish_test.dart`). **PDF:** the report code had "≥", "µ", "→" and "←" the base PDF fonts cannot draw; they now read "at least", "µ", and words. I checked the PDF by source and by the existing report tests, **not by rendering and looking at a PDF**: please open one report to confirm.
+13. **Web vs phone, screen by screen:** I fixed what I found: Overview, the signature box, the desktop layout, the checklist, the theme toggle, Home (task cap and order), Settings (three sections). I did **not** do a full screen-by-screen audit of every screen in both apps; what is not covered is listed here honestly: the web Alerts, Batches list and Analysis pages and the phone's equivalents were not compared line by line.
+
+### Tests run tonight on this branch (real runs)
+| Suite | Result |
+|---|---|
+| Backend pytest | **560 passed**, 0 failed |
+| Login suite | **468 of 468 passed** |
+| Selenium Python | **700 passed**, 2 skipped (HTTPS-only), 1 passed on automatic rerun |
+| Flutter `flutter test` | **144 passed**; `flutter analyze` no issues |
+| Android E2E (Kotlin app, full) | see the last line of this section |
+Tests changed (not deleted): seed counts 24 to 20 in the DB and 6 in lists; the Home test now looks in "View all"; the profile and badge tests now assert the badge is absent and the ID is shown; Overview/KPI tests follow the KPI move; the "most urgent first" ordering test replaced an order assertion. New tests: Selenium `test_14_wide_overview_settings.py` (25), Flutter `polish_test.dart` (9) and Home cap tests, backend tests for the six-batch set, the retirement, the list filter and the science checks.
+
+### Screenshots
+Phone app (`shots/polish/flutter2/`): `home.png`, `home_view_all.png`, `batches.png`, `overview.png`, `overview_lower.png`, `overview_320.png` (stepper at 320), `samples.png`, `downstream.png`, `settings_top.png`, `signature_pad_empty.png`, `signature_pad_signed.png`. Web (`shots/polish/web2/`): `home_390/1440`, `batches_390/1440`, `overview_320/390/1280/1440`, `samples_390`, `downstream_390`, `process_checklist_390`, `settings_*`. The Flutter shots use test data (the harness user is the engineer), not your phone; the web shots include three extra test batches the harness created.
+
+### Decisions for you
+* Merge, then Render deploy deletes the four retired demo batches on the live site (recoverable from backup). Say if you would rather keep any.
+* Delete `Check0908` by hand if you want the live list to be exactly the six plus SCE-001.
+* The Kotlin app (`app/`) was not touched by this round: it still has its own Home and batch list; the Appium suite runs against the new seed (result below).
+
 Everything below is on the `polish` branch only. Nothing was pushed to `main`, nothing merged, no live data changed, the live negative-login suite was not run, the phone was not touched.
 
 ## What I did (all committed and pushed to `polish`)
