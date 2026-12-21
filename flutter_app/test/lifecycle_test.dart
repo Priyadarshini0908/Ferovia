@@ -371,7 +371,7 @@ void main() {
       for (var i = 0; i < kHomeTaskLimit; i++) {
         expect(byTag('home_task_${i}_card'), findsOneWidget, reason: 'task $i');
       }
-      expect(byTag('home_task_$kHomeTaskLimit\_card'), findsNothing);
+      expect(byTag('home_task_${kHomeTaskLimit}_card'), findsNothing);
       await scrollTo(t, 'home_tasks_view_all_btn');
       expect(find.textContaining('View all'), findsOneWidget);
       await t.tap(find.byKey(const Key('home_tasks_view_all_btn')));

@@ -18,20 +18,20 @@ class Command(BaseCommand):
         parser.add_argument("user_id", type=int)
         parser.add_argument("--email", required=True, help="must end in @ferovia.local")
         parser.add_argument("--name", required=True)
-        parser.add_argument("--phone", default="+1 555 010 0106", help="must start with +1 555 010 (reserved for fiction)")
+        parser.add_argument("--phone", default="+91 98765 43206", help="must start with +91 98765 432 (obviously fake)")
         parser.add_argument("--apply", action="store_true")
 
     def handle(self, *args, user_id, email, name, phone, apply, **options):
         email = email.strip().lower()
         if not email.endswith("@ferovia.local"):
             raise CommandError("The new e-mail must end in @ferovia.local.")
-        if not phone.startswith("+1 555 010"):
-            raise CommandError("The new phone must start with +1 555 010 (a number reserved for fiction).")
+        if not phone.startswith("+91 98765 432"):
+            raise CommandError("The new phone must start with +91 98765 432 (an obviously fake number).")
         try:
             user = User.objects.get(pk=user_id)
         except User.DoesNotExist:
             raise CommandError(f"No user with id {user_id}.")
-        if user.email.endswith("@ferovia.local") and (not user.phone.strip() or user.phone.startswith("+1 555 010")):
+        if user.email.endswith("@ferovia.local") and (not user.phone.strip() or user.phone.startswith("+91 98765 432")):
             self.stdout.write("Already a fictional account: nothing to do.")
             return
         if User.objects.filter(email__iexact=email).exclude(pk=user.pk).exists():

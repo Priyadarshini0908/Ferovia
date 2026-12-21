@@ -234,10 +234,13 @@ class FakeBackend {
           if (body['batch_code'] == 'DUP') return jsonResponse({'batch_code': ['A batch with this code already exists.']}, 400);
           return jsonResponse({'id': 99, ...body}, 201);
         }
+        if (RegExp(r'/api/organisms/\d+/$').hasMatch(path) && req.method == 'PATCH') return jsonResponse({'id': 1, ...(jsonDecode(req.body) as Map<String, dynamic>)});
         if (path.endsWith('/organisms/')) {
           return jsonResponse({'count': 2, 'results': [
-            {'id': 1, 'name': 'Saccharomyces cerevisiae'},
-            {'id': 2, 'name': 'Escherichia coli'},
+            {'id': 1, 'name': 'Saccharomyces cerevisiae', 't_min': 20, 't_opt': 30, 't_max': 40, 'ph_min': 3.5, 'ph_opt': 5.0, 'ph_max': 7.0, 'do_min': 20,
+             'mu_max': 0.45, 'ks': 2.5, 'gdcw_per_od': 0.4},
+            {'id': 2, 'name': 'Escherichia coli', 't_min': 15, 't_opt': 37, 't_max': 45, 'ph_min': 6.0, 'ph_opt': 7.0, 'ph_max': 8.0, 'do_min': 30,
+             'mu_max': 0.9, 'ks': 0.1, 'gdcw_per_od': 0.35},
           ]});
         }
         if (path.endsWith('/digital-twin/v2/presets/')) {

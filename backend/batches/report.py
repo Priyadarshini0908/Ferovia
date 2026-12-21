@@ -54,7 +54,7 @@ def _g(v, unit="") -> str:
 def _phase_text(batch, samples) -> str:
     n = sum(1 for x in samples if x.biomass_value is not None)
     phase = batch.phase or "not determined"
-    return phase if n >= 3 else f"{phase} (status-based: growth phase not determined, needs ≥ 3 biomass samples)"
+    return phase if n >= 3 else f"{phase} (status-based: growth phase not determined, needs at least 3 biomass samples)"
 
 
 def _utc(dt) -> str:
@@ -213,7 +213,7 @@ def _recommendation(batch):
 
 
 def _qc_cell(sample, style):
-    """"✔ QC verified" with who and when (ZapfDingbats "4" is the tick; the base fonts have no ✔), else a dash."""
+    """A tick and the words QC verified, with who and when (ZapfDingbats "4" is the tick; the base fonts have no tick glyph), else a dash."""
     if not sample.qc_verified:
         return "–"
     when = sample.qc_verified_at.strftime("%Y-%m-%d %H:%M UTC")
@@ -321,7 +321,7 @@ def build_report(batch, user) -> bytes:
                 ["% of theoretical yield", _fmt(kp.get("pct_of_theoretical"), 1) if kp.get("pct_of_theoretical") is not None else "n/a (no simple stoichiometric maximum)", "%"],
                 ["Yx/s (biomass per substrate)" + (" – estimated from OD600" if kp.get("biomass_estimated") else ""), _fmt(kp.get("yx_s")), "g/g"],
                 ["Volumetric productivity", _fmt(kp.get("productivity")), "g/L/h"], ["Substrate conversion", _fmt(kp.get("substrate_conversion_pct"), 1), "%"],
-                ["Max observed specific growth rate μ", _fmt(kp.get("max_mu_obs")), "1/h"], ["Doubling time", _fmt(kp.get("doubling_time_h"), 2), "h"],
+                ["Max observed specific growth rate µ", _fmt(kp.get("max_mu_obs")), "1/h"], ["Doubling time", _fmt(kp.get("doubling_time_h"), 2), "h"],
                 ["Duration", _fmt(kp.get("duration_h"), 1), "h"], ["Theoretical Yp/s of organism", _fmt(kp.get("theoretical_yps")) if kp.get("theoretical_yps") else "n/a", "g/g"]]
     story.append(_table(kpi_rows, [85 * mm, 60 * mm, 35 * mm]))
     if kp.get("check_data"):

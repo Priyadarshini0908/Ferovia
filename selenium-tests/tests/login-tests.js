@@ -447,10 +447,12 @@ describe("Ferovia web: login-tests.js", function () {
         const items = await driver.findElements(By.css('[data-testid^="profile_permission_chip_"][data-testid$="_text"]'));
         assert.ok(items.length > 0, "no permission chips shown"); return `${badge}, ${items.length} permission chips`;
       });
-      tc(id("ROLE_UI"), "Roles", `${role}: profile header, ID badge with QR, stats, certificates, signature and activity are shown`, "Open the profile", "All profile sections present", async () => {
+      tc(id("ROLE_UI"), "Roles", `${role}: profile header with the employee ID, stats, certificates, signature (with its hint) and activity are shown; there is no Digital ID badge`, "Open the profile", "All profile sections present", async () => {
         await signedIn(role, "profile"); await seen("profile_summary_card", 20000);
-        for (const tid of ["profile_header_card", "profile_avatar_text", "profile_id_badge", "profile_qr_code", "profile_stats_row", "profile_certs_title_text", "profile_signature_canvas", "profile_activity_title_text", "profile_permissions_grid"]) await seen(tid, 20000);
-        assert.ok(await js("return !!document.querySelector('[data-testid=\"profile_qr_code\"] svg')"), "the QR code was not drawn");
+        for (const tid of ["profile_header_card", "profile_avatar_text", "profile_employee_id_text", "profile_stats_row", "profile_certs_title_text", "profile_signature_canvas", "profile_activity_title_text", "profile_permissions_grid"]) await seen(tid, 20000);
+        assert.strictEqual(await present("profile_id_badge"), false, "the Digital ID badge is still there");
+        assert.strictEqual(await present("profile_qr_code"), false, "the ID QR code is still there");
+        await seen("profile_signature_hint_text", 20000);
         assert.strictEqual(await present("profile_capabilities_list"), false, 'the old "What you can do" list is still there');
       });
       tc(id("ROLE_UI"), "Roles", `${role}: the theme toggle switches to light and the choice is remembered after a reload`, "Open the profile, press the theme button, reload", "data-theme=light before and after the reload", async () => {

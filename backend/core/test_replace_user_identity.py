@@ -24,7 +24,7 @@ def test_apply_swaps_only_name_email_and_phone():
     old_hash = u.password
     call_command("replace_user_identity", str(u.pk), "--email", "User6@Ferovia.local", "--name", "Demo User Six", "--apply")
     u.refresh_from_db()
-    assert (u.email, u.full_name, u.phone) == ("user6@ferovia.local", "Demo User Six", "+1 555 010 0106")
+    assert (u.email, u.full_name, u.phone) == ("user6@ferovia.local", "Demo User Six", "+91 98765 43206")
     assert u.password == old_hash and u.is_active
 
 

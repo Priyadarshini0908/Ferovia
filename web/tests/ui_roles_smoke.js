@@ -105,7 +105,7 @@ async function startBatch(hdr, id) {
       s.w.location.hash = `#/batches/${bid}`; await s.until(() => s.$("batch_detail_sample_0_verify_btn"));
       s.click("batch_detail_sample_0_verify_btn");
       check("qc: verifying shows the badge", await s.until(() => s.$("batch_detail_sample_0_verified_badge") && !s.$("batch_detail_sample_0_verify_btn")));
-      check("qc: badge text", s.$("batch_detail_sample_0_verified_badge").textContent === "✔ QC verified");
+      check("qc: badge text", s.$("batch_detail_sample_0_verified_badge").textContent === "QC verified");
       s.click("batch_detail_sample_0_edit_btn"); s.set("batch_detail_sample_biomass_g_l_input", "3"); s.click("batch_detail_sample_add_btn");
       check("qc: editing a verified sample clears the badge", await s.until(() => s.$("batch_detail_sample_0_verify_btn") && !s.$("batch_detail_sample_0_verified_badge")));
     }

@@ -128,18 +128,18 @@ SAMPLE_BATCHES = [
 ]
 
 
-# Fictional demo details (555 phone numbers are reserved for fiction); not real people.
+# Fictional demo details (obviously fake Indian numbers, +91 98765 432xx); not real people.
 # key, email env (default), password env, name, account type, designation, profile
 DEMO_USERS = [
     ("admin", ("SEED_ADMIN_EMAIL", "admin@ferovia.local"), "SEED_ADMIN_PASSWORD", "Anika Rao", UserRole.ADMIN, None,
-     {"employee_id": "FRV-0001", "department": "Bioprocess Operations", "phone": "+1 555 010 0101"}),
+     {"employee_id": "FRV-0001", "department": "Bioprocess Operations", "phone": "+91 98765 43201"}),
     ("operator", ("SEED_OPERATOR_EMAIL", "operator@ferovia.local"), "SEED_OPERATOR_PASSWORD", "Daniel Okafor", UserRole.EMPLOYEE,
-     "Process Operator", {"employee_id": "FRV-0102", "department": "Fermentation Suite", "phone": "+1 555 010 0102"}),
+     "Process Operator", {"employee_id": "FRV-0102", "department": "Fermentation Suite", "phone": "+91 98765 43202"}),
     # reuses SEED_VIEWER_PASSWORD so the secrets that already exist keep working
     ("qc", ("SEED_QC_EMAIL", "qc@ferovia.local"), "SEED_VIEWER_PASSWORD", "Sofia Martins", UserRole.EMPLOYEE,
-     "QC Analyst", {"employee_id": "FRV-0203", "department": "Quality Assurance", "phone": "+1 555 010 0103"}),
+     "QC Analyst", {"employee_id": "FRV-0203", "department": "Quality Assurance", "phone": "+91 98765 43203"}),
     ("engineer", ("SEED_ENGINEER_EMAIL", "engineer@ferovia.local"), "SEED_OPERATOR_PASSWORD", "Tomas Weber", UserRole.EMPLOYEE,
-     "Process Engineer", {"employee_id": "FRV-0304", "department": "Process Development", "phone": "+1 555 010 0104"}),
+     "Process Engineer", {"employee_id": "FRV-0304", "department": "Process Development", "phone": "+91 98765 43204"}),
 ]
 
 
