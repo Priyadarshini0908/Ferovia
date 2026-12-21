@@ -10,7 +10,6 @@ from batches import seed_series
 from batches.models import LOCKED_STATUSES, Batch, BatchStatus, Reading, Sample
 from core.models import Designation, User, UserRole
 from core.permission_codes import SEED_DESIGNATIONS
-from intelligence.afie import evaluate_telemetry
 from intelligence.models import Alert
 
 
@@ -38,7 +37,7 @@ SAMPLE_BATCHES = [
         "biomass_concentration": 6.4,
         "product_yield": 18.2,
         "hours_ago": 18,
-        "notes": "Steady exponential growth phase; glucose feed nominal.",
+        "notes": "Pilot run with online readings every 30 minutes and lab samples every 2 hours.",
     },
     {
         "batch_code": "FERM-2026-003",
@@ -231,30 +230,21 @@ class Command(BaseCommand):
         self._seed_upstream(operator_user, now)
         self._seed_downstream(operator_user, seeded_users["qc"], now)
 
-        created_alerts = 0
-        for batch in Batch.objects.all():
-            elapsed = 0.0
-            if batch.started_at:
-                end_ref = batch.ended_at or now
-                elapsed = max((end_ref - batch.started_at).total_seconds() / 3600.0, 0.0)
-            result = evaluate_telemetry(
-                current_temperature=batch.current_temperature,
-                target_temperature=batch.target_temperature,
-                current_ph=batch.current_ph,
-                target_ph=batch.target_ph,
-                dissolved_oxygen=batch.dissolved_oxygen,
-                elapsed_hours=elapsed,
-            )
-            for finding in result["findings"]:
-                _, alert_created = Alert.objects.get_or_create(
-                    batch=batch,
-                    title=finding["title"],
-                    defaults=finding,
-                )
-                if alert_created:
-                    created_alerts += 1
+        # Alerts come from the real AFIE Layer 1 engine (hysteresis and one open alert per variable per batch), run over the seeded
+        # readings: no hand-written alert rows. Reference runs and batches without readings get none. Only the seeded batches are reset.
+        from django.db.models import Q
 
-        self.stdout.write(self.style.SUCCESS(f"Seeded AFIE alerts: {created_alerts} created."))
+        from intelligence.afie_l1 import evaluate_new_readings
+
+        seeded = Batch.objects.filter(Q(is_golden=True, batch_code__startswith="GOLD-") | Q(batch_code__in=[i["batch_code"] for i in SAMPLE_BATCHES]))
+        Alert.objects.filter(batch__in=seeded).delete()
+        seeded.update(afie_last_reading_id=0)
+        opened = 0
+        for code in seed_series.SCENARIOS:
+            batch = Batch.objects.filter(batch_code=code).first()
+            if batch is not None:
+                opened += evaluate_new_readings(batch)["opened"]
+        self.stdout.write(self.style.SUCCESS(f"Seeded AFIE alerts: {opened} opened by the Layer 1 rules."))
 
     def _seed_time_series(self, operator_user, now):
         """Readings for every seeded batch (except the planned one) + 2 golden reference batches per organism.

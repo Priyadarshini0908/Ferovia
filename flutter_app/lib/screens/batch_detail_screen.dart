@@ -295,7 +295,7 @@ class _Header extends StatelessWidget {
         tagged('batch_detail_organism_text', Text('Organism: ${batch.organism}', style: TextStyle(color: fx.textSecondary))),
         if (batch.substrateName.isNotEmpty) Text('Substrate: ${batch.substrateName}', style: TextStyle(color: fx.textSecondary, fontSize: 13)),
         if (batch.phase != null && batch.phase!.isNotEmpty)
-          tagged('batch_detail_phase_text', Text('Phase: ${batch.phase}', style: TextStyle(color: fx.textMuted, fontSize: 12))),
+          tagged('batch_detail_phase_text', Text('Phase: ${phaseLabel(batch.phase!)}', style: TextStyle(color: fx.textMuted, fontSize: 12))),
         if (batch.notes.isNotEmpty)
           tagged('batch_detail_notes_text', Padding(padding: const EdgeInsets.only(top: 6), child: Text(batch.notes, style: TextStyle(color: fx.textMuted, fontSize: 12)))),
       ]),

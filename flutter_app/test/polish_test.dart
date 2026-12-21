@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:ferovia_flutter/screens/batch/stepper_card.dart';
+import 'package:ferovia_flutter/state/samples_logic.dart';
 import 'package:ferovia_flutter/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,6 +23,12 @@ Future<void> _openSettings(WidgetTester t, List<String> perms) async {
 const _drawn = '–—‘’‚“”„†‡•…‰‹›€™−≤≥≈≠∞√∑∂∆';
 
 void main() {
+  test('growth phase wording: every phase the server sends has a proper label', () {
+    expect([for (final p in ['lag', 'exponential', 'deceleration', 'stationary', 'death']) phaseLabel(p)],
+        ['Lag', 'Exponential', 'Deceleration', 'Stationary', 'Death']);
+    expect(phaseLabel('unknown'), 'Not enough samples yet');
+  });
+
   test('no screen text uses a character the bundled font cannot draw (arrows, subscripts, Greek, check marks)', () {
     final bad = <String, Set<String>>{};
     for (final f in Directory('lib').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'))) {

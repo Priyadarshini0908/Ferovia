@@ -646,7 +646,7 @@
   const KPI_ROWS = [["titre", "Titre", "g/L", 3], ["yp_s", "Yp/s", "g/g", 3], ["pct_of_theoretical", "% of theoretical yield", "%", 1], ["yx_s", "Yx/s", "g/g", 3],
     ["productivity", "Productivity", "g/L/h", 3], ["substrate_conversion_pct", "Substrate conversion", "%", 1], ["max_mu_obs", "Max observed µ", "1/h", 3], ["doubling_time_h", "Doubling time", "h", 2]];
   const SAMPLE_FIELDS = [["time_h", "Time (h)", 0, 5000, true], ["biomass_g_l", "Biomass (g DCW/L)", 0, 500], ["od600", "OD600 (AU; used to estimate biomass)", 0, 1000], ["substrate_g_l", "Substrate (g/L)", 0, 1000], ["product_g_l", "Product (g/L)", 0, 500]];
-  const PHASE_LABEL = { lag: "Lag", exponential: "Exponential", deceleration: "Deceleration", stationary: "Stationary", death: "Death" };
+  const PHASE_LABEL = { lag: "Lag", exponential: "Exponential", deceleration: "Deceleration", stationary: "Stationary", death: "Death", unknown: "Not enough samples yet" };
   const has_ = (v) => v != null && v !== "" && String(v).toLowerCase() !== "null" && String(v) !== "undefined";
   const line = (label, v, id, unit = "") => (has_(v) ? h("p", { class: "muted", ...T(id) }, `${label}: ${v}${unit ? " " + unit : ""}`) : null);   // empty fields are hidden, never "null"
   const dash = (v, unit = "") => (v == null || v === "" ? "–" : `${v}${unit ? " " + unit : ""}`);   // never print "null"

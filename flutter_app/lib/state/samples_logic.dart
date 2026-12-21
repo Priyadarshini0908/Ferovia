@@ -54,6 +54,16 @@ SampleCheck validateSample(Map<String, String> values, {bool forEdit = false}) {
 }
 
 
+/// The growth phase as the Overview words it (the server sends lag / exponential / deceleration / stationary / death).
+String phaseLabel(String p) => const {
+      'lag': 'Lag',
+      'exponential': 'Exponential',
+      'deceleration': 'Deceleration',
+      'stationary': 'Stationary',
+      'death': 'Death',
+      'unknown': 'Not enough samples yet',
+    }[p] ?? p;
+
 /// A stored signature is shown only if it is a PNG big enough to be a signature (the pad saves at least 2x a 150 px box).
 /// A blank, broken or 1-pixel image would show as a white bar, so it is treated as "no signature".
 bool isUsableSignature(List<int> b) {

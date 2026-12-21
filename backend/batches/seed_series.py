@@ -27,7 +27,8 @@ PROFILES = {
 
 # per-seeded-batch scenario: run length, quality (amplitude), optional end drift, OD600 available?
 SCENARIOS = {
-    "FERM-2026-001": dict(hours=18, q=0.98),
+    # FERM-2026-001 is running and drifts in the last hours (temperature up, pH down): the AFIE Layer 1 rules open two real alerts on it.
+    "FERM-2026-001": dict(hours=18, q=0.98, end_T=33.2, end_pH=3.9, drift_from=0.78),
     # FERM-2026-003 carries the deliberate quality flag of the demo: its product is recorded 1.7x too high, so Yp/s is above the theoretical
     # maximum and the "check data" warning shows. Every other demo batch is clean.
     "FERM-2026-003": dict(hours=24, q=0.97, product_scale=1.7),

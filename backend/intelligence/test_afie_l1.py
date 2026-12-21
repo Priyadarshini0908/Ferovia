@@ -217,5 +217,7 @@ def test_batch_phase_property_uses_samples_and_status():
         Sample.objects.create(batch=b, time_h=t, biomass_g_l=x, biomass_method="DCW", substrate_g_l=10, product_g_l=0)
     assert b.phase == "exponential"                                          # mu_obs = ln2/2 = 0.35 >= 0.5 * 0.40
     b.status = "completed"; b.save()
-    assert b.phase == "completed"
-    assert mk("PH2").phase == "planned"
+    assert b.phase == "exponential"                                          # a finished batch shows the phase it ended in
+    assert mk("PH2").phase == ""                                             # planned: not a growth phase, so blank
+    pre = mk("PH3"); pre.status = "prepared"; pre.save()
+    assert pre.phase == ""

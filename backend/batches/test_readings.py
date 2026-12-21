@@ -353,7 +353,11 @@ def test_seeded_runs_are_scientifically_sensible(seeded):
             assert k["check_data"] and k["yp_s"] > k["theoretical_yps"], (code, k)
         else:                            # every other demo batch is clean: realistic yields and no warning
             assert 0 < k["yp_s"] < 1 and not k["check_data"] and k["check_data_reasons"] == [], (code, k)
-        assert science.spec_kpis(pts, b.target_temperature, b.target_ph, science.do_min_for(b.organism))["pct_in_spec_overall"] >= 90, code
+        in_spec = science.spec_kpis(pts, b.target_temperature, b.target_ph, science.do_min_for(b.organism))["pct_in_spec_overall"]
+        if code == "FERM-2026-001":      # the running batch drifts (temperature up, pH down) in its last hours, on purpose: AFIE alerts on it
+            assert 70 <= in_spec < 90, (code, in_spec)
+        else:
+            assert in_spec >= 90, (code, in_spec)
 
 
 @pytest.mark.django_db
@@ -403,3 +407,14 @@ def test_headline_demo_batch_is_clean_and_exactly_one_batch_is_flagged(seeded):
     flagged = [b.batch_code for b in Batch.objects.filter(is_golden=False) if science.batch_kpis(b)["check_data"]]
     assert flagged == ["FERM-2026-003"]
     assert science.batch_kpis(Batch.objects.get(batch_code="FERM-2026-001"))["check_data_reasons"] == []
+
+
+@pytest.mark.django_db
+def test_seeded_alerts_come_from_afie_layer1_one_open_alert_per_variable(seeded):
+    """The demo has exactly two alerts, both real Layer 1 episodes on the running batch: de-duplicated (several occurrences, one row
+    per variable), critical, and none on reference runs or batches without readings."""
+    from intelligence.models import Alert
+    rows = list(Alert.objects.all())
+    assert sorted((a.batch.batch_code, a.variable) for a in rows) == [("FERM-2026-001", "ph"), ("FERM-2026-001", "temperature")]
+    assert all(a.severity == "critical" and a.state == "open" and a.occurrences > 1 for a in rows)
+    assert not Alert.objects.filter(batch__is_golden=True).exists()

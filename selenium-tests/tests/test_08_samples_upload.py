@@ -64,9 +64,12 @@ def test_samples_api_roundtrip_and_kpi_units():
 
 
 def test_sample_detail_phase_label_shown(fresh):
+    # a planned batch has no growth phase yet, so the line is blank even when samples exist; a running batch shows its phase
     b = _api_create()
     for t, x in [(0, 0.2), (4, 0.5), (8, 1.4), (12, 3.5)]: api("POST", f"api/batches/{b['id']}/samples/", "qc", json={"time_h": t, "biomass_g_l": x})
     go(fresh, f"batches/{b['id']}", "operator"); assert has(fresh, "batch_detail_code_text", 40)
+    assert absent(fresh, "batch_detail_phase_text", 2)
+    go(fresh, "batches/1", "operator"); assert has(fresh, "batch_detail_code_text", 40)
     assert has(fresh, "batch_detail_phase_text", 20)       # the phase is part of the Overview header card
 
 
