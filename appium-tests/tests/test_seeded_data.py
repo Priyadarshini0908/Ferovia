@@ -4,7 +4,8 @@ import pytest
 from pages.screens import BatchDetailPage, BatchesPage, NavBar
 from utils.tc import case
 
-SEEDED = [f"FERM-2026-00{i}" for i in range(1, 9)]
+# the six demo batches, one per lifecycle stage (the four earlier demo batches 002, 004, 006 and 007 were retired)
+SEEDED = ["FERM-2026-001", "FERM-2026-003", "FERM-2026-005", "FERM-2026-008", "FERM-2026-009", "FERM-2026-010"]
 ORGANISMS = ["Saccharomyces", "Escherichia", "Aspergillus", "Lactobacillus", "Pichia", "Corynebacterium", "Bacillus"]
 STATUSES = ["planned", "active", "paused", "completed", "aborted"]
 TABS = ["dashboard", "batches", "twin", "afie", "alerts", "profile"]
