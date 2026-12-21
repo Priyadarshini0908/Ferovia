@@ -20,19 +20,23 @@ void main() {
         expect(byTag(tag), findsOneWidget, reason: tag);
       }
       for (final tag in ['profile_stats_title', 'profile_certs_title', 'profile_signature_title', 'profile_activity_title',
-        'profile_permissions_title', 'profile_prefs_title']) {
+        'profile_prefs_title']) {
         await scrollTo(t, tag);
         expect(byTag(tag), findsOneWidget, reason: tag);
       }
       await close(t);
     });
 
-    testWidgets('the permission list is the one the account really has, not a fixed list', (t) async {
-      await _openSettings(t, ['batch.view']);
-      await scrollTo(t, 'profile_permissions_title');
-      expect(byTag('profile_permissions_title'), findsOneWidget);
-      expect(find.textContaining('user.manage'), findsNothing);
-      await close(t);
+    testWidgets('there is no "What I may do" section or permission chips, for any role', (t) async {
+      for (final perms in [['batch.view'], engineerPerms, ['batch.view', 'user.manage', 'role.manage']]) {
+        await _openSettings(t, perms);
+        await scrollTo(t, 'profile_prefs_title');
+        expect(byTag('profile_permissions_title'), findsNothing);
+        expect(find.text('What I may do'), findsNothing);
+        expect(find.textContaining('user.manage'), findsNothing);
+        expect(find.textContaining('batch · view'), findsNothing);
+        await close(t);
+      }
     });
 
     testWidgets('sign out sits in My account and returns to the login screen', (t) async {

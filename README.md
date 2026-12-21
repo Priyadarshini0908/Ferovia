@@ -10,7 +10,7 @@ Ferovia is a fermentation monitoring platform that follows a batch through its w
 One **Django REST Framework** API (live on Render, PostgreSQL) serves three clients that always show the same data: a **web app** (`web/`), a **Flutter app** (`flutter_app/`, the phone app) and the original **native Android app** (`app/`, Kotlin + Jetpack Compose).
 The rules (who may do what, what must be recorded before a step) are enforced by the server, so every client behaves the same.
 
-This repository is structured to satisfy three QA & Engineering evaluation briefs:
+This repository is structured to satisfy three quality & engineering evaluation briefs:
 - **Brief A:** Android Appium E2E Automation + GitHub Actions CI/CD + GitHub Pages Reporting
 - **Brief B:** Backend Security Assessment (SAST, DAST, Dependency Scanning, Functional API Testing)
 - **Brief C:** Performance & Load Testing (k6 primary execution + Artillery & JMeter scripts)

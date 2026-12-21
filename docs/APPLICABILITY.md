@@ -2,7 +2,7 @@
 
 # Evaluation Brief Applicability & Stack Mapping
 
-This document clarifies how the three college QA evaluation briefs map onto **Ferovia** and explicitly documents items marked **N/A** or **Stack-Scoped** with technical justification.
+This document clarifies how the three college evaluation briefs map onto **Ferovia** and explicitly documents items marked **N/A** or **Stack-Scoped** with technical justification.
 
 ---
 

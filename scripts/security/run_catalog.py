@@ -266,7 +266,7 @@ def op_role_change():
 
 def profile_escalation():
     need("qc")
-    call("PATCH", "api/auth/profile/", "qc", json={"role": "admin", "full_name": "QA Analyst"})
+    call("PATCH", "api/auth/profile/", "qc", json={"role": "admin", "full_name": "QC Analyst"})
     return ok(call("GET", "api/auth/profile/", "qc").json().get("role") == "employee", "role still employee")
 
 

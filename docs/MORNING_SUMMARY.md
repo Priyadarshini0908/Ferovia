@@ -1,5 +1,18 @@
 # Morning summary (night of 20 Dec 2026, branch `polish`)
 
+## Freeze round (five fixes, nothing new added). Branch `polish` only, nothing merged.
+
+1. **QC only, no QA.** Every place "QA" was used: seed department of the QC user "Quality Assurance" (now "Quality Control", `seed_demo.py`); Flutter test fixture certificate issuer "QA dept" (now "QC dept"; this is the one you saw in my screenshot: it came from my test fixtures, not the live site); backend test inputs (issuer "QA", department "QA", bio "QA Reviewer") and the security catalogue full name "QA Analyst" (now QC); documents that said "QA" meaning the college's evaluation briefs, not a department (`PROGRESS.md` title, `README.md`, `docs/APPLICABILITY.md`, `docs/MASTER_PROMPT.md`), reworded so the letters QA no longer appear. The app screens never had a QA department.
+   **The live database may still say "Quality Assurance" for the QC user:** the seed only creates that account once, so change it in Settings (Department) on the live site.
+2. **Counts agree.** The "12 / Active 4 / Completed 6 / B-100" numbers were from my screenshot harness (a fake backend with test batches B-100, B-200, B-300 plus nine fixtures), never the live site. I rebuilt the screenshots from a real backend seeded on an empty scratch database: batch list 6, Home "Total batches" 6, Active 1, Completed 1, tasks "View all 7 tasks" (5 shown), all from the same non-reference query. The twelve are not a thing on the server: nothing extra exists, so nothing was done with them. B-100 is a test fixture only. The 14 `GOLD-*` reference runs stay hidden from every count.
+   **Live site:** it will read 6 plus your own SCE-001 (7). SCE-001 is **not one of the six**; it is an extra Running batch. `Check0908` is deleted by `python scripts/live_fixups.py --apply` (dry run first; exact code, one match only). I did not touch live data.
+3. **"What I may do" removed** from Settings for every role in the Flutter app and the web app (the Permissions chip section is gone too). Tests now assert it is absent.
+4. **Signature bar.** A stored signature is shown only if it is a real PNG of signature size; a blank or 1-pixel image shows nothing (the "Verified by" line stays). A proper signature still renders. New test for the tiny case.
+5. **FERM-2026-001 is clean** (Yp/s 0.41, 80.2 % of theoretical, no warning). The one deliberate quality flag is **FERM-2026-003** (Completed, Citric Acid Bioreactor 03): its product is recorded 1.7x too high, so Yp/s 1.19 is above the theoretical 1.07 and the Overview shows "check the data". Test `test_headline_demo_batch_is_clean_and_exactly_one_batch_is_flagged` pins both. The "Biomass looks too low" text was a fixture line in my Flutter test backend only.
+**Not done / still needed:** a new full Android E2E run on the final commit (the 395-passed run was on an earlier commit). Live fixes (delete Check0908 and the SCE-001 sample, QC department text) wait for you.
+
+---
+
 ## Latest round (your two newest messages: the review list, and "cut the demo down"). Branch `polish` only, nothing merged.
 
 ### Demo data: six batches, one per lifecycle stage
@@ -14,7 +27,7 @@
 * **Removed (deleted by `seed_demo` on the next deploy, with their readings, samples, alerts and upstream records):** FERM-2026-002 (E. coli insulin fed-batch, active), FERM-2026-004 (Lactobacillus, completed), FERM-2026-006 (Corynebacterium, paused), FERM-2026-007 (Bacillus, aborted). **Changed:** FERM-2026-008 was a Running batch; it is now Prepared and its readings and samples are cleared so it is consistent. Only these five exact codes are touched; a test proves a batch a person made is never deleted.
 * **Recoverable?** Yes, two ways: your verified backup (dumpdata) has all of them, and they are deterministic seed data, so the old definitions are in git history (commit before `Demo set cut to six batches`). Nothing was deleted yet on the live site: that happens when Render deploys after you merge.
 * **Golden reference runs (14 `GOLD-*` batches)** are not deleted: they are the data behind the envelope chart and the organism KPIs. They no longer appear in the batch list, Home or the dashboard total (`?include_reference=true` shows them; opening one by id and the analytics are unchanged). This is why the live list will read 6, not 26.
-* **SCE-001** is your own live batch, not seed data, so a fresh deploy cannot create it. It is Running, so on the live site it is a **seventh** (it duplicates the Running slot). It is not touched. The live site also has `Check0908` ("Sync test", id 12), a test row of yours: delete it by hand if you want exactly seven. Both are live data, so I did not touch them.
+* **SCE-001** is your own live batch, not seed data, so a fresh deploy cannot create it. It is Running, so on the live site it is a **seventh** (it duplicates the Running slot). It is not touched. The live site also has `Check0908` ("Sync test", id 12), a test row of yours: `scripts/live_fixups.py --apply` deletes it. Both are live data, so I did not touch them.
 * Science: a test (`test_seeded_runs_are_scientifically_sensible`) checks, for the four batches that have data, that substrate falls (never rises beyond 1 g/L of analytical noise), product and biomass rise, Yp/s is between 0 and 1, titre, productivity > 0 and time in spec is at least 90 %.
 * **Home** shows the 5 most urgent tasks (alerts, live runs, release blockers, downstream, QC, completing, starting, preparing) and "View all N tasks" opens the full list, in both apps, whatever the number of batches.
 
@@ -48,7 +61,7 @@ Phone app (`shots/polish/flutter2/`): `home.png`, `home_view_all.png`, `batches.
 
 ### Decisions for you
 * Merge, then Render deploy deletes the four retired demo batches on the live site (recoverable from backup). Say if you would rather keep any.
-* Delete `Check0908` by hand if you want the live list to be exactly the six plus SCE-001.
+* `scripts/live_fixups.py --apply` deletes `Check0908` (dry run first).
 * The Kotlin app (`app/`) was not touched by this round: it still has its own Home and batch list; the full Appium suite ran against the new seed in CI: 393 passed, 4 failed because they named retired batches (fixed; a clean full run followed: 395 passed, 0 failed).
 
 Everything below is on the `polish` branch only. Nothing was pushed to `main`, nothing merged, no live data changed, the live negative-login suite was not run, the phone was not touched.

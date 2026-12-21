@@ -440,16 +440,16 @@ describe("Ferovia web: login-tests.js", function () {
         assert.ok(ys.every((y) => y !== null), `missing section: ${want[ys.indexOf(null)]}`);
         assert.deepStrictEqual([...ys].sort((a, b) => a - b), ys, `sections out of order: ${want.join(", ")}`);
       });
-      tc(id("ROLE_UI"), "Roles", `${role}: profile badge and permission chips`, "Open the profile", `Badge ${BADGE[role]} and the permission chip grid`, async () => {
+      tc(id("ROLE_UI"), "Roles", `${role}: profile badge, and no permission chips`, "Open the profile", `Badge ${BADGE[role]} and no permission section`, async () => {
         await signedIn(role, "profile");
         const badge = (await text("profile_role_badge")).trim().toUpperCase();
         assert.strictEqual(badge, BADGE[role]);
         const items = await driver.findElements(By.css('[data-testid^="profile_permission_chip_"][data-testid$="_text"]'));
-        assert.ok(items.length > 0, "no permission chips shown"); return `${badge}, ${items.length} permission chips`;
+        assert.strictEqual(items.length, 0, "permission chips are still shown"); assert.strictEqual(await present("profile_permissions_title_text"), false, "the Permissions section is still shown"); return `${badge}, no permission section`;
       });
       tc(id("ROLE_UI"), "Roles", `${role}: profile header with the employee ID, stats, certificates, signature (with its hint) and activity are shown; there is no Digital ID badge`, "Open the profile", "All profile sections present", async () => {
         await signedIn(role, "profile"); await seen("profile_summary_card", 20000);
-        for (const tid of ["profile_header_card", "profile_avatar_text", "profile_employee_id_text", "profile_stats_row", "profile_certs_title_text", "profile_signature_canvas", "profile_activity_title_text", "profile_permissions_grid"]) await seen(tid, 20000);
+        for (const tid of ["profile_header_card", "profile_avatar_text", "profile_employee_id_text", "profile_stats_row", "profile_certs_title_text", "profile_signature_canvas", "profile_activity_title_text"]) await seen(tid, 20000);
         assert.strictEqual(await present("profile_id_badge"), false, "the Digital ID badge is still there");
         assert.strictEqual(await present("profile_qr_code"), false, "the ID QR code is still there");
         await seen("profile_signature_hint_text", 20000);

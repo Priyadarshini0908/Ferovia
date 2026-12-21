@@ -137,7 +137,7 @@ DEMO_USERS = [
      "Process Operator", {"employee_id": "FRV-0102", "department": "Fermentation Suite", "phone": "+91 98765 43202"}),
     # reuses SEED_VIEWER_PASSWORD so the secrets that already exist keep working
     ("qc", ("SEED_QC_EMAIL", "qc@ferovia.local"), "SEED_VIEWER_PASSWORD", "Sofia Martins", UserRole.EMPLOYEE,
-     "QC Analyst", {"employee_id": "FRV-0203", "department": "Quality Assurance", "phone": "+91 98765 43203"}),
+     "QC Analyst", {"employee_id": "FRV-0203", "department": "Quality Control", "phone": "+91 98765 43203"}),
     ("engineer", ("SEED_ENGINEER_EMAIL", "engineer@ferovia.local"), "SEED_OPERATOR_PASSWORD", "Tomas Weber", UserRole.EMPLOYEE,
      "Process Engineer", {"employee_id": "FRV-0304", "department": "Process Development", "phone": "+91 98765 43204"}),
 ]

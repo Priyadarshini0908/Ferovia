@@ -87,8 +87,7 @@ async function startBatch(hdr, id) {
     s.w.location.hash = "#/profile"; await s.until(() => s.$("profile_summary_card"));
     const caps = [...s.w.document.querySelectorAll('[data-testid^="profile_permission_chip_"]')].map((e) => e.textContent);
     check(`${role}: the old "What you can do" bullet list is gone`, !s.$("profile_capabilities_list") && !s.$("profile_capabilities_title_text"));
-    check(`${role}: permission chips in plain words`, caps.length > 3 && caps.every((c) => !/[a-z]+\.[a-z_]+/.test(c)), caps.join(" | "));
-    check(`${role}: delete listed only for Admin`, caps.includes("Delete batches") === (role === "admin"));
+    check(`${role}: no permission chips and no Permissions section`, caps.length === 0 && !s.$("profile_permissions_title_text"));
     check(`${role}: designation is read-only`, s.$("profile_designation_input").disabled);
     const gear = want.users || want.organisms;
     check(`${role}: no Settings gear (the sections are on the page)`, !s.$("settings_gear_btn"));

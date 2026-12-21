@@ -1,7 +1,7 @@
 > **Earlier version.** This page describes the first, native Kotlin (Android) version of Ferovia, kept for reference and because its Appium suite is still part of the project. The current phone app is the Flutter app (`flutter_app/`) and there is also a web app; see the README and `docs/CODE_MAP.md`. Nothing here is distributed as an APK.
 
 PROJECT: Ferovia, an AI-powered fermentation monitoring app, built as a NATIVE ANDROID APP
-with a Django REST backend. This is a college QA project. It must satisfy THREE evaluation briefs:
+with a Django REST backend. This is a college quality-and-engineering project. It must satisfy THREE evaluation briefs:
   (A) Android Appium E2E automation + CI/CD + GitHub Pages reporting
   (B) Backend security assessment (SAST, DAST, dependency scanning, functional API tests)
   (C) Performance and load testing (baseline, stress, spike, endurance)

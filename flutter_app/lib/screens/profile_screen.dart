@@ -55,8 +55,6 @@ class ProfileScreen extends StatelessWidget {
         _SignatureCard(pc: pc),
         const SectionTitle('Recent activity', 'profile_activity_title'),
         _Activity(pc: pc),
-        const SectionTitle('What I may do', 'profile_permissions_title'),
-        _Permissions(granted: perms),
         const SectionTitle('Preferences', 'profile_prefs_title'),
         const _Preferences(),
         const SizedBox(height: 14),
@@ -405,34 +403,6 @@ class _Activity extends StatelessWidget {
       ]),
     );
   }
-}
-
-class _Permissions extends StatelessWidget {
-  final Set<String> granted;
-  const _Permissions({required this.granted});
-  @override
-  Widget build(BuildContext context) {
-    final fx = context.fx;
-    return AppCard(
-      child: Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final e in RolePolicy.permissionLabels.entries)
-          tagged(
-            'profile_perm_${e.key.replaceAll('.', '_')}',
-            Tooltip(
-              message: e.value,
-              child: PillChip(
-                _short(e.key),
-                color: granted.contains(e.key) ? statusSuccess : fx.textMuted,
-                icon: granted.contains(e.key) ? Icons.check_circle_outline : Icons.lock_outline,
-              ),
-            ),
-            label: '${e.value}: ${granted.contains(e.key) ? 'allowed' : 'not allowed'}',
-          ),
-      ]),
-    );
-  }
-
-  static String _short(String code) => code.split('.').map((p) => p.replaceAll('_', ' ')).join(' · ');
 }
 
 class _Preferences extends StatelessWidget {

@@ -18,12 +18,12 @@ def test_user_edits_own_contact_fields_but_not_designation_employee_id_or_role(a
     before = (u.role, u.designation_id)
     api_client.force_authenticate(user=u)
     r = api_client.patch(reverse("auth-profile"), {
-        "full_name": "New Name", "phone": "+1 555 010 9999", "designation": "Process Engineer", "department": "QA",
+        "full_name": "New Name", "phone": "+1 555 010 9999", "designation": "Process Engineer", "department": "QC",
         "designation_id": designation("Process Engineer").id, "employee_id": "HACK-1", "role": "admin", "is_active": False,
     }, format="json")
     assert r.status_code == status.HTTP_200_OK
     u.refresh_from_db()
-    assert (u.full_name, u.phone, u.department) == ("New Name", "+1 555 010 9999", "QA")
+    assert (u.full_name, u.phone, u.department) == ("New Name", "+1 555 010 9999", "QC")
     assert (u.role, u.designation_id) == before and u.is_active and u.employee_id == "FRV-9"
     assert r.data["employee_id"] == "FRV-9" and r.data["phone"] == "+1 555 010 9999"
 

@@ -1571,8 +1571,6 @@
         row("Employee ID (set by an Admin)", u.employee_id, "profile_employee_id_text"), row("Joined", fmtDate(u.date_joined), "profile_joined_text"), row("Last login", fmtDate(u.last_login), "profile_last_login_text"),
         row("Phone", u.phone, "profile_phone_text"), row("Designation (set by an Admin)", u.designation, "profile_designation_text"), row("Department", u.department, "profile_department_text"),
         row("Batches created", String(u.batches_created), "profile_batches_created_text")),
-        h("h2", T("profile_permissions_title_text"), "Permissions"),
-        h("div", { class: "chips", ...T("profile_permissions_grid") }, (u.capabilities || []).filter((c) => !/^Edit your own/.test(c)).map((c, i) => h("span", { class: "pchip", ...T(`profile_permission_chip_${i}_text`) }, c))), msg,
         h("div", { class: "row", style: "margin-top:12px" }, h("button", { class: "btn ghost", ...T("profile_edit_toggle_btn"), onclick: () => { const f = document.getElementById("pf_form"); f.style.display = f.style.display === "none" ? "" : "none"; } }, "Edit profile"),
           h("button", { class: "btn ghost", ...T("profile_password_toggle_btn"), onclick: () => { const f = document.getElementById("pw_form"); f.style.display = f.style.display === "none" ? "" : "none"; } }, "Change password")),
         h("div", { class: "card", id: "pf_form", style: "display:none", ...T("profile_edit_form") }, h("h2", { style: "margin-top:0" }, "Edit profile"), field("Full name", "pf_name", u.full_name, { t: "profile_fullname_input" }),

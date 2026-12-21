@@ -54,6 +54,14 @@ SampleCheck validateSample(Map<String, String> values, {bool forEdit = false}) {
 }
 
 
+/// A stored signature is shown only if it is a PNG big enough to be a signature (the pad saves at least 2x a 150 px box).
+/// A blank, broken or 1-pixel image would show as a white bar, so it is treated as "no signature".
+bool isUsableSignature(List<int> b) {
+  if (b.length < 33 || b[0] != 0x89 || b[1] != 0x50 || b[2] != 0x4E || b[3] != 0x47) return false;
+  int u32(int o) => (b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3];
+  return u32(16) >= 40 && u32(20) >= 16;
+}
+
 /// The server only calculates Yp/s, Yx/s and % of theoretical when the substrate falls by at least this much (g/L).
 const minSubstrateDrop = 0.5;
 

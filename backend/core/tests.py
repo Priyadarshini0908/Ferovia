@@ -133,7 +133,7 @@ def test_profile_view_and_update_cannot_escalate_role(api_client, users):
 
     patch_resp = api_client.patch(
         reverse("auth-profile"),
-        {"full_name": "Updated Viewer", "bio": "QA Reviewer", "role": "admin"},
+        {"full_name": "Updated Viewer", "bio": "QC Reviewer", "role": "admin"},
         format="json",
     )
     assert patch_resp.status_code == status.HTTP_200_OK

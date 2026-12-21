@@ -52,6 +52,8 @@ Map<String, dynamic> analyticsJson() => {
       ],
     };
 
+/// A realistic signature: 160 x 60 px, dark ink on transparent (what the signature pad saves).
+const signaturePng = 'iVBORw0KGgoAAAANSUhEUgAAAKAAAAA8CAYAAADha7EVAAABp0lEQVR4nO2WwXXDMAzFfO+xi2T/5doRYluUQOnjgFtiAaSen6+f388lQoELSDa4gGSDC0g2uIBkgwtINriAZIMLSDa4gGSDC0g2uIBkgwtINriAZIMLSDa4gGSDC0g2uIBkgwtINriAZIMLSDa4gC/8fYH2m913fCMtN7KY3ZdkX9ML+PTy7bakt31HNtKi38Srf0/zxvfoRlq2asg7LGikcZdL+NiRFq4cbucFVbkd10hLVw+144JqnY5q7CLeYhidFpPS2EG83VA2cTii8Rr5c4H0zLOpD/eV51KXsKzxqnhI0+UQ5xGXgjxv+MyVAb6R9j+3fJarAo74Xrn5/NP7Sp+/IqDD5UtpvK7b90Fdlt5SIn+0W22pbz9JWmqTtJ0+1IYRG65LeqTCrHWcttI4ajOO57Xo5XW6SlXSEmoTSM3lgZ+i6itP0mOHOxMqIV71f1lfNnA2YcHT4SvW1eTX8T6wTNGwQeSOFlZtTtkHs04OAXwJ7TZ8fL+K1bY8zyGLhdgAAAAASUVORK5CYII=';
 const tinyPng = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
 http.Response jsonResponse(Object body, [int status = 200]) =>
@@ -88,6 +90,9 @@ class FakeBackend {
   String? batch1Status; // overrides B-100's status (planned, prepared, active, completed, downstream, released ...)
   /// Extra planned batches (ids 100 and up), to check that long lists stay tidy.
   int extraBatches = 0;
+
+  /// Makes the stored QC signature a 1-pixel image (as a broken or blank upload would be).
+  bool tinySignature = false;
   /// Replaces the three built-in batches (used by the screenshot harness to show the six-batch demo set).
   List<Map<String, dynamic>>? batchesOverride;
   List<Map<String, dynamic>> _batches() => batchesOverride ?? [
@@ -109,7 +114,7 @@ class FakeBackend {
     {'kind': 'formulation', 'label': 'Formulation and packaging', 'recorded': false},
   ];
   List<Map<String, dynamic>> certs = [
-    {'id': 1, 'user': 7, 'kind': 'training', 'name': 'Aseptic technique', 'issuer': 'QA dept', 'valid_until': '2099-01-01', 'days_left': 5000, 'expired': false, 'state': 'valid'},
+    {'id': 1, 'user': 7, 'kind': 'training', 'name': 'Aseptic technique', 'issuer': 'QC dept', 'valid_until': '2099-01-01', 'days_left': 5000, 'expired': false, 'state': 'valid'},
     {'id': 2, 'user': 7, 'kind': 'certification', 'name': 'Autoclave licence', 'issuer': 'Safety', 'valid_until': '2020-01-01', 'days_left': -2000, 'expired': true, 'state': 'expired'},
   ];
   List<Map<String, dynamic>> activityRows = [
@@ -409,7 +414,7 @@ class FakeBackend {
             return jsonResponse({'count': samples.length, 'results': samples});
           }
           if (RegExp(r'^samples/22/signature/$').hasMatch(rest)) {
-            return jsonResponse({'verified': true, 'signed_by': 'Q. Analyst', 'image': 'data:image/png;base64,$tinyPng'});
+            return jsonResponse({'verified': true, 'signed_by': 'Q. Analyst', 'image': 'data:image/png;base64,${tinySignature ? tinyPng : signaturePng}'});
           }
           if (RegExp(r'^samples/\d+/signature/$').hasMatch(rest)) return jsonResponse({'verified': false, 'signed_by': '', 'image': null});
           final ms = RegExp(r'^samples/(\d+)/(verify/)?$').firstMatch(rest);

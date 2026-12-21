@@ -128,14 +128,13 @@ void main() {
       await close(t);
     });
 
-    testWidgets('permissions: allowed ones say allowed (check icon), the rest are locked', (t) async {
+    testWidgets('permissions: the account page shows no permission chips (the "What I may do" section is gone)', (t) async {
       final be = FakeBackend();
       await openProfile(t, be);
-      await scrollTo(t, 'profile_perm_qc_verify');
-      expect(label(t, 'profile_perm_qc_verify'), contains(': allowed'));
-      expect(label(t, 'profile_perm_batch_delete'), contains(': not allowed'));
-      expect(find.descendant(of: byTag('profile_perm_batch_delete'), matching: find.byIcon(Icons.lock_outline)), findsOneWidget);
-      expect(find.descendant(of: byTag('profile_perm_qc_verify'), matching: find.byIcon(Icons.check_circle_outline)), findsOneWidget);
+      await scrollTo(t, 'profile_dark_mode_switch');
+      expect(byTag('profile_perm_qc_verify'), findsNothing);
+      expect(byTag('profile_perm_batch_delete'), findsNothing);
+      expect(find.byIcon(Icons.lock_outline), findsNothing);
       await close(t);
     });
 
@@ -242,6 +241,16 @@ void main() {
       await scrollTo(t, 'batch_detail_sample_1_signature_image');
       expect(byTag('batch_detail_sample_1_signature_image'), findsOneWidget);
       expect(byTag('batch_detail_sample_0_signature_image'), findsNothing);
+      await close(t);
+    });
+
+    testWidgets('a blank or 1-pixel stored signature shows nothing (no white bar) but the sample still says who verified it', (t) async {
+      final be = FakeBackend()..tinySignature = true;
+      await boot(t, be, perms: lab);
+      await openFirstBatch(t, tab: 'process');
+      await scrollTo(t, 'batch_detail_sample_1_row');
+      expect(find.textContaining('Verified by'), findsOneWidget);
+      expect(byTag('batch_detail_sample_1_signature_image'), findsNothing);
       await close(t);
     });
   });

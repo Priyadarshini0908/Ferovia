@@ -335,7 +335,7 @@ def test_seeded_demo_set_is_six_batches_one_per_lifecycle_stage(seeded):
 
 @pytest.mark.django_db
 def test_seeded_runs_are_scientifically_sensible(seeded):
-    """Substrate falls, biomass and product rise, and the KPIs of every finished or running demo batch come out realistic."""
+    """Substrate falls, biomass and product rise, and the KPIs come out realistic. Only FERM-2026-003 carries a quality flag, on purpose."""
     for code in ("FERM-2026-001", "FERM-2026-003", "FERM-2026-009", "FERM-2026-010"):
         b = Batch.objects.get(batch_code=code)
         pts = science.batch_points(b)
@@ -347,8 +347,12 @@ def test_seeded_runs_are_scientifically_sensible(seeded):
         assert grown[-1] > grown[0], code
         sub = [r.substrate_g_l for r in rows if r.substrate_g_l is not None]
         assert all(later <= earlier + 1.0 for earlier, later in zip(sub, sub[1:])), code     # never rises beyond analytical noise
-        k = science.yield_kpis(pts)
-        assert 0 < k["yp_s"] < 1 and k["titre"] > 0 and k["productivity"] > 0, (code, k)
+        k = science.batch_kpis(b)
+        assert k["titre"] > 0 and k["productivity"] > 0, (code, k)
+        if code == "FERM-2026-003":      # the one deliberately flagged demo batch (product recorded too high)
+            assert k["check_data"] and k["yp_s"] > k["theoretical_yps"], (code, k)
+        else:                            # every other demo batch is clean: realistic yields and no warning
+            assert 0 < k["yp_s"] < 1 and not k["check_data"] and k["check_data_reasons"] == [], (code, k)
         assert science.spec_kpis(pts, b.target_temperature, b.target_ph, science.do_min_for(b.organism))["pct_in_spec_overall"] >= 90, code
 
 
@@ -392,3 +396,10 @@ def test_seeded_analytics_endpoint_end_to_end(seeded):
     # golden references are excluded from the mean; the yeast demo batches with a yield are the running FERM-2026-001 and the released
     # FERM-2026-010 (Released keeps its frozen KPIs)
     assert yeast["summary"]["yp_s"]["n"] == 2 and 0.3 < yeast["summary"]["yp_s"]["mean"] < 0.6
+
+
+@pytest.mark.django_db
+def test_headline_demo_batch_is_clean_and_exactly_one_batch_is_flagged(seeded):
+    flagged = [b.batch_code for b in Batch.objects.filter(is_golden=False) if science.batch_kpis(b)["check_data"]]
+    assert flagged == ["FERM-2026-003"]
+    assert science.batch_kpis(Batch.objects.get(batch_code="FERM-2026-001"))["check_data_reasons"] == []

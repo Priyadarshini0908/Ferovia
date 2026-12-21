@@ -63,7 +63,7 @@ def test_an_employee_sees_only_their_own_certifications_and_cannot_add_any():
 def test_an_admin_manages_certifications_of_any_employee():
     admin, emp = _user("admin"), _user("operator")
     c = _client(admin)
-    r = c.post(reverse("certification-list"), {"user": emp.id, "name": "GMP basics", "kind": "training", "issuer": "QA", "issued_on": "2026-01-10",
+    r = c.post(reverse("certification-list"), {"user": emp.id, "name": "GMP basics", "kind": "training", "issuer": "QC", "issued_on": "2026-01-10",
                                               "valid_until": "2027-01-10"}, format="json")
     assert r.status_code == 201 and r.data["kind"] == "training"
     cert_id = r.data["id"]

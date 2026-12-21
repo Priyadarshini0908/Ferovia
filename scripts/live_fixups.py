@@ -1,6 +1,7 @@
 """One-off correction to the LIVE data, checked before it is made. Dry run by default: nothing is changed without --apply.
 
   batch SCE-001: delete the one impossible lab sample (substrate far above the starting value in a batch run), then show the KPIs.
+  batch Check0908: a leftover test row; deleted if it is found (exact code match, and it must be the only match).
   (User #6 is done with `manage.py replace_user_identity`, see the end of the output: the admin API cannot change an e-mail address.)
 
 Credentials come from the environment of YOUR shell, never from a file and never printed:
@@ -20,6 +21,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--base", default=os.getenv("FEROVIA_BASE_URL", "https://ferovia-backend-knl6.onrender.com/"))
 ap.add_argument("--apply", action="store_true", help="make the changes (default: dry run)")
 ap.add_argument("--batch-code", default="SCE-001")
+ap.add_argument("--delete-batch", default="Check0908", help="a leftover test batch to delete (exact code, checked first; use '' to skip)")
 args = ap.parse_args()
 BASE = args.base.rstrip("/") + "/"
 email = os.getenv("FEROVIA_ADMIN_EMAIL", "admin@ferovia.local")
@@ -68,6 +70,23 @@ else:
     else:
         print("  (dry run) would delete it")
 
-# ---- 2. user #6 is handled by a management command, because the admin API cannot change an e-mail address:
+# ---- 2. the leftover test batch (exact code, exactly one match, never a golden/reference run)
+if args.delete_batch:
+    f2 = call("GET", "api/batches/", tok, params={"search": args.delete_batch})
+    m2 = [b for b in (f2.get("results") or f2) if b.get("batch_code") == args.delete_batch and not b.get("is_golden")]
+    if not m2:
+        print(f"\n{args.delete_batch}: not found (already gone)")
+    elif len(m2) > 1:
+        print(f"\n{args.delete_batch}: {len(m2)} matches, nothing deleted")
+    else:
+        b2 = m2[0]
+        print(f"\n{args.delete_batch}: id {b2['id']}, status {b2.get('status')}, name {b2.get('name')!r}")
+        if args.apply:
+            call("DELETE", f"api/batches/{b2['id']}/", tok)
+            print("  deleted")
+        else:
+            print("  (dry run) would delete it")
+
+# ---- 3. user #6 is handled by a management command, because the admin API cannot change an e-mail address:
 print("\nuser #6 (real e-mail and phone): run   python manage.py replace_user_identity 6 --email user6@ferovia.local --name \"Demo User Six\"   (add --apply to do it)")
 print("done" if args.apply else "dry run finished: nothing was changed")
