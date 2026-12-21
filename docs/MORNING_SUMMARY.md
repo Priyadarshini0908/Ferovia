@@ -40,7 +40,7 @@
 | Login suite | **468 of 468 passed** |
 | Selenium Python | **700 passed**, 2 skipped (HTTPS-only), 1 passed on automatic rerun |
 | Flutter `flutter test` | **144 passed**; `flutter analyze` no issues |
-| Android E2E (Kotlin app, full, CI run 50801956892 on the new six-batch seed) | **393 passed, 4 failed, 3 skipped of 400** (gate PASS: the 4 were not critical). The 4 failures were the data-driven cases `TC_CRUD_027/029/031/032` that open the retired batches 002, 004, 006 and 007 by code. Fixed by pointing the list at the six demo batches (so the matrix now has 6 such rows instead of 8: the two extra rows existed only for batches that no longer exist). Re-run result in the line below. |
+| Android E2E (Kotlin app, full, CI run 50801956892 on the new six-batch seed) | **393 passed, 4 failed, 3 skipped of 400** (gate PASS: the 4 were not critical). The 4 failures were the data-driven cases `TC_CRUD_027/029/031/032` that open the retired batches 002, 004, 006 and 007 by code. Fixed by pointing the list at the six demo batches (so the matrix now has 6 such rows instead of 8: the two extra rows existed only for batches that no longer exist). Re-run of those six rows in CI (run 50806859322): **6 of 6 passed**. A second full 400-test run was not done after this fix. |
 Tests changed (not deleted): seed counts 24 to 20 in the DB and 6 in lists; the Home test now looks in "View all"; the profile and badge tests now assert the badge is absent and the ID is shown; Overview/KPI tests follow the KPI move; the "most urgent first" ordering test replaced an order assertion. New tests: Selenium `test_14_wide_overview_settings.py` (25), Flutter `polish_test.dart` (9) and Home cap tests, backend tests for the six-batch set, the retirement, the list filter and the science checks.
 
 ### Screenshots
@@ -49,7 +49,7 @@ Phone app (`shots/polish/flutter2/`): `home.png`, `home_view_all.png`, `batches.
 ### Decisions for you
 * Merge, then Render deploy deletes the four retired demo batches on the live site (recoverable from backup). Say if you would rather keep any.
 * Delete `Check0908` by hand if you want the live list to be exactly the six plus SCE-001.
-* The Kotlin app (`app/`) was not touched by this round: it still has its own Home and batch list; the full Appium suite ran against the new seed in CI: 393 passed, 4 failed because they named retired batches (fixed, re-run below).
+* The Kotlin app (`app/`) was not touched by this round: it still has its own Home and batch list; the full Appium suite ran against the new seed in CI: 393 passed, 4 failed because they named retired batches (fixed; the six rows re-ran green, a second full run was not done).
 
 Everything below is on the `polish` branch only. Nothing was pushed to `main`, nothing merged, no live data changed, the live negative-login suite was not run, the phone was not touched.
 
