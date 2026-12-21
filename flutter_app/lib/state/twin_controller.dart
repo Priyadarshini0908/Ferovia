@@ -11,7 +11,7 @@ class TwinField {
 
 /// Base (Monod) model inputs, the same limits as the Kotlin app. `key` is the form key; [apiKey] maps to the server name.
 const twinFields = [
-  TwinField('mu_max', 'μmax (1/h)', '0.45', 0.001, 5),
+  TwinField('mu_max', 'µmax (1/h)', '0.45', 0.001, 5),
   TwinField('ks', 'Ks (g/L)', '2.5', 0.001, 200),
   TwinField('y_xs', 'Yxs (g/g)', '0.5', 0.01, 5),
   TwinField('y_px', 'Ypx: product per biomass (g/g)', '0.35', 0, 50),

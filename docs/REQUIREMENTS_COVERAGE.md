@@ -1,3 +1,5 @@
+> **Earlier version.** This page describes the first, native Kotlin (Android) version of Ferovia, kept for reference and because its Appium suite is still part of the project. The current phone app is the Flutter app (`flutter_app/`) and there is also a web app; see the README and `docs/CODE_MAP.md`. Nothing here is distributed as an APK.
+
 # Requirements coverage (college briefs: web Selenium CI/CD, backend security audit, Android Appium CI/CD, load testing)
 
 Source of the checklist: the task description given on 2026-12-12 (the original brief documents are not stored in the repository, so this list is derived from that description).

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'report_tab.dart';
 import '../../models/lifecycle.dart';
 import '../../policy/role_policy.dart';
 import '../../state/batch_detail_controller.dart';
@@ -22,22 +23,33 @@ class DownstreamTab extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        children: [
+          ...children(context),
+          // The PDF report and the traceability chain close the batch record. Same permission as the old Report tab: only roles that may
+          // generate reports see them.
+          if (RolePolicy.canDownloadReport(perms)) ...[
+            const SectionTitle('Report and traceability', 'batch_report_section_title_text'),
+            ...ReportTab(perms: perms).children(context),
+          ],
+        ],
+      );
+
+  List<Widget> children(BuildContext context) {
     final c = context.watch<BatchDetailController>();
     final d = c.downstream;
     final fx = context.fx;
     final status = c.batch?.status ?? '';
     final started = status == 'downstream' || status == 'released';
     if (d == null) {
-      return const EmptyState(icon: Icons.account_tree_outlined, message: 'Downstream data is not available.', hint: 'Pull down to refresh.', tag: 'batch_downstream_unavailable');
+      return const [EmptyState(icon: Icons.account_tree_outlined, message: 'Downstream data is not available.', hint: 'Pull down to refresh.', tag: 'batch_downstream_unavailable')];
     }
     final canRecord = RolePolicy.canRecordDownstream(perms, status);
     final canQc = RolePolicy.canEnterProductQc(perms, status);
     final top = d.fermentationG;
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-      children: [
+    return [
         const Center(child: Illustration(name: 'downstream', caption: 'From harvest to a released product.', tag: 'downstream_illustration')),
         if (!started)
           Padding(
@@ -101,8 +113,7 @@ class DownstreamTab extends StatelessWidget {
             ],
           ]),
         ),
-      ],
-    );
+    ];
   }
 
   static double? _previousOutput(Downstream d, DsStep s) {
@@ -164,7 +175,7 @@ class _StepCard extends StatelessWidget {
           ]),
           if (s.recorded) ...[
             const SizedBox(height: 6),
-            tagged('batch_downstream_${s.kind}_qty_text', Text('In ${_n(s.inputG)} g  →  out ${_n(s.outputG)} g', style: TextStyle(fontSize: 13, color: fx.textSecondary))),
+            tagged('batch_downstream_${s.kind}_qty_text', Text('In ${_n(s.inputG)} g, out ${_n(s.outputG)} g', style: TextStyle(fontSize: 13, color: fx.textSecondary))),
             if (s.operator.isNotEmpty) Text('Recorded by ${s.operator}${s.recordedAt == null ? '' : ' · ${s.recordedAt!.replaceFirst('T', ' ').split('.').first}'}', style: TextStyle(fontSize: 11, color: fx.textMuted)),
           ],
           if (canRecord) ...[

@@ -151,7 +151,10 @@ class BatchDetailController extends ChangeNotifier {
       try {
         final j = await api.get('api/batches/$batchId/samples/${s.id}/signature/') as Map<String, dynamic>;
         final img = j['image'] as String?;
-        if (img != null) signatures[s.id] = base64Decode(img.substring(img.indexOf(',') + 1));
+        if (img != null) {
+          final bytes = base64Decode(img.substring(img.indexOf(',') + 1));
+          if (isUsableSignature(bytes)) signatures[s.id] = bytes;
+        }
       } catch (_) {}
     }
   }

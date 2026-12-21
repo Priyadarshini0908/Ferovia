@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 
 import '../config.dart';
 import '../models/profile.dart';
@@ -13,6 +12,7 @@ import '../state/theme_controller.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/signature_pad.dart';
+import 'organisms_screen.dart';
 import 'settings_screen.dart';
 
 String initialsOf(User? u) {
@@ -23,7 +23,7 @@ String initialsOf(User? u) {
   return (parts.first[0] + parts.last[0]).toUpperCase();
 }
 
-/// Redesigned profile: gradient header, ID badge with QR, stats, training, signature, activity, permissions, preferences.
+/// Redesigned profile: gradient header, stats, training, signature, activity, permissions, preferences.
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
@@ -47,7 +47,6 @@ class ProfileScreen extends StatelessWidget {
         const SizedBox(height: 12),
         _Header(me: me, title: title),
         const SizedBox(height: 14),
-        _IdBadge(me: me, title: title),
         const SectionTitle('Activity in numbers', 'profile_stats_title'),
         _Stats(stats: pc.stats),
         const SectionTitle('Training and certifications', 'profile_certs_title'),
@@ -56,8 +55,6 @@ class ProfileScreen extends StatelessWidget {
         _SignatureCard(pc: pc),
         const SectionTitle('Recent activity', 'profile_activity_title'),
         _Activity(pc: pc),
-        const SectionTitle('What I may do', 'profile_permissions_title'),
-        _Permissions(granted: perms),
         const SectionTitle('Preferences', 'profile_prefs_title'),
         const _Preferences(),
         const SizedBox(height: 14),
@@ -76,6 +73,33 @@ class ProfileScreen extends StatelessWidget {
             tag: 'settings_roles_btn',
             icon: Icons.admin_panel_settings_outlined,
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen(initialTab: 1))),
+          ),
+        ],
+        if (RolePolicy.canManageOrganisms(perms)) ...[
+          const SectionTitle('Organism presets', 'settings_organisms_title'),
+          SecondaryButton(
+            text: 'Open organism presets',
+            tag: 'settings_organisms_btn',
+            icon: Icons.biotech_outlined,
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OrganismsScreen(mode: OrganismSettings.presets))),
+          ),
+        ],
+        if (RolePolicy.canEditAlertThresholds(perms)) ...[
+          const SectionTitle('Alert thresholds', 'settings_thresholds_title'),
+          SecondaryButton(
+            text: 'Open alert thresholds',
+            tag: 'settings_thresholds_btn',
+            icon: Icons.notifications_active_outlined,
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OrganismsScreen(mode: OrganismSettings.thresholds))),
+          ),
+        ],
+        if (RolePolicy.canManageOrganisms(perms)) ...[
+          const SectionTitle('Sample defaults', 'settings_sample_defaults_title'),
+          SecondaryButton(
+            text: 'Open sample defaults',
+            tag: 'settings_sample_defaults_btn',
+            icon: Icons.science_outlined,
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OrganismsScreen(mode: OrganismSettings.sampleDefaults))),
           ),
         ],
         const SectionTitle('About', 'settings_about_title'),
@@ -115,52 +139,18 @@ class _Header extends StatelessWidget {
             tagged('profile_name_text', Text(name, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700)), label: name),
             const SizedBox(height: 2),
             tagged('profile_email_text', Text(me?.email ?? '', style: const TextStyle(color: Colors.white70, fontSize: 12.5)), label: me?.email),
+            const SizedBox(height: 2),
+            tagged(
+              'profile_employee_id_text',
+              Text((me?.employeeId ?? '').isEmpty ? 'No employee ID yet' : 'Employee ID ${me!.employeeId}', style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
+              label: (me?.employeeId ?? '').isEmpty ? 'No employee ID yet' : 'Employee ID ${me!.employeeId}',
+            ),
             const SizedBox(height: 8),
             Wrap(spacing: 6, runSpacing: 6, children: [
               RoleBadge(title, tag: 'profile_role_badge'),
               if (me?.department.isNotEmpty ?? false)
                 tagged('profile_department_text', PillChip(me!.department, color: Colors.white, icon: Icons.apartment), label: 'Department ${me!.department}'),
             ]),
-          ]),
-        ),
-      ]),
-    );
-  }
-}
-
-class _IdBadge extends StatelessWidget {
-  final User? me;
-  final String title;
-  const _IdBadge({required this.me, required this.title});
-  @override
-  Widget build(BuildContext context) {
-    final fx = context.fx;
-    final id = me?.employeeId ?? '';
-    return AppCard(
-      tag: 'profile_id_badge',
-      label: 'Digital ID badge',
-      child: Row(children: [
-        Container(
-          width: 92,
-          height: 92,
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
-          child: id.isEmpty
-              ? const Center(child: Icon(Icons.qr_code_2, size: 48, color: Color(0xFFCBD5E1)))
-              : tagged('profile_qr_code', QrImageView(data: id, padding: EdgeInsets.zero, backgroundColor: Colors.white), label: 'QR code of employee ID $id'),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('DIGITAL ID BADGE', style: TextStyle(color: fx.textMuted, fontSize: 10.5, letterSpacing: 1.2, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 4),
-            tagged(
-              'profile_employee_id_text',
-              Text(id.isEmpty ? 'No employee ID yet' : id, style: Theme.of(context).textTheme.titleLarge),
-              label: id.isEmpty ? 'No employee ID yet' : 'Employee ID $id',
-            ),
-            const SizedBox(height: 2),
-            Text(id.isEmpty ? 'An Admin assigns it.' : 'Scan to identify this account', style: TextStyle(color: fx.textSecondary, fontSize: 12.5)),
           ]),
         ),
       ]),
@@ -307,7 +297,7 @@ class _SignatureCard extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
-              child: Image.memory(bytes, fit: BoxFit.contain, alignment: Alignment.centerLeft),
+              child: Image.memory(bytes, fit: BoxFit.contain, alignment: Alignment.centerLeft, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
             ),
             label: 'Saved signature',
           ),
@@ -413,34 +403,6 @@ class _Activity extends StatelessWidget {
       ]),
     );
   }
-}
-
-class _Permissions extends StatelessWidget {
-  final Set<String> granted;
-  const _Permissions({required this.granted});
-  @override
-  Widget build(BuildContext context) {
-    final fx = context.fx;
-    return AppCard(
-      child: Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final e in RolePolicy.permissionLabels.entries)
-          tagged(
-            'profile_perm_${e.key.replaceAll('.', '_')}',
-            Tooltip(
-              message: e.value,
-              child: PillChip(
-                _short(e.key),
-                color: granted.contains(e.key) ? statusSuccess : fx.textMuted,
-                icon: granted.contains(e.key) ? Icons.check_circle_outline : Icons.lock_outline,
-              ),
-            ),
-            label: '${e.value}: ${granted.contains(e.key) ? 'allowed' : 'not allowed'}',
-          ),
-      ]),
-    );
-  }
-
-  static String _short(String code) => code.split('.').map((p) => p.replaceAll('_', ' ')).join(' · ');
 }
 
 class _Preferences extends StatelessWidget {

@@ -10,9 +10,16 @@ from batches import seed_series
 from batches.models import LOCKED_STATUSES, Batch, BatchStatus, Reading, Sample
 from core.models import Designation, User, UserRole
 from core.permission_codes import SEED_DESIGNATIONS
-from intelligence.afie import evaluate_telemetry
 from intelligence.models import Alert
 
+
+# The demo set: six batches, one at each lifecycle stage, so the whole lifecycle can be seen at a glance.
+#   Planned FERM-2026-005, Prepared FERM-2026-008, Running FERM-2026-001, Completed FERM-2026-003,
+#   Downstream FERM-2026-009, Released FERM-2026-010.
+# These four earlier demo batches are retired (deleted on the next seed run). Only these exact codes are ever deleted.
+RETIRED_DEMO_CODES = ("FERM-2026-002", "FERM-2026-004", "FERM-2026-006", "FERM-2026-007")
+# Shown as Prepared now: any readings or samples an earlier deploy gave it are cleared so the batch is consistent.
+NO_DATA_DEMO_CODES = ("FERM-2026-008",)
 
 SAMPLE_BATCHES = [
     {
@@ -30,24 +37,7 @@ SAMPLE_BATCHES = [
         "biomass_concentration": 6.4,
         "product_yield": 18.2,
         "hours_ago": 18,
-        "notes": "Steady exponential growth phase; glucose feed nominal.",
-    },
-    {
-        "batch_code": "FERM-2026-002",
-        "name": "Recombinant Insulin Fed-Batch",
-        "organism": "Escherichia coli",
-        "status": BatchStatus.ACTIVE,
-        "volume_liters": 1200.0,
-        "target_temperature": 37.0,
-        "current_temperature": 38.6,
-        "target_ph": 7.0,
-        "current_ph": 6.7,
-        "dissolved_oxygen": 24.0,
-        "substrate_concentration": 32.0,
-        "biomass_concentration": 12.1,
-        "product_yield": 9.8,
-        "hours_ago": 12,
-        "notes": "Slight temperature drift above setpoint; DO cascade active.",
+        "notes": "Pilot run with online readings every 30 minutes and lab samples every 2 hours.",
     },
     {
         "batch_code": "FERM-2026-003",
@@ -67,23 +57,6 @@ SAMPLE_BATCHES = [
         "notes": "Completed at peak citric acid titer.",
     },
     {
-        "batch_code": "FERM-2026-004",
-        "name": "Lactic Acid Starter Batch",
-        "organism": "Lactobacillus plantarum",
-        "status": BatchStatus.COMPLETED,
-        "volume_liters": 300.0,
-        "target_temperature": 35.0,
-        "current_temperature": 34.9,
-        "target_ph": 5.8,
-        "current_ph": 5.7,
-        "dissolved_oxygen": 15.0,
-        "substrate_concentration": 8.0,
-        "biomass_concentration": 9.2,
-        "product_yield": 29.4,
-        "hours_ago": 72,
-        "notes": "Microaerophilic run completed within specification.",
-    },
-    {
         "batch_code": "FERM-2026-005",
         "name": "Monoclonal Antibody Pre-Culture",
         "organism": "Pichia pastoris",
@@ -101,44 +74,10 @@ SAMPLE_BATCHES = [
         "notes": "Media sterilized; awaiting inoculation.",
     },
     {
-        "batch_code": "FERM-2026-006",
-        "name": "Bio-Succinate Strain Trial",
-        "organism": "Corynebacterium glutamicum",
-        "status": BatchStatus.PAUSED,
-        "volume_liters": 400.0,
-        "target_temperature": 32.0,
-        "current_temperature": 31.5,
-        "target_ph": 6.8,
-        "current_ph": 6.6,
-        "dissolved_oxygen": 30.0,
-        "substrate_concentration": 28.0,
-        "biomass_concentration": 5.1,
-        "product_yield": 11.3,
-        "hours_ago": 30,
-        "notes": "Paused for agitation seal inspection.",
-    },
-    {
-        "batch_code": "FERM-2026-007",
-        "name": "Riboflavin High-Density Run",
-        "organism": "Bacillus subtilis",
-        "status": BatchStatus.ABORTED,
-        "volume_liters": 1000.0,
-        "target_temperature": 37.0,
-        "current_temperature": 41.8,
-        "target_ph": 7.2,
-        "current_ph": 8.1,
-        "dissolved_oxygen": 10.0,
-        "substrate_concentration": 22.0,
-        "biomass_concentration": 3.4,
-        "product_yield": 2.1,
-        "hours_ago": 48,
-        "notes": "Aborted due to cooling loop failure and pH excursion.",
-    },
-    {
         "batch_code": "FERM-2026-008",
-        "name": "Yeast Seed Train Stage 2",
+        "name": "Yeast Seed Train, Stage 2",
         "organism": "Saccharomyces cerevisiae",
-        "status": BatchStatus.ACTIVE,
+        "status": BatchStatus.PREPARED,
         "volume_liters": 250.0,
         "target_temperature": 30.0,
         "current_temperature": 29.9,
@@ -149,11 +88,11 @@ SAMPLE_BATCHES = [
         "biomass_concentration": 4.9,
         "product_yield": 14.0,
         "hours_ago": 10,
-        "notes": "Healthy budding morphology confirmed under microscope.",
+        "notes": "Upstream checklist complete (media, sterilisation, seed train, probe calibration, strain). Ready to start.",
     },
     {
         "batch_code": "FERM-2026-009",
-        "name": "Citric Acid Bioreactor 09",
+        "name": "Citric Acid Production Run 09",
         "organism": "Aspergillus niger",
         "status": BatchStatus.DOWNSTREAM,
         "volume_liters": 2500.0,
@@ -170,7 +109,7 @@ SAMPLE_BATCHES = [
     },
     {
         "batch_code": "FERM-2026-010",
-        "name": "Ethanol Batch 10",
+        "name": "Ethanol Production Run 10",
         "organism": "Saccharomyces cerevisiae",
         "status": BatchStatus.RELEASED,
         "volume_liters": 500.0,
@@ -188,18 +127,18 @@ SAMPLE_BATCHES = [
 ]
 
 
-# Fictional demo details (555 phone numbers are reserved for fiction); not real people.
+# Fictional demo details (obviously fake Indian numbers, +91 98765 432xx); not real people.
 # key, email env (default), password env, name, account type, designation, profile
 DEMO_USERS = [
-    ("admin", ("SEED_ADMIN_EMAIL", "admin@ferovia.local"), "SEED_ADMIN_PASSWORD", "Ferovia Admin", UserRole.ADMIN, None,
-     {"employee_id": "FRV-0001", "department": "Bioprocess Operations", "phone": "+1 555 010 0101"}),
-    ("operator", ("SEED_OPERATOR_EMAIL", "operator@ferovia.local"), "SEED_OPERATOR_PASSWORD", "Ferovia Lead Operator", UserRole.EMPLOYEE,
-     "Process Operator", {"employee_id": "FRV-0102", "department": "Fermentation Suite", "phone": "+1 555 010 0102"}),
+    ("admin", ("SEED_ADMIN_EMAIL", "admin@ferovia.local"), "SEED_ADMIN_PASSWORD", "Anika Rao", UserRole.ADMIN, None,
+     {"employee_id": "FRV-0001", "department": "Bioprocess Operations", "phone": "+91 98765 43201"}),
+    ("operator", ("SEED_OPERATOR_EMAIL", "operator@ferovia.local"), "SEED_OPERATOR_PASSWORD", "Daniel Okafor", UserRole.EMPLOYEE,
+     "Process Operator", {"employee_id": "FRV-0102", "department": "Fermentation Suite", "phone": "+91 98765 43202"}),
     # reuses SEED_VIEWER_PASSWORD so the secrets that already exist keep working
-    ("qc", ("SEED_QC_EMAIL", "qc@ferovia.local"), "SEED_VIEWER_PASSWORD", "Ferovia QC Analyst", UserRole.EMPLOYEE,
-     "QC Analyst", {"employee_id": "FRV-0203", "department": "Quality Assurance", "phone": "+1 555 010 0103"}),
-    ("engineer", ("SEED_ENGINEER_EMAIL", "engineer@ferovia.local"), "SEED_OPERATOR_PASSWORD", "Ferovia Process Engineer", UserRole.EMPLOYEE,
-     "Process Engineer", {"employee_id": "FRV-0304", "department": "Process Development", "phone": "+1 555 010 0104"}),
+    ("qc", ("SEED_QC_EMAIL", "qc@ferovia.local"), "SEED_VIEWER_PASSWORD", "Sofia Martins", UserRole.EMPLOYEE,
+     "QC Analyst", {"employee_id": "FRV-0203", "department": "Quality Control", "phone": "+91 98765 43203"}),
+    ("engineer", ("SEED_ENGINEER_EMAIL", "engineer@ferovia.local"), "SEED_OPERATOR_PASSWORD", "Tomas Weber", UserRole.EMPLOYEE,
+     "Process Engineer", {"employee_id": "FRV-0304", "department": "Process Development", "phone": "+91 98765 43204"}),
 ]
 
 
@@ -245,6 +184,13 @@ class Command(BaseCommand):
 
         operator_user = seeded_users["operator"]
         now = timezone.now()
+        retired, _ = Batch.objects.filter(batch_code__in=RETIRED_DEMO_CODES, is_golden=False).delete()
+        for stale in Batch.objects.filter(batch_code__in=NO_DATA_DEMO_CODES):
+            stale.online_readings.all().delete()
+            stale.samples.all().delete()
+            Alert.objects.filter(batch=stale).delete()
+        if retired:
+            self.stdout.write(self.style.WARNING(f"Removed {retired} rows belonging to the retired demo batches {', '.join(RETIRED_DEMO_CODES)}."))
         created_batches = 0
         updated_batches = 0
 
@@ -257,7 +203,7 @@ class Command(BaseCommand):
                 if data["status"] in (BatchStatus.COMPLETED, BatchStatus.ABORTED, BatchStatus.DOWNSTREAM, BatchStatus.RELEASED)
                 else None
             )
-            if data["status"] == BatchStatus.PLANNED:
+            if data["status"] in (BatchStatus.PLANNED, BatchStatus.PREPARED):
                 started_at = None
 
             _, created = Batch.objects.update_or_create(
@@ -284,30 +230,21 @@ class Command(BaseCommand):
         self._seed_upstream(operator_user, now)
         self._seed_downstream(operator_user, seeded_users["qc"], now)
 
-        created_alerts = 0
-        for batch in Batch.objects.all():
-            elapsed = 0.0
-            if batch.started_at:
-                end_ref = batch.ended_at or now
-                elapsed = max((end_ref - batch.started_at).total_seconds() / 3600.0, 0.0)
-            result = evaluate_telemetry(
-                current_temperature=batch.current_temperature,
-                target_temperature=batch.target_temperature,
-                current_ph=batch.current_ph,
-                target_ph=batch.target_ph,
-                dissolved_oxygen=batch.dissolved_oxygen,
-                elapsed_hours=elapsed,
-            )
-            for finding in result["findings"]:
-                _, alert_created = Alert.objects.get_or_create(
-                    batch=batch,
-                    title=finding["title"],
-                    defaults=finding,
-                )
-                if alert_created:
-                    created_alerts += 1
+        # Alerts come from the real AFIE Layer 1 engine (hysteresis and one open alert per variable per batch), run over the seeded
+        # readings: no hand-written alert rows. Reference runs and batches without readings get none. Only the seeded batches are reset.
+        from django.db.models import Q
 
-        self.stdout.write(self.style.SUCCESS(f"Seeded AFIE alerts: {created_alerts} created."))
+        from intelligence.afie_l1 import evaluate_new_readings
+
+        seeded = Batch.objects.filter(Q(is_golden=True, batch_code__startswith="GOLD-") | Q(batch_code__in=[i["batch_code"] for i in SAMPLE_BATCHES]))
+        Alert.objects.filter(batch__in=seeded).delete()
+        seeded.update(afie_last_reading_id=0)
+        opened = 0
+        for code in seed_series.SCENARIOS:
+            batch = Batch.objects.filter(batch_code=code).first()
+            if batch is not None:
+                opened += evaluate_new_readings(batch)["opened"]
+        self.stdout.write(self.style.SUCCESS(f"Seeded AFIE alerts: {opened} opened by the Layer 1 rules."))
 
     def _seed_time_series(self, operator_user, now):
         """Readings for every seeded batch (except the planned one) + 2 golden reference batches per organism.

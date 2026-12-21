@@ -1,3 +1,5 @@
+> **Earlier version.** This page describes the first, native Kotlin (Android) version of Ferovia, kept for reference and because its Appium suite is still part of the project. The current phone app is the Flutter app (`flutter_app/`) and there is also a web app; see the README and `docs/CODE_MAP.md`. Nothing here is distributed as an APK.
+
 # Install the APK on your phone (USB) and choose the backend
 
 The backend URL is baked into the APK at build time through `API_BASE_URL` (Gradle `BuildConfig`). Rebuild to change it.

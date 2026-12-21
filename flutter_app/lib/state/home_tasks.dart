@@ -7,6 +7,29 @@ class HomeTask {
   final int? batchId;
   final String? batchCode;
   const HomeTask(this.key, this.title, this.detail, {this.batchId, this.batchCode});
+
+  /// Lower number = more urgent. Alerts first, then work on a run that is live, then what blocks a release, then the rest.
+  int get urgency => switch (key.split('_').first) {
+        'alerts' => 0,
+        'readings' || 'resume' => 1,
+        'release' || 'product' => 2,
+        'downstream' => 3,
+        'qc' => 4,
+        'complete' => 5,
+        'start' => 6,
+        'prepare' => 7,
+        _ => 8,
+      };
+}
+
+/// How many tasks Home shows. The rest are one tap away under "View all".
+const int kHomeTaskLimit = 5;
+
+/// All tasks, most urgent first (ties keep the batch order).
+List<HomeTask> sortedByUrgency(List<HomeTask> tasks) {
+  final indexed = [for (var i = 0; i < tasks.length; i++) (i, tasks[i])];
+  indexed.sort((a, b) => a.$2.urgency != b.$2.urgency ? a.$2.urgency.compareTo(b.$2.urgency) : a.$1.compareTo(b.$1));
+  return [for (final e in indexed) e.$2];
 }
 
 /// The tasks for the signed-in user, from their permissions and the batches as they are NOW. Nothing is made up: a task exists only
@@ -41,5 +64,5 @@ List<HomeTask> buildHomeTasks(Set<String> perms, List<Batch> batches, {int unrea
     if (perms.contains(RolePolicy.productQc) && s == 'downstream') add('product_qc', b, 'Enter final product QC for ${b.batchCode}', 'Purity and potency.');
     if (perms.contains(RolePolicy.batchRelease) && s == 'downstream') add('release', b, 'Release ${b.batchCode}', 'When every sample is decided and product QC is in.');
   }
-  return out;
+  return sortedByUrgency(out);
 }

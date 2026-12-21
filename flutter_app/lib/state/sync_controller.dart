@@ -24,7 +24,9 @@ class SyncController extends ChangeNotifier {
   void removeOnChange(VoidCallback cb) => _onChange.remove(cb);
 
   void start() {
-    _timer ??= Timer.periodic(interval, (_) => tick());
+    if (_timer != null) return;
+    _timer = Timer.periodic(interval, (_) => tick());
+    tick(); // ask at once: the chip must not say "Connecting" for a whole interval
   }
 
   void stop() {
@@ -49,8 +51,15 @@ class SyncController extends ChangeNotifier {
           }
         }
       }
-    } on ApiException {
-      // old server without /api/sync/, or an auth hiccup: screens still refresh on pull
+    } on ApiException catch (e) {
+      if (e.statusCode != null) {
+        // The server answered, just not with a sync token (an old server without /api/sync/, an auth hiccup): it is reachable, so
+        // show it as connected instead of "Connecting" for ever. Screens still refresh on pull.
+        online = true;
+        syncedAt ??= DateTime.now();
+      } else {
+        online = false; // no answer at all: timeout or no network (the client reports these without a status code)
+      }
     } catch (_) {
       online = false;
     } finally {

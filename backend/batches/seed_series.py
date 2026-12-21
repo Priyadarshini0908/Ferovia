@@ -27,13 +27,11 @@ PROFILES = {
 
 # per-seeded-batch scenario: run length, quality (amplitude), optional end drift, OD600 available?
 SCENARIOS = {
-    "FERM-2026-001": dict(hours=18, q=0.98),
-    "FERM-2026-002": dict(hours=12, q=0.92, end_T=38.6, end_pH=6.7, end_DO=24.0, drift_from=0.55),
-    "FERM-2026-003": dict(hours=24, q=0.97),
-    "FERM-2026-004": dict(hours=24, q=1.0, no_od=True),
-    "FERM-2026-006": dict(hours=20, q=0.80, end_T=31.5, end_pH=6.6, drift_from=0.7),
-    "FERM-2026-007": dict(hours=24, q=0.45, end_T=41.8, end_pH=8.1, end_DO=10.0, drift_from=0.6),
-    "FERM-2026-008": dict(hours=10, q=1.02),
+    # FERM-2026-001 is running and drifts in the last hours (temperature up, pH down): the AFIE Layer 1 rules open two real alerts on it.
+    "FERM-2026-001": dict(hours=18, q=0.98, end_T=33.2, end_pH=3.9, drift_from=0.78),
+    # FERM-2026-003 carries the deliberate quality flag of the demo: its product is recorded 1.7x too high, so Yp/s is above the theoretical
+    # maximum and the "check data" warning shows. Every other demo batch is clean.
+    "FERM-2026-003": dict(hours=24, q=0.97, product_scale=1.7),
     "FERM-2026-009": dict(hours=24, q=0.99),
     "FERM-2026-010": dict(hours=24, q=1.0),
 }
@@ -47,7 +45,7 @@ def _logistic(s: float, centre: float, k: float = 9.0) -> float:
 
 def generate(profile: dict, hours: float, rng: random.Random, *, q: float = 1.0, volume: float | None = None,
              end_T: float | None = None, end_pH: float | None = None, end_DO: float | None = None,
-             drift_from: float = 0.6, no_od: bool = False, golden_wobble: float = 0.0) -> list[dict]:
+             drift_from: float = 0.6, no_od: bool = False, golden_wobble: float = 0.0, product_scale: float = 1.0) -> list[dict]:
     """Return dicts of reading values at STEP_H spacing from t=0 to `hours` (inclusive)."""
     full = float(profile["dur"])
     n = int(round(hours / STEP_H))
@@ -62,7 +60,7 @@ def generate(profile: dict, hours: float, rng: random.Random, *, q: float = 1.0,
         fx = _logistic(min(1.0, s * 1.3), 0.35)       # growth finishes earlier
         fp = _logistic(max(0.0, s - 0.08) / 0.92, 0.5)  # product lags growth
         x = x0 + (profile["X"] * q - x0) * fx
-        p = p0 + profile["P"] * q * fp
+        p = p0 + profile["P"] * q * fp * product_scale   # product_scale > 1 is the deliberate quality flag of one demo batch
         sub = max(s0 - d_s_total * q * (0.35 * fx + 0.65 * fp), 0.0)
         bump = math.exp(-(((s - 0.45) / 0.28) ** 2))
         do = 95.0 - (95.0 - profile["DO"]) * bump

@@ -13,8 +13,8 @@ Map<String, dynamic> userJson({
 }) =>
     {
       'id': 7,
-      'email': 'eng@example.com',
-      'full_name': 'Eng Ineer',
+      'email': 'engineer@ferovia.local',
+      'full_name': 'Tomas Weber',
       'role': role,
       'designation': designation,
       'permissions': permissions,
@@ -52,6 +52,8 @@ Map<String, dynamic> analyticsJson() => {
       ],
     };
 
+/// A realistic signature: 160 x 60 px, dark ink on transparent (what the signature pad saves).
+const signaturePng = 'iVBORw0KGgoAAAANSUhEUgAAAKAAAAA8CAYAAADha7EVAAABp0lEQVR4nO2WwXXDMAzFfO+xi2T/5doRYluUQOnjgFtiAaSen6+f388lQoELSDa4gGSDC0g2uIBkgwtINriAZIMLSDa4gGSDC0g2uIBkgwtINriAZIMLSDa4gGSDC0g2uIBkgwtINriAZIMLSDa4gC/8fYH2m913fCMtN7KY3ZdkX9ML+PTy7bakt31HNtKi38Srf0/zxvfoRlq2asg7LGikcZdL+NiRFq4cbucFVbkd10hLVw+144JqnY5q7CLeYhidFpPS2EG83VA2cTii8Rr5c4H0zLOpD/eV51KXsKzxqnhI0+UQ5xGXgjxv+MyVAb6R9j+3fJarAo74Xrn5/NP7Sp+/IqDD5UtpvK7b90Fdlt5SIn+0W22pbz9JWmqTtJ0+1IYRG65LeqTCrHWcttI4ajOO57Xo5XW6SlXSEmoTSM3lgZ+i6itP0mOHOxMqIV71f1lfNnA2YcHT4SvW1eTX8T6wTNGwQeSOFlZtTtkHs04OAXwJ7TZ8fL+K1bY8zyGLhdgAAAAASUVORK5CYII=';
 const tinyPng = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
 http.Response jsonResponse(Object body, [int status = 200]) =>
@@ -82,10 +84,23 @@ class FakeBackend {
   bool noAlerts = false;
   bool noReadings = false;
   bool reportFails = false;
+  String syncMode = 'ok'; // 'ok' | 'no-token' (server answers 404 to /api/sync/) | 'down' (no answer at all)
   Map<String, dynamic>? kpisBody; // overrides the default KPI answer
   // ---- lifecycle (upstream records, downstream cascade, traceability)
   String? batch1Status; // overrides B-100's status (planned, prepared, active, completed, downstream, released ...)
-  List<Map<String, dynamic>> _batches() => [for (final b in _allBatches()) b['id'] == 1 && batch1Status != null ? {...b, 'status': batch1Status} : b];
+  /// Extra planned batches (ids 100 and up), to check that long lists stay tidy.
+  int extraBatches = 0;
+
+  /// Makes the stored QC signature a 1-pixel image (as a broken or blank upload would be).
+  bool tinySignature = false;
+  /// Replaces the three built-in batches (used by the screenshot harness to show the six-batch demo set).
+  List<Map<String, dynamic>>? batchesOverride;
+  List<Map<String, dynamic>> _batches() => batchesOverride ?? [
+        for (final b in _allBatches()) b['id'] == 1 && batch1Status != null ? {...b, 'status': batch1Status} : b,
+        for (var i = 0; i < extraBatches; i++)
+          {'id': 100 + i, 'batch_code': 'X-${100 + i}', 'name': 'Extra run $i', 'organism': 'Escherichia coli', 'status': 'planned',
+           'volume_liters': 10, 'target_temperature': 37, 'current_temperature': 37, 'target_ph': 7, 'current_ph': 7},
+      ];
   bool upstreamEditable = true;
   List<String> upstreamMissing = []; // empty = the checklist is complete
   String? writeError; // makes every upstream/downstream/product-qc/reject write answer 400 with this reason
@@ -93,13 +108,13 @@ class FakeBackend {
   List<String> releaseBlockers = ['2 sample(s) neither QC verified nor rejected with a reason (t = 0 h, 6 h)', 'downstream step(s) not recorded: Purification, Formulation and packaging', 'final product QC (purity, potency) not entered'];
   Map<String, dynamic>? productQc;
   final List<Map<String, dynamic>> dsSteps = [
-    {'kind': 'harvest', 'label': 'Harvest', 'recorded': true, 'input_g': 1000.0, 'output_g': 950.0, 'yield_pct': 95.0, 'operator': 'Op Erator', 'recorded_at': '2026-12-19T10:00:00Z'},
+    {'kind': 'harvest', 'label': 'Harvest', 'recorded': true, 'input_g': 1000.0, 'output_g': 950.0, 'yield_pct': 95.0, 'operator': 'Daniel Okafor', 'recorded_at': '2026-12-19T10:00:00Z'},
     {'kind': 'separation', 'label': 'Separation', 'recorded': false},
     {'kind': 'purification', 'label': 'Purification', 'recorded': false},
     {'kind': 'formulation', 'label': 'Formulation and packaging', 'recorded': false},
   ];
   List<Map<String, dynamic>> certs = [
-    {'id': 1, 'user': 7, 'kind': 'training', 'name': 'Aseptic technique', 'issuer': 'QA dept', 'valid_until': '2099-01-01', 'days_left': 5000, 'expired': false, 'state': 'valid'},
+    {'id': 1, 'user': 7, 'kind': 'training', 'name': 'Aseptic technique', 'issuer': 'QC dept', 'valid_until': '2099-01-01', 'days_left': 5000, 'expired': false, 'state': 'valid'},
     {'id': 2, 'user': 7, 'kind': 'certification', 'name': 'Autoclave licence', 'issuer': 'Safety', 'valid_until': '2020-01-01', 'days_left': -2000, 'expired': true, 'state': 'expired'},
   ];
   List<Map<String, dynamic>> activityRows = [
@@ -109,8 +124,8 @@ class FakeBackend {
   String? lastSignatureBody;
   int signatureStatus = 200;
   List<Map<String, dynamic>> accounts = [
-    {'id': 7, 'email': 'eng@example.com', 'full_name': 'Eng Ineer', 'role': 'admin', 'designation': '', 'designation_id': null, 'employee_id': 'E-7', 'is_active': true},
-    {'id': 8, 'email': 'op@example.com', 'full_name': 'Op Erator', 'role': 'employee', 'designation': 'Process Operator', 'designation_id': 2, 'employee_id': '', 'is_active': true},
+    {'id': 7, 'email': 'engineer@ferovia.local', 'full_name': 'Tomas Weber', 'role': 'admin', 'designation': '', 'designation_id': null, 'employee_id': 'E-7', 'is_active': true},
+    {'id': 8, 'email': 'operator@ferovia.local', 'full_name': 'Daniel Okafor', 'role': 'employee', 'designation': 'Process Operator', 'designation_id': 2, 'employee_id': '', 'is_active': true},
   ];
   List<Map<String, dynamic>> designationRows = [
     {'id': 1, 'name': 'QC Analyst', 'permissions': ['batch.view', 'qc.verify']},
@@ -199,7 +214,7 @@ class FakeBackend {
         if (path.endsWith('/auth/users/')) {
           if (req.method == 'POST') {
             final body = jsonDecode(req.body) as Map<String, dynamic>;
-            if (body['email'] == 'op@example.com') return jsonResponse({'email': ['user with this email address already exists.']}, 400);
+            if (body['email'] == 'operator@ferovia.local') return jsonResponse({'email': ['user with this email address already exists.']}, 400);
             accounts.add({'id': 20, 'role': 'employee', 'designation': '', 'is_active': true, ...body});
             return jsonResponse({...accounts.last, 'temporary_password': 'Tmp-Pass-123'}, 201);
           }
@@ -216,16 +231,23 @@ class FakeBackend {
         if (path.endsWith('/auth/logout/')) return jsonResponse({'detail': 'Logged out.'});
         if (path.endsWith('/dashboard/summary/')) return jsonResponse(dashboardJson());
         if (path.endsWith('/dashboard/analytics/')) return jsonResponse(analyticsJson());
-        if (path.endsWith('/api/sync/')) return jsonResponse({'token': 't1'}, 200);
+        if (path.endsWith('/api/sync/')) {
+          if (syncMode == 'down') throw http.ClientException('connection refused');
+          if (syncMode == 'no-token') return jsonResponse({'detail': 'Not found.'}, 404);
+          return jsonResponse({'token': 't1'}, 200);
+        }
         if (path.endsWith('/api/batches/') && req.method == 'POST') {
           final body = jsonDecode(req.body) as Map<String, dynamic>;
           if (body['batch_code'] == 'DUP') return jsonResponse({'batch_code': ['A batch with this code already exists.']}, 400);
           return jsonResponse({'id': 99, ...body}, 201);
         }
+        if (RegExp(r'/api/organisms/\d+/$').hasMatch(path) && req.method == 'PATCH') return jsonResponse({'id': 1, ...(jsonDecode(req.body) as Map<String, dynamic>)});
         if (path.endsWith('/organisms/')) {
           return jsonResponse({'count': 2, 'results': [
-            {'id': 1, 'name': 'Saccharomyces cerevisiae'},
-            {'id': 2, 'name': 'Escherichia coli'},
+            {'id': 1, 'name': 'Saccharomyces cerevisiae', 't_min': 20, 't_opt': 30, 't_max': 40, 'ph_min': 3.5, 'ph_opt': 5.0, 'ph_max': 7.0, 'do_min': 20,
+             'mu_max': 0.45, 'ks': 2.5, 'gdcw_per_od': 0.4},
+            {'id': 2, 'name': 'Escherichia coli', 't_min': 15, 't_opt': 37, 't_max': 45, 'ph_min': 6.0, 'ph_opt': 7.0, 'ph_max': 8.0, 'do_min': 30,
+             'mu_max': 0.9, 'ks': 0.1, 'gdcw_per_od': 0.35},
           ]});
         }
         if (path.endsWith('/digital-twin/v2/presets/')) {
@@ -306,7 +328,7 @@ class FakeBackend {
                 {'key': 'strain', 'label': 'Strain reference', 'done': ready},
               ],
               'media': {'medium_name': 'YPD', 'components': [{'name': 'Glucose', 'quantity': 20, 'unit': 'g/L', 'lot_number': 'LOT-GLC-2026-14'}]},
-              'sterilisation': ready ? {'temperature_c': 121, 'hold_minutes': 20, 'f0_value': 20.0, 'f0_source': 'calculated', 'recorded_by_name': 'Op Erator'} : null,
+              'sterilisation': ready ? {'temperature_c': 121, 'hold_minutes': 20, 'f0_value': 20.0, 'f0_source': 'calculated', 'recorded_by_name': 'Daniel Okafor'} : null,
               'seed_train': ready ? {'parent_batch_code': null, 'seed_id': 'SEED-SC-001', 'inoculum_volume_ml': 25000, 'od600': 4.5, 'age_hours': 14} : null,
               'strain': {'cell_bank_id': 'MCB-SC-2401', 'passage_number': 3},
               'calibrations': ready ? [{'probe': 'ph', 'buffer_low': 4.01, 'buffer_high': 7.0, 'calibrated_on': '2026-12-19'}, {'probe': 'do', 'buffer_low': 0, 'buffer_high': 100, 'calibrated_on': '2026-12-19'}] : [],
@@ -341,7 +363,7 @@ class FakeBackend {
             final body = jsonDecode(req.body) as Map<String, dynamic>;
             final step = dsSteps.firstWhere((s) => s['kind'] == mds.group(1));
             step.addAll({'recorded': true, 'input_g': (body['input_g'] as num).toDouble(), 'output_g': (body['output_g'] as num).toDouble(),
-                'yield_pct': ((body['output_g'] as num) / (body['input_g'] as num) * 100).toDouble(), 'operator': 'Op Erator', 'recorded_at': '2026-12-20T09:00:00Z'});
+                'yield_pct': ((body['output_g'] as num) / (body['input_g'] as num) * 100).toDouble(), 'operator': 'Daniel Okafor', 'recorded_at': '2026-12-20T09:00:00Z'});
             return jsonResponse({'ok': true});
           }
           if (rest == 'product-qc/' && req.method == 'PUT') {
@@ -355,7 +377,7 @@ class FakeBackend {
               'batch_id': id, 'batch_code': b['batch_code'],
               'chain': [
                 {'type': 'product', 'label': 'Final product', 'ref': {'kind': 'batch', 'batch_id': id, 'tab': 'downstream'}, 'final_product_g': null, 'qc': null, 'released': false},
-                {'type': 'downstream', 'label': 'Downstream run', 'ref': {'kind': 'batch', 'batch_id': id, 'tab': 'downstream'}, 'steps': [{'label': 'Harvest', 'yield_pct': 95.0, 'operator': 'Op Erator'}], 'overall_recovery_pct': null},
+                {'type': 'downstream', 'label': 'Downstream run', 'ref': {'kind': 'batch', 'batch_id': id, 'tab': 'downstream'}, 'steps': [{'label': 'Harvest', 'yield_pct': 95.0, 'operator': 'Daniel Okafor'}], 'overall_recovery_pct': null},
                 {'type': 'batch', 'label': 'Fermentation batch', 'ref': {'kind': 'batch', 'batch_id': id, 'tab': 'overview'}, 'batch_code': b['batch_code'], 'name': b['name'], 'organism': b['organism'], 'status': b['status']},
                 {'type': 'seed', 'label': 'Seed', 'ref': {'kind': 'batch', 'batch_id': 3, 'tab': 'overview'}, 'seed_id': '', 'parent_batch': {'batch_id': 3, 'batch_code': 'B-300'}, 'inoculum_volume_ml': 25000, 'od600': 4.5, 'age_hours': 14, 'genealogy': [{'batch_id': 3, 'batch_code': 'B-300'}]},
                 {'type': 'media', 'label': 'Media lots', 'ref': {'kind': 'batch', 'batch_id': id, 'tab': 'upstream'}, 'medium': 'YPD', 'lots': [{'component': 'Glucose', 'lot_number': 'LOT-GLC-2026-14', 'quantity': 20, 'unit': 'g/L', 'ref': {'kind': 'lot', 'value': 'LOT-GLC-2026-14'}, 'also_used_in': ['B-300']}]},
@@ -392,7 +414,7 @@ class FakeBackend {
             return jsonResponse({'count': samples.length, 'results': samples});
           }
           if (RegExp(r'^samples/22/signature/$').hasMatch(rest)) {
-            return jsonResponse({'verified': true, 'signed_by': 'Q. Analyst', 'image': 'data:image/png;base64,$tinyPng'});
+            return jsonResponse({'verified': true, 'signed_by': 'Q. Analyst', 'image': 'data:image/png;base64,${tinySignature ? tinyPng : signaturePng}'});
           }
           if (RegExp(r'^samples/\d+/signature/$').hasMatch(rest)) return jsonResponse({'verified': false, 'signed_by': '', 'image': null});
           final ms = RegExp(r'^samples/(\d+)/(verify/)?$').firstMatch(rest);

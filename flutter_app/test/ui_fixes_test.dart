@@ -144,7 +144,7 @@ void main() {
         (t) async {
       final be = FakeBackend();
       await boot(t, be, perms: lab);
-      await openFirstBatch(t, tab: 'samples');
+      await openFirstBatch(t, tab: 'process');
       await scrollTo(t, 'batch_detail_sample_1_edit_btn');
       await t.tap(byTag('batch_detail_sample_1_edit_btn'));
       await t.pumpAndSettle();
@@ -231,12 +231,16 @@ void main() {
           noOverflow(t, 'batch detail tiles on ${e.key}');
           // every tab of the batch page, with something real on it
           for (final tab in {
-            'upstream': ['batch_upstream_checklist', 'batch_upstream_media_card'],
-            'readings': ['batch_detail_temp_chart'],
-            'samples': ['batch_detail_sample_0_row', 'batch_detail_sample_form'],
+            'process': [
+              'process_upstream_header', 'batch_upstream_checklist', 'batch_upstream_media_card',
+              'process_readings_header', 'batch_detail_temp_chart',
+              'process_samples_header', 'batch_detail_sample_0_row', 'batch_detail_sample_form',
+            ],
             'analysis': ['analysis_context_card', 'afie_form', 'twin_run_btn'],
-            'downstream': ['batch_downstream_cascade', 'batch_downstream_harvest_card', 'batch_downstream_release_card'],
-            'report': ['batch_report_card', 'batch_trace_product_node'],
+            'downstream': [
+              'batch_downstream_cascade', 'batch_downstream_harvest_card', 'batch_downstream_release_card',
+              'batch_report_card', 'batch_trace_product_node',
+            ],
             'overview': ['batch_detail_stepper', 'batch_detail_kpi_panel'],
           }.entries) {
             await openTab(t, 'batch_tab_${tab.key}');

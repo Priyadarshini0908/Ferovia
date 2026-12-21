@@ -1,11 +1,9 @@
-"""Regenerate both QR codes (reproducible: same input, same PNG).
+"""Regenerate the QR codes (reproducible: same input, same PNG). There is no APK QR any more: the college does not want an APK.
 
   docs/qr/ferovia-source-qr.png  -> the GitHub repository (source code)   "Scan to view the source code"
-  docs/qr/ferovia-apk-qr.png     -> the latest-release APK download       "Scan to install the app"
 
-The same two files are copied to web/img/ for the web app. Needs: pip install "qrcode[pil]"
-usage: python scripts/make_qr.py            (both codes, default URLs)
-       python scripts/make_qr.py <apk-url>  (override the APK URL only, e.g. when the APK is hosted elsewhere)
+The same file is copied to web/img/ for the web app. Needs: pip install "qrcode[pil]"
+usage: python scripts/make_qr.py
 """
 import pathlib
 import shutil
@@ -14,9 +12,8 @@ import sys
 import qrcode
 
 REPO_URL = "https://github.com/Priyadarshini0908/Ferovia"
-APK_URL = f"{REPO_URL}/releases/latest/download/ferovia.apk"
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-CODES = {"ferovia-source-qr.png": REPO_URL, "ferovia-apk-qr.png": sys.argv[1] if len(sys.argv) > 1 else APK_URL}
+CODES = {"ferovia-source-qr.png": REPO_URL}
 
 
 def make(url: str, out: pathlib.Path) -> None:

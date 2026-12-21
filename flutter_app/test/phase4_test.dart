@@ -48,20 +48,21 @@ void main() {
   });
 
   group('profile', () {
-    testWidgets('header: initials avatar, name, role badge, department, employee ID with a QR code', (t) async {
+    testWidgets('header: initials avatar, name, role badge, department, employee ID (no Digital ID badge)', (t) async {
       final be = FakeBackend();
       await openProfile(t, be);
-      expect(find.text('EI'), findsOneWidget);
-      expect(find.text('Eng Ineer'), findsWidgets);
+      expect(find.text('TW'), findsOneWidget);
+      expect(find.text('Tomas Weber'), findsWidgets);
       expect(find.text('QC Analyst'), findsWidgets);
       expect(find.text('Quality'), findsOneWidget);
-      expect(find.text('EMP-0042'), findsOneWidget);
-      expect(byTag('profile_qr_code'), findsOneWidget);
-      expect(label(t, 'profile_qr_code'), contains('EMP-0042'));
+      expect(find.text('Employee ID EMP-0042'), findsOneWidget);   // the employee ID stays in the account header
+      expect(byTag('profile_qr_code'), findsNothing);              // the Digital ID badge and its QR code are gone
+      expect(byTag('profile_id_badge'), findsNothing);
+      expect(find.textContaining('DIGITAL ID'), findsNothing);
       await close(t);
     });
 
-    testWidgets('no employee ID: friendly text, no QR code', (t) async {
+    testWidgets('no employee ID: friendly text, no badge', (t) async {
       final be = FakeBackend();
       be.user = {..._me(), 'employee_id': ''};
       await boot(t, be);
@@ -127,14 +128,13 @@ void main() {
       await close(t);
     });
 
-    testWidgets('permissions: allowed ones say allowed (check icon), the rest are locked', (t) async {
+    testWidgets('permissions: the account page shows no permission chips (the "What I may do" section is gone)', (t) async {
       final be = FakeBackend();
       await openProfile(t, be);
-      await scrollTo(t, 'profile_perm_qc_verify');
-      expect(label(t, 'profile_perm_qc_verify'), contains(': allowed'));
-      expect(label(t, 'profile_perm_batch_delete'), contains(': not allowed'));
-      expect(find.descendant(of: byTag('profile_perm_batch_delete'), matching: find.byIcon(Icons.lock_outline)), findsOneWidget);
-      expect(find.descendant(of: byTag('profile_perm_qc_verify'), matching: find.byIcon(Icons.check_circle_outline)), findsOneWidget);
+      await scrollTo(t, 'profile_dark_mode_switch');
+      expect(byTag('profile_perm_qc_verify'), findsNothing);
+      expect(byTag('profile_perm_batch_delete'), findsNothing);
+      expect(find.byIcon(Icons.lock_outline), findsNothing);
       await close(t);
     });
 
@@ -237,10 +237,20 @@ void main() {
     testWidgets('a QC-verified sample shows the verifier signature in the batch detail', (t) async {
       final be = FakeBackend();
       await boot(t, be, perms: lab);
-      await openFirstBatch(t, tab: 'samples');
+      await openFirstBatch(t, tab: 'process');
       await scrollTo(t, 'batch_detail_sample_1_signature_image');
       expect(byTag('batch_detail_sample_1_signature_image'), findsOneWidget);
       expect(byTag('batch_detail_sample_0_signature_image'), findsNothing);
+      await close(t);
+    });
+
+    testWidgets('a blank or 1-pixel stored signature shows nothing (no white bar) but the sample still says who verified it', (t) async {
+      final be = FakeBackend()..tinySignature = true;
+      await boot(t, be, perms: lab);
+      await openFirstBatch(t, tab: 'process');
+      await scrollTo(t, 'batch_detail_sample_1_row');
+      expect(find.textContaining('Verified by'), findsOneWidget);
+      expect(byTag('batch_detail_sample_1_signature_image'), findsNothing);
       await close(t);
     });
   });
@@ -258,7 +268,7 @@ void main() {
     testWidgets('lists the employees with their roles', (t) async {
       final be = FakeBackend();
       await openSettings(t, be);
-      expect(find.text('Op Erator'), findsOneWidget);
+      expect(find.text('Daniel Okafor'), findsOneWidget);
       expect(find.text('Process Operator'), findsWidgets);
       await close(t);
     });
@@ -276,11 +286,11 @@ void main() {
       await t.tap(byTag('settings_new_save_btn'));
       await t.pumpAndSettle();
       expect(find.text('Enter a valid email address.'), findsOneWidget);
-      await t.enterText(byTag('settings_new_email_input'), 'op@example.com');
+      await t.enterText(byTag('settings_new_email_input'), 'operator@ferovia.local');
       await t.tap(byTag('settings_new_save_btn'));
       await t.pumpAndSettle();
       expect(byTag('settings_new_error'), findsOneWidget); // duplicate email from the server
-      await t.enterText(byTag('settings_new_email_input'), 'new@example.com');
+      await t.enterText(byTag('settings_new_email_input'), 'new.colleague@ferovia.local');
       await t.tap(byTag('settings_new_save_btn'));
       await t.pumpAndSettle();
       expect(find.text('Tmp-Pass-123'), findsOneWidget);
@@ -289,7 +299,7 @@ void main() {
       expect(find.text('Tmp-Pass-123'), findsNothing); // shown once, then gone
       expect(find.text('New Person'), findsOneWidget);
       final post = be.where((r) => r.method == 'POST' && r.url.path.endsWith('/auth/users/')).last;
-      expect(jsonDecode(post.body)['email'], 'new@example.com');
+      expect(jsonDecode(post.body)['email'], 'new.colleague@ferovia.local');
       await close(t);
     });
 

@@ -1,6 +1,8 @@
+> **Earlier version.** This page describes the first, native Kotlin (Android) version of Ferovia, kept for reference and because its Appium suite is still part of the project. The current phone app is the Flutter app (`flutter_app/`) and there is also a web app; see the README and `docs/CODE_MAP.md`. Nothing here is distributed as an APK.
+
 # Evaluation Brief Applicability & Stack Mapping
 
-This document clarifies how the three college QA evaluation briefs map onto **Ferovia** and explicitly documents items marked **N/A** or **Stack-Scoped** with technical justification.
+This document clarifies how the three college evaluation briefs map onto **Ferovia** and explicitly documents items marked **N/A** or **Stack-Scoped** with technical justification.
 
 ---
 

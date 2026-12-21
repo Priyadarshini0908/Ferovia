@@ -17,7 +17,7 @@ import '../widgets/common.dart';
 import '../widgets/samples_section.dart';
 import 'batch/analysis_tab.dart';
 import 'batch/downstream_tab.dart';
-import 'batch/report_tab.dart';
+import 'batch/process_tab.dart';
 import 'batch/stepper_card.dart';
 import 'batch/upstream_tab.dart';
 import 'batch_form_screen.dart';
@@ -162,14 +162,13 @@ class _DetailBodyState extends State<_DetailBody> {
       );
     }
     // Tabs without a permission are not shown at all.
+    // Four tabs, in the order the batch record is made: Overview, Process (upstream, readings, samples), Analysis, Downstream (steps,
+    // QC and release, report, traceability). Nothing was removed; the Report and Traceability section keeps its permission.
     final tabs = <(String, String, Widget)>[
       ('overview', 'Overview', _page(c, _overview(c, b, perms))),
-      ('upstream', 'Upstream', UpstreamTab(perms: perms)),
-      ('readings', 'Readings', _page(c, _readings(c, b, perms))),
-      ('samples', 'Samples', _page(c, [SamplesSection(ctrl: c, perms: perms, status: b.status)])),
+      ('process', 'Process', _process(c, b, perms)),
       if (RolePolicy.canSimulate(perms) || RolePolicy.canUseAfieAndAi(perms)) ('analysis', 'Analysis', const AnalysisTab()),
       ('downstream', 'Downstream', DownstreamTab(perms: perms)),
-      if (RolePolicy.canDownloadReport(perms)) ('report', 'Report', ReportTab(perms: perms)),
     ];
     return DefaultTabController(
       length: tabs.length,
@@ -179,9 +178,12 @@ class _DetailBodyState extends State<_DetailBody> {
           title: appBar.title,
           actions: appBar.actions,
           bottom: TabBar(
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            tabs: [for (final t in tabs) Tab(key: Key('batch_tab_${t.$1}'), text: t.$2)],
+            // four short tabs share the width: no sideways scrolling, even at 320 px
+            labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+            labelStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+            unselectedLabelStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500),
+            // the label shrinks to fit rather than being cut off, even at 320 px
+            tabs: [for (final t in tabs) Tab(key: Key('batch_tab_${t.$1}'), child: FittedBox(fit: BoxFit.scaleDown, child: Text(t.$2)))],
           ),
         ),
         body: TabBarView(physics: const NeverScrollableScrollPhysics(), children: [for (final t in tabs) t.$3]),
@@ -224,10 +226,45 @@ class _DetailBodyState extends State<_DetailBody> {
   }
 
   List<Widget> _readings(BatchDetailController c, Batch b, Set<String> perms) => [
-        const SectionTitle('Readings', 'batch_detail_charts_title_text'),
         _Charts(readings: c.readings),
         if (RolePolicy.canAddReadings(perms, b.status)) _ReadingForm(vals: _vals, onAdd: _addReading, onImport: _importCsv, ctrl: c),
       ];
+
+  /// Process tab: upstream preparation, then the readings of the run, then the lab samples.
+  Widget _process(BatchDetailController c, Batch b, Set<String> perms) {
+    final u = c.upstream;
+    final nr = c.readings.length, ns = c.samples.length;
+    return ProcessTab(
+      onRefresh: c.load,
+      stages: [
+        ProcessStage(
+          key: 'upstream',
+          title: 'Upstream preparation',
+          short: 'Upstream',
+          when: 'Before the run: media, sterilisation, seed, calibration, strain',
+          summary: u == null ? 'Not available' : (u.ready ? 'Checklist complete' : 'Checklist incomplete'),
+          tone: u == null ? null : (u.ready ? statusSuccess : statusWarning),
+          children: UpstreamTab(perms: perms).children(context),
+        ),
+        ProcessStage(
+          key: 'readings',
+          title: 'Readings',
+          short: 'Readings',
+          when: 'During the run: online temperature, pH and dissolved oxygen',
+          summary: nr == 0 ? 'No readings yet' : '$nr reading${nr == 1 ? '' : 's'}',
+          children: _readings(c, b, perms),
+        ),
+        ProcessStage(
+          key: 'samples',
+          title: 'Samples',
+          short: 'Samples',
+          when: 'Lab results: biomass, substrate and product, then QC',
+          summary: ns == 0 ? 'No samples yet' : '$ns sample${ns == 1 ? '' : 's'}',
+          children: [SamplesSection(ctrl: c, perms: perms, status: b.status)],
+        ),
+      ],
+    );
+  }
 }
 
 class _Header extends StatelessWidget {
@@ -258,7 +295,7 @@ class _Header extends StatelessWidget {
         tagged('batch_detail_organism_text', Text('Organism: ${batch.organism}', style: TextStyle(color: fx.textSecondary))),
         if (batch.substrateName.isNotEmpty) Text('Substrate: ${batch.substrateName}', style: TextStyle(color: fx.textSecondary, fontSize: 13)),
         if (batch.phase != null && batch.phase!.isNotEmpty)
-          tagged('batch_detail_phase_text', Text('Phase: ${batch.phase}', style: TextStyle(color: fx.textMuted, fontSize: 12))),
+          tagged('batch_detail_phase_text', Text('Phase: ${phaseLabel(batch.phase!)}', style: TextStyle(color: fx.textMuted, fontSize: 12))),
         if (batch.notes.isNotEmpty)
           tagged('batch_detail_notes_text', Padding(padding: const EdgeInsets.only(top: 6), child: Text(batch.notes, style: TextStyle(color: fx.textMuted, fontSize: 12)))),
       ]),
@@ -306,7 +343,7 @@ class _ParamGrid extends StatelessWidget {
     final tiles = <Widget>[
         tile('batch_detail_temp_text', 'Temperature', '${b.currentTemperature.toStringAsFixed(1)} °C', 'target ${b.targetTemperature.toStringAsFixed(1)}', t, Icons.thermostat),
         tile('batch_detail_ph_text', 'pH', b.currentPh.toStringAsFixed(2), 'target ${b.targetPh.toStringAsFixed(2)}', p, Icons.water_drop_outlined),
-        tile('batch_detail_do_text', 'Dissolved O₂', '${b.dissolvedOxygen.toStringAsFixed(0)} %', 'oxygen', doTone, Icons.bubble_chart_outlined),
+        tile('batch_detail_do_text', 'Dissolved oxygen', '${b.dissolvedOxygen.toStringAsFixed(0)} %', 'oxygen', doTone, Icons.bubble_chart_outlined),
         tile('batch_detail_volume_text', 'Volume', '${b.volumeLiters.toStringAsFixed(0)} L', 'working volume', skySecondary, Icons.science_outlined),
         tile('batch_detail_metrics_text', 'Biomass', '${b.biomassConcentration.toStringAsFixed(1)} g/L', 'substrate ${b.substrateConcentration.toStringAsFixed(1)}', violetAccent, Icons.grass),
         tile('batch_detail_science_text', 'Product', '${b.productYield.toStringAsFixed(1)} g/L', 'yield', amberAccent, Icons.local_drink_outlined),
@@ -337,7 +374,7 @@ class _KpiPanel extends StatelessWidget {
       ('Productivity (g/L/h)', fmt(k.productivity, 3)),
       ('% of theoretical', yieldCell(k.pctOfTheoretical, 1)),
       ('Time in spec (%)', fmt(k.pctInSpec, 1)),
-      ('Max μ (1/h)', fmt(k.maxMu, 3)),
+      ('Max µ (1/h)', fmt(k.maxMu, 3)),
       ('Doubling time (h)', fmt(k.doublingTimeH, 2)),
     ];
     return AppCard(
@@ -510,7 +547,7 @@ class _Actions extends StatelessWidget {
               const Row(children: [Icon(Icons.pending_actions, color: statusWarning, size: 18), SizedBox(width: 8), Text('Cannot start yet', style: TextStyle(fontWeight: FontWeight.w700))]),
               for (final r in (startBlock.isNotEmpty ? startBlock : prepBlock)) Padding(padding: const EdgeInsets.only(top: 4), child: Text('• $r', style: const TextStyle(fontSize: 13))),
               const SizedBox(height: 4),
-              const Text('Record these on the Upstream tab.', style: TextStyle(fontSize: 12)),
+              const Text('Record these in the Upstream preparation section of the Process tab.', style: TextStyle(fontSize: 12)),
             ]),
           ),
         ),

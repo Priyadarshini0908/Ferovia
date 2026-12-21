@@ -1,3 +1,5 @@
+> **Earlier version.** This page describes the first, native Kotlin (Android) version of Ferovia, kept for reference and because its Appium suite is still part of the project. The current phone app is the Flutter app (`flutter_app/`) and there is also a web app; see the README and `docs/CODE_MAP.md`. Nothing here is distributed as an APK.
+
 # Appium failure analysis: Android E2E run #29
 
 Run: https://github.com/Priyadarshini0908/Ferovia/actions/runs/49133723785 (commit `cbca7c6`)

@@ -20,7 +20,7 @@ Future<void> _close(WidgetTester t) async {
   await t.pump();
 }
 
-Future<void> _signIn(WidgetTester t, {String email = 'eng@example.com', String pw = 'Secret#123'}) async {
+Future<void> _signIn(WidgetTester t, {String email = 'engineer@ferovia.local', String pw = 'Secret#123'}) async {
   await t.enterText(byTag('login_email_input'), email);
   await t.enterText(byTag('login_password_input'), pw);
   await t.tap(byTag('login_submit_btn'));
@@ -72,7 +72,7 @@ void main() {
       expect(byTag(tag), findsOneWidget, reason: tag);
     }
     expect(find.text('41.2'), findsOneWidget); // titre from analytics
-    expect(find.textContaining('Signed in as Eng Ineer · Engineer'), findsOneWidget);
+    expect(find.textContaining('Signed in as Tomas Weber · Engineer'), findsOneWidget);
     // the charts are further down: scroll to them like a user does
     for (final tag in ['dashboard_status_chart', 'dashboard_temp_chart', 'dashboard_ph_chart', 'dashboard_yield_chart']) {
       await t.scrollUntilVisible(byTag(tag), 300, scrollable: find.byType(Scrollable).first);
@@ -84,9 +84,9 @@ void main() {
   testWidgets('login sends the lower-cased, trimmed email', (t) async {
     final be = FakeBackend();
     await _boot(t, be);
-    await _signIn(t, email: '  Eng@Example.COM ');
+    await _signIn(t, email: '  Engineer@Ferovia.LOCAL ');
     final login = be.requests.firstWhere((r) => r.url.path.endsWith('/auth/login/'));
-    expect(login.body, contains('"email":"eng@example.com"'));
+    expect(login.body, contains('"email":"engineer@ferovia.local"'));
     await _close(t);
   });
 
@@ -111,7 +111,7 @@ void main() {
     final be = FakeBackend()..user = userJson(role: 'admin', designation: '', permissions: ['batch.view', 'user.manage']);
     await _boot(t, be);
     await _signIn(t);
-    expect(find.textContaining('Signed in as Eng Ineer · Admin'), findsOneWidget);
+    expect(find.textContaining('Signed in as Tomas Weber · Admin'), findsOneWidget);
     await _close(t);
   });
 

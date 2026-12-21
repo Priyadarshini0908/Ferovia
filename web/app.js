@@ -191,11 +191,16 @@
   const svgIcon = (d, size = 22) => h("svg", { viewBox: "0 0 24 24", width: size, height: size, fill: "currentColor", "aria-hidden": "true" }, h("path", { d }));
   const wordmark = () => h("div", { class: "wordmark", ...T("app_wordmark"), "aria-label": "Ferovia" }, h("img", { class: "logo-d", src: "img/ferovia_icon_dark.svg", alt: "", width: 30, height: 30 }), h("img", { class: "logo-l", src: "img/ferovia_icon_light.svg", alt: "", width: 30, height: 30 }), h("span", {}, "Ferovia"));
   const syncChip = () => h("span", { class: "sync", ...T("sync_status_text") }, h("i"), h("b", {}, "Syncing..."));
+  // the toggle shows the theme you would switch TO: a moon in light mode, a sun in dark mode (drawn, not a font glyph)
+  const themeIcon = (current) => svgIcon(current === "light"
+    ? "M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"
+    : "M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1zm18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1zM11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1zm0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1z", 20);
+  const TICK = "M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z";
   const themeButton = () => {
     const btn = h("button", { class: "theme-btn", type: "button", ...T("theme_toggle_btn"), onclick: () => {
       const next = theme() === "light" ? "dark" : "light"; localStorage.setItem(THEME_KEY, next); applyTheme(next);
-      btn.textContent = next === "light" ? "☾" : "☀"; btn.setAttribute("aria-label", next === "light" ? "Switch to dark theme" : "Switch to light theme"); btn.title = btn.getAttribute("aria-label");
-    } }, theme() === "light" ? "☾" : "☀");
+      btn.replaceChildren(themeIcon(next)); btn.setAttribute("aria-label", next === "light" ? "Switch to dark theme" : "Switch to light theme"); btn.title = btn.getAttribute("aria-label");
+    } }, themeIcon(theme()));
     btn.setAttribute("aria-label", theme() === "light" ? "Switch to dark theme" : "Switch to light theme"); btn.title = btn.getAttribute("aria-label");
     return btn;
   };
@@ -367,8 +372,6 @@
           h("div", { style: "margin-top:16px" }, h("button", { class: "btn", style: "width:100%", type: "submit", ...T("login_submit_btn") }, "Sign In")),
           h("p", { class: "muted" }, "Accounts are created by your administrator."))),
       h("div", { class: "qr-row", ...T("login_qr_row") },
-        h("figure", { class: "qr" }, h("img", { src: "img/ferovia-apk-qr.png", alt: "QR code: install the Ferovia app", width: 112, height: 112, ...T("login_qr_apk_img") }),
-          h("figcaption", { class: "muted", ...T("login_qr_apk_text") }, "Scan to install the app")),
         h("figure", { class: "qr" }, h("img", { src: "img/ferovia-source-qr.png", alt: "QR code: view the Ferovia source code on GitHub", width: 112, height: 112, ...T("login_qr_source_img") }),
           h("figcaption", { class: "muted", ...T("login_qr_source_text") }, "Scan to view the source code")))));
   };
@@ -474,9 +477,9 @@
       kpi("Titre (g/L)", fmt(m("titre"), 2), "dashboard_titre_card", "#FBBF24"), kpi("Productivity (g/L/h)", fmt(m("productivity"), 3), "dashboard_qp_card", "#38BDF8"),
       kpi("% of theoretical Yp/s", org.theoretical_yps == null ? "n/a" : fmt(m("pct_of_theoretical"), 1), "dashboard_pcttheo_card", "#22C55E"),
       kpi("Substrate conversion (%)", fmt(m("substrate_conversion_pct"), 1), "dashboard_conv_card", "#38BDF8"),
-      kpi("Max μ observed (1/h)", fmt(m("max_mu_obs"), 3), "dashboard_mumax_card", "#FB7185"), kpi("Doubling time (h)", fmt(m("doubling_time_h"), 2), "dashboard_td_card", "#A78BFA"),
+      kpi("Max µ observed (1/h)", fmt(m("max_mu_obs"), 3), "dashboard_mumax_card", "#FB7185"), kpi("Doubling time (h)", fmt(m("doubling_time_h"), 2), "dashboard_td_card", "#A78BFA"),
       kpi("Time in spec (%)", fmt(m("pct_in_spec_overall"), 1), "dashboard_inspec_card", "#22C55E"),
-      kpi("Mean |ΔT| (°C) / |ΔpH|", `${fmt(m("mean_abs_dev_temperature"), 2)} / ${fmt(m("mean_abs_dev_ph"), 2)}`, "dashboard_dev_card", "#FB7185")));
+      kpi("Mean deviation: temp. (°C) / pH", `${fmt(m("mean_abs_dev_temperature"), 2)} / ${fmt(m("mean_abs_dev_ph"), 2)}`, "dashboard_dev_card", "#FB7185")));
     const vsel = select("Variable", "dashboard_variable_dropdown", VARIABLES, dstate.variable, "dashboard_variable_dropdown");
     vsel.querySelector("select").onchange = (e) => { dstate.variable = e.target.value; rerun(); };
     const lines = org.batches.filter((b) => !b.is_golden && b.has_readings);
@@ -487,10 +490,10 @@
         ...lines.map((b, k) => h("span", {}, h("i", { style: `background:${PALETTE[k % PALETTE.length]}` }), b.batch_code))));
     sec.append(h("h2", T("dashboard_batch_kpis_title_text"), `Batches in ${org.organism}`));
     org.batches.forEach((b, i) => sec.append(h("div", { class: "card item", ...T(`dashboard_batch_${i}_row`) },
-      h("div", {}, h("b", { style: "color:#2A9D8F" }, b.batch_code), "  ", b.is_golden ? h("span", { style: "color:#FBBF24", ...T(`dashboard_batch_${i}_golden_text`) }, "★ golden ") : "", chip(b.status, `dashboard_batch_${i}_status_chip`)),
-      b.has_readings ? h("div", { class: "muted", ...T(`dashboard_batch_${i}_kpi_text`) }, `Yp/s ${fmt(b.kpis.yp_s, 3)} g/g · Yx/s ${fmt(b.kpis.yx_s, 3)} g/g · titre ${fmt(b.kpis.titre, 2)} g/L · Qp ${fmt(b.kpis.productivity, 3)} g/L/h · conversion ${fmt(b.kpis.substrate_conversion_pct, 1)} % · μmax obs ${fmt(b.kpis.max_mu_obs, 3)} 1/h${b.kpis.biomass_estimated ? " · biomass estimated from OD600" : ""}${b.kpis.frozen ? " · frozen at completion" : ""}`) : h("div", { class: "muted" }, "No readings"),
-      b.has_readings && b.kpis.check_data ? h("div", { style: "color:#FB7185", ...T(`dashboard_batch_${i}_check_text`) }, "⚠ Check data: " + b.kpis.check_data_reasons.join(" ")) : "",
-      b.has_readings ? h("div", { class: "muted", ...T(`dashboard_batch_${i}_spec_text`) }, `In spec ${fmt(b.spec.pct_in_spec_overall, 1)} % · max |ΔT| ${fmt(b.spec.max_abs_dev_temperature, 1)} °C · max |ΔpH| ${fmt(b.spec.max_abs_dev_ph, 2)}`) : "")));
+      h("div", {}, h("b", { style: "color:#2A9D8F" }, b.batch_code), "  ", b.is_golden ? h("span", { style: "color:#FBBF24", ...T(`dashboard_batch_${i}_golden_text`) }, "Golden ") : "", chip(b.status, `dashboard_batch_${i}_status_chip`)),
+      b.has_readings ? h("div", { class: "muted", ...T(`dashboard_batch_${i}_kpi_text`) }, `Yp/s ${fmt(b.kpis.yp_s, 3)} g/g · Yx/s ${fmt(b.kpis.yx_s, 3)} g/g · titre ${fmt(b.kpis.titre, 2)} g/L · Qp ${fmt(b.kpis.productivity, 3)} g/L/h · conversion ${fmt(b.kpis.substrate_conversion_pct, 1)} % · µmax obs ${fmt(b.kpis.max_mu_obs, 3)} 1/h${b.kpis.biomass_estimated ? " · biomass estimated from OD600" : ""}${b.kpis.frozen ? " · frozen at completion" : ""}`) : h("div", { class: "muted" }, "No readings"),
+      b.has_readings && b.kpis.check_data ? h("div", { style: "color:#FB7185", ...T(`dashboard_batch_${i}_check_text`) }, "Check data: " + b.kpis.check_data_reasons.join(" ")) : "",
+      b.has_readings ? h("div", { class: "muted", ...T(`dashboard_batch_${i}_spec_text`) }, `In spec ${fmt(b.spec.pct_in_spec_overall, 1)} % · max temp. deviation ${fmt(b.spec.max_abs_dev_temperature, 1)} °C · max pH deviation ${fmt(b.spec.max_abs_dev_ph, 2)}`) : "")));
     return sec;
   }
 
@@ -498,8 +501,8 @@
     const host = h("div");
     const me = store.user || {}, mineBox = h("div"), tasksBox = h("div", T("home_tasks"));
     const drawTasks = (list) => tasksBox.replaceChildren(h("h2", T("home_tasks_title_text"), "Your tasks"), list.length
-      ? h("div", {}, list.map((t, i) => h("div", { class: "card row sp", style: "margin-bottom:6px;cursor:pointer", role: "button", tabindex: "0", ...T(`home_task_${i}_card`), onclick: () => { location.hash = t.route ? "#/" + t.route : `#/batches/${t.id}`; } },
-        h("span", {}, h("b", {}, t.title), h("br"), h("span", { class: "muted" }, t.detail)), h("span", { class: "muted" }, "›"))))
+      ? h("div", {}, list.slice(0, HOME_TASK_LIMIT).map((t, i) => taskCard(t, i)),
+        list.length > HOME_TASK_LIMIT ? h("button", { class: "btn ghost", type: "button", ...T("home_tasks_view_all_btn"), onclick: () => { location.hash = "#/tasks"; } }, `View all ${list.length} tasks`) : null)
       : h("div", { class: "muted", ...T("home_tasks_empty_text") }, "Nothing is waiting for you right now."));
     api.batches({ page: 1, page_size: 100 }).then((d) => drawTasks(homeTasks(d.results || [], unread))).catch(() => tasksBox.replaceChildren());
     shell("dashboard", h("h1", T("dashboard_title_text"), "Home"),
@@ -522,7 +525,7 @@
       el.append(h("div", { class: "grid" },
         kpi("Total batches", d.total_batches, "dashboard_total_card", "#2A9D8F"), kpi("Active", d.active_batches, "dashboard_active_card", "#A78BFA"),
         kpi("Completed", d.completed_batches, "dashboard_completed_card", "#38BDF8"), kpi(`Titre g/L (${org ? org.organism.split(" ")[0].slice(0, 12) : "organism"})`, fmt(om("titre"), 1), "dashboard_yield_card", "#FBBF24"),
-        kpi("Mean |ΔT| °C", fmt(om("mean_abs_dev_temperature"), 2), "dashboard_temp_card", "#FB7185"), kpi("Mean |ΔpH|", fmt(om("mean_abs_dev_ph"), 2), "dashboard_ph_card", "#A78BFA")));
+        kpi("Mean temp. deviation (°C)", fmt(om("mean_abs_dev_temperature"), 2), "dashboard_temp_card", "#FB7185"), kpi("Mean pH deviation", fmt(om("mean_abs_dev_ph"), 2), "dashboard_ph_card", "#A78BFA")));
       el.append(an ? analyticsSection(an, () => run(true)) : h("div", {}, h("h2", T("dashboard_analytics_title_text"), "Process analytics (per organism)"), errBox(anRes ? anRes.error : "Analytics unavailable", "dashboard_analytics_error_banner")));
       const keys = Object.keys(d.status_breakdown);
       el.append(h("h2", T("dashboard_status_title_text"), "Batch status"), barChart(keys, keys.map((k) => d.status_breakdown[k]), "dashboard_status_chart"),
@@ -641,9 +644,9 @@
   };
 
   const KPI_ROWS = [["titre", "Titre", "g/L", 3], ["yp_s", "Yp/s", "g/g", 3], ["pct_of_theoretical", "% of theoretical yield", "%", 1], ["yx_s", "Yx/s", "g/g", 3],
-    ["productivity", "Productivity", "g/L/h", 3], ["substrate_conversion_pct", "Substrate conversion", "%", 1], ["max_mu_obs", "Max observed μ", "1/h", 3], ["doubling_time_h", "Doubling time", "h", 2]];
-  const SAMPLE_FIELDS = [["time_h", "Time (h)", 0, 5000, true], ["biomass_g_l", "Biomass (g DCW/L)", 0, 500], ["od600", "OD600 (AU, → estimated biomass)", 0, 1000], ["substrate_g_l", "Substrate (g/L)", 0, 1000], ["product_g_l", "Product (g/L)", 0, 500]];
-  const PHASE_LABEL = { lag: "Lag", exponential: "Exponential", deceleration: "Deceleration", stationary: "Stationary", death: "Death" };
+    ["productivity", "Productivity", "g/L/h", 3], ["substrate_conversion_pct", "Substrate conversion", "%", 1], ["max_mu_obs", "Max observed µ", "1/h", 3], ["doubling_time_h", "Doubling time", "h", 2]];
+  const SAMPLE_FIELDS = [["time_h", "Time (h)", 0, 5000, true], ["biomass_g_l", "Biomass (g DCW/L)", 0, 500], ["od600", "OD600 (AU; used to estimate biomass)", 0, 1000], ["substrate_g_l", "Substrate (g/L)", 0, 1000], ["product_g_l", "Product (g/L)", 0, 500]];
+  const PHASE_LABEL = { lag: "Lag", exponential: "Exponential", deceleration: "Deceleration", stationary: "Stationary", death: "Death", unknown: "Not enough samples yet" };
   const has_ = (v) => v != null && v !== "" && String(v).toLowerCase() !== "null" && String(v) !== "undefined";
   const line = (label, v, id, unit = "") => (has_(v) ? h("p", { class: "muted", ...T(id) }, `${label}: ${v}${unit ? " " + unit : ""}`) : null);   // empty fields are hidden, never "null"
   const dash = (v, unit = "") => (v == null || v === "" ? "–" : `${v}${unit ? " " + unit : ""}`);   // never print "null"
@@ -659,16 +662,14 @@
     const mayVerify = can("qc.verify");
     const anyActions = canEdit || mayDelete || mayVerify || mayReject;
     const badge = (r, i) => (r.qc_rejected
-      ? h("span", { class: "chip", style: "--c:#FB7185", title: `${r.qc_rejected_by} · ${new Date(r.qc_rejected_at).toLocaleString()}`, ...T(`batch_detail_sample_${i}_rejected_badge`) }, "✖ Rejected: " + (r.qc_reject_reason || ""))
+      ? h("span", { class: "chip", style: "--c:#FB7185", title: `${r.qc_rejected_by} · ${new Date(r.qc_rejected_at).toLocaleString()}`, ...T(`batch_detail_sample_${i}_rejected_badge`) }, "Rejected: " + (r.qc_reject_reason || ""))
       : r.qc_verified
-      ? h("span", { class: "chip", style: "--c:#2A9D8F", title: `${r.qc_verified_by} · ${new Date(r.qc_verified_at).toLocaleString()}`, ...T(`batch_detail_sample_${i}_verified_badge`) }, "✔ QC verified")
+      ? h("span", { class: "chip", style: "--c:#2A9D8F", title: `${r.qc_verified_by} · ${new Date(r.qc_verified_at).toLocaleString()}`, ...T(`batch_detail_sample_${i}_verified_badge`) }, "QC verified")
       : h("span", { class: "muted" }, "–"));
     const verify = (btn, r) => { btn.disabled = true; api.verifySample(id, r.id).then(() => rerun()).catch((x) => { btn.disabled = false; msg.replaceChildren(errBox(x.message, "batch_detail_sample_error_banner")); }); };
     const rejectDialog = (r, i) => fieldsDialog({ tag: "batch_detail_reject", title: `Reject the sample at ${f3(r.time_h, 2)} h?`, note: "A rejected sample is excluded from the live KPIs. The reason is kept with your name.",
       fields: [["reason", "Reason (required)", { text: true }]],
       onSave: async (v) => { if (v.reason.length < 3) return "Say why the sample is rejected."; await api.rejectSample(id, r.id, v.reason); flash = "Sample rejected."; rerun(); } });
-    const kpiGrid = h("div", { class: "grid", ...T("batch_detail_kpi_panel") }, KPI_ROWS.map(([key, label, unit, nd]) =>
-      kpi(`${label} (${unit})`, f3(k[key], nd) + (key === "yx_s" && k.biomass_estimated ? " est." : ""), `batch_detail_kpi_${key}_card`, "#2A9D8F")));
     const table = rows.length
       ? h("div", { style: "overflow-x:auto" }, h("table", { class: "tbl", ...T("batch_detail_samples_table") },
         h("thead", {}, h("tr", {}, ["Time (h)", "Biomass (g/L)", "Substrate (g/L)", "Product (g/L)", "OD600 (AU)", "QC"].concat(anyActions ? ["Actions"] : []).map((c) => h("th", {}, c)))),
@@ -720,23 +721,62 @@
       h("div", { style: "margin-top:10px" }, h("button", { class: "btn", type: "submit", ...T("batch_detail_sample_add_btn") }, "Add sample"), " ",
         h("button", { class: "btn ghost", type: "button", style: "display:none", ...T("batch_detail_sample_cancel_btn"), onclick: stopEdit }, "Cancel edit")));
     }
+    return h("div", {},
+      h("h2", T("batch_detail_samples_title_text"), "Samples"), table,
+      can("sample.manage") && !canEdit ? h("div", { class: "muted", ...T("batch_detail_samples_locked_text") }, "Reopen the batch to change samples.") : null, msg, form);
+  }
+
+  /* Overview: lifecycle stepper, a header card, six value tiles, yield and quality, open alerts. Same structure as the phone app. */
+  const ICON = {
+    temp: "M15 13V5c0-1.66-1.34-3-3-3S9 3.34 9 5v8c-1.21.91-2 2.37-2 4 0 2.76 2.24 5 5 5s5-2.24 5-5c0-1.63-.79-3.09-2-4zm-4-8c0-.55.45-1 1-1s1 .45 1 1h-1v1h1v2h-1v1h1v2h-2V5z",
+    ph: "M12 2c-5.33 4.55-8 8.48-8 11.8 0 4.98 3.8 8.2 8 8.2s8-3.22 8-8.2c0-3.32-2.67-7.25-8-11.8z",
+    oxygen: "M7 14a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm9 3a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-4 5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
+    volume: "M6 2v2h1v5.5L3.4 18.2c-.7 1.6.5 3.8 2.3 3.8h12.6c1.8 0 3-2.2 2.3-3.8L17 9.5V4h1V2H6zm3 2h6v6l.2.5H8.8L9 10V4z",
+    biomass: "M12 3c-1 3-4 4-4 8 0 3 2 5 4 5s4-2 4-5c0-4-3-5-4-8zM11 17v5h2v-5z",
+    product: "M3 2l2.01 18.23C5.13 21.23 5.97 22 7 22h10c1.03 0 1.87-.77 1.99-1.77L21 2H3zm9 17c-1.66 0-3-1.34-3-3 0-2 3-5.4 3-5.4s3 3.4 3 5.4c0 1.66-1.34 3-3 3zm6.33-11H5.67l-.44-4h13.53l-.43 4z",
+  };
+  const TONE = { ok: "#22C55E", warn: "#FBBF24", bad: "#FB7185", info: "#38BDF8", violet: "#A78BFA", amber: "#F59E0B" };
+  const tile = (id, label, value, sub, color, icon) => h("div", { class: "tile", style: `--accent:${color}`, ...T(id) },
+    h("div", { class: "tl" }, svgIcon(ICON[icon], 16), h("span", {}, label)), h("div", { class: "tv" }, value), h("div", { class: "ts" }, sub));
+  const numOr = (v, nd, unit = "") => (v == null || v === "" || Number.isNaN(Number(v)) ? "–" : Number(v).toFixed(nd) + (unit ? " " + unit : ""));
+  function overviewHeader(b, lc) {
+    const col = { planned: TONE.info, prepared: TONE.info, active: TONE.ok, paused: TONE.warn, completed: TONE.violet, downstream: TONE.amber, released: TONE.ok, aborted: TONE.bad }[String(b.status).toLowerCase()] || TONE.info;
+    const science = [has_(b.substrate_name) ? `Substrate: ${b.substrate_name}` : null, has_(b.s0_g_l) ? `S0 ${b.s0_g_l} g/L` : null, has_(b.x0_g_l) ? `X0 ${b.x0_g_l} g/L` : null, has_(b.mode) ? `mode: ${b.mode}` : null].filter(Boolean).join(" · ") || "No science inputs recorded";
+    return h("div", { class: "bd-head", style: `--accent:${col}`, ...T("batch_detail_header_card") },
+      h("div", { class: "row sp" }, h("div", { class: "bd-name", ...T("batch_detail_name_text") }, b.name || b.batch_code), h("span", { class: "chip", style: `--c:${col}`, ...T("batch_detail_status_text") }, lc ? lc.label : b.status)),
+      h("div", { class: "muted", ...T("batch_detail_organism_text") }, `Organism: ${dash(b.organism)}`),
+      b.phase ? h("div", { class: "muted", ...T("batch_detail_phase_text") }, `Phase: ${PHASE_LABEL[b.phase] || b.phase}`) : null,
+      h("div", { class: "muted", ...T("batch_detail_science_text") }, science),
+      has_(b.notes) ? h("div", { class: "muted", ...T("batch_detail_notes_text") }, b.notes) : null);
+  }
+  function overviewTiles(b) {
+    const dT = Math.abs(Number(b.current_temperature) - Number(b.target_temperature)), dP = Math.abs(Number(b.current_ph) - Number(b.target_ph)), doV = Number(b.dissolved_oxygen);
+    const tone = (ok, warn) => (ok ? TONE.ok : warn ? TONE.warn : TONE.bad);
+    return h("div", { class: "tiles", ...T("batch_detail_tiles") },
+      tile("batch_detail_temp_text", "Temperature", numOr(b.current_temperature, 1, "°C"), `target ${numOr(b.target_temperature, 1)}`, Number.isNaN(dT) ? TONE.info : tone(dT <= 1, dT <= 2), "temp"),
+      tile("batch_detail_ph_text", "pH", numOr(b.current_ph, 2), `target ${numOr(b.target_ph, 2)}`, Number.isNaN(dP) ? TONE.info : tone(dP <= 0.2, dP <= 0.5), "ph"),
+      tile("batch_detail_do_text", "Dissolved oxygen", numOr(b.dissolved_oxygen, 0, "%"), "oxygen", Number.isNaN(doV) ? TONE.info : tone(doV >= 30, doV >= 15), "oxygen"),
+      tile("batch_detail_volume_text", "Volume", numOr(b.volume_liters, 0, "L"), "working volume", TONE.info, "volume"),
+      tile("batch_detail_metrics_text", "Biomass", numOr(b.biomass_concentration, 1, "g/L"), `substrate ${numOr(b.substrate_concentration, 1)}`, TONE.violet, "biomass"),
+      tile("batch_detail_product_text", "Product", numOr(b.product_yield, 1, "g/L"), "yield", TONE.amber, "product"));
+  }
+  function overviewYield(b, k) {
+    const kpiGrid = h("div", { class: "grid", ...T("batch_detail_kpi_panel") }, KPI_ROWS.map(([key, label, unit, nd]) =>
+      kpi(`${label} (${unit})`, f3(k[key], nd) + (key === "yx_s" && k.biomass_estimated ? " est." : ""), `batch_detail_kpi_${key}_card`, "#2A9D8F")));
+    return h("div", {},
+      h("h2", T("batch_detail_kpi_title_text"), "Yield and quality" + (k.frozen ? " (frozen at completion)" : "")),
+      k.check_data ? h("div", { class: "err", ...T("batch_detail_check_data_text") }, "Check data: " + ((k.check_data_reasons || []).join("; ") || "Yp/s exceeds the theoretical maximum, so the data are suspect.")) : null,
+      kpiGrid,
+      h("div", { class: "muted", ...T("batch_detail_kpi_note_text") }, `${k.samples || 0} complete sample(s)` + (k.theoretical_yps ? `; theoretical Yp/s ${k.theoretical_yps} g/g` : "; no simple theoretical yield for this organism") + (k.biomass_estimated ? "; Yx/s uses biomass estimated from OD600" : "")));
+  }
+  function overviewAlerts(alerts) {
     const sev = (a) => sevChip(a.severity, `batch_detail_alert_${a.id}_severity_text`);
-    const alertBox = alerts.length
+    return h("div", {}, h("h2", T("batch_detail_alerts_title_text"), "Open alerts"), alerts.length
       ? h("div", T("batch_detail_alerts_list"), alerts.map((a) => h("div", { class: "card", style: "margin-bottom:8px", ...T(`batch_detail_alert_${a.id}_card`) },
         h("div", { class: "row sp" }, sev(a), h("span", { class: "muted", ...T(`batch_detail_alert_${a.id}_count_text`) }, `seen ${a.occurrences || 1}×`)),
         h("div", { style: "font-weight:600" }, a.title), h("div", { class: "muted" }, a.message),
         h("div", { class: "muted", ...T(`batch_detail_alert_${a.id}_lastseen_text`) }, "Last seen: " + (a.last_seen_at ? new Date(a.last_seen_at).toLocaleString() : "–") + (a.last_time_h != null ? ` (t = ${f3(a.last_time_h, 1)} h)` : "")))))
-      : h("div", { class: "muted", ...T("batch_detail_alerts_empty_text") }, "No open alerts.");
-    return h("div", {},
-      h("h2", T("batch_detail_phase_title_text"), "Current phase"),
-      h("div", { class: "chip", style: "--c:#38BDF8", ...T("batch_detail_phase_text") }, b.phase ? (PHASE_LABEL[b.phase] || b.phase) : "Not determined (needs ≥ 3 biomass samples)"),
-      h("h2", T("batch_detail_kpi_title_text"), "Yield KPIs" + (k.frozen ? " (frozen at completion)" : "")),
-      k.check_data ? h("div", { class: "err", ...T("batch_detail_check_data_text") }, "Check data: " + ((k.check_data_reasons || []).join("; ") || "Yp/s exceeds the theoretical maximum, so the data are suspect.")) : null,
-      kpiGrid,
-      h("div", { class: "muted", ...T("batch_detail_kpi_note_text") }, `${k.samples || 0} complete sample(s)` + (k.theoretical_yps ? `; theoretical Yp/s ${k.theoretical_yps} g/g` : "; no simple theoretical yield for this organism") + (k.biomass_estimated ? "; Yx/s uses biomass estimated from OD600" : "")),
-      h("h2", T("batch_detail_samples_title_text"), "Samples"), table,
-      can("sample.manage") && !canEdit ? h("div", { class: "muted", ...T("batch_detail_samples_locked_text") }, "Reopen the batch to change samples.") : null, msg, form,
-      h("h2", T("batch_detail_alerts_title_text"), "Open alerts"), alertBox);
+      : h("div", { class: "muted", ...T("batch_detail_alerts_empty_text") }, "No open alerts."));
   }
 
   /* Probe readings (temperature, pH, DO): typed in or imported from CSV by whoever runs the batch. */
@@ -782,7 +822,7 @@
       h("div", { class: "stepper", role: "list", ...T("batch_detail_stepper") }, lc.steps.map((s, i) => {
         const state = i === idx ? "current step" : idx != null && i < idx ? "done" : "";
         return h("div", { class: "step" + (i === idx ? " cur" : idx != null && i < idx ? " done" : ""), role: "listitem", "aria-label": `${s.label}${state ? ", " + state : ""}`, ...T(`batch_stepper_${s.status}`) },
-          h("span", { class: "dot" }, idx != null && i < idx ? "✓" : String(i + 1)), h("span", { class: "sl" }, s.label));
+          h("span", { class: "dot" }, idx != null && i < idx ? svgIcon(TICK, 14) : String(i + 1)), h("span", { class: "sl" }, s.label));
       })),
       lc.side_state ? h("div", { class: "muted", ...T("batch_stepper_side_text") }, lc.side_state === "paused" ? "The run is paused." : "This batch was aborted.") : null);
   }
@@ -890,7 +930,7 @@
     return h("div", {}, illus("checklist", "Record what went into the batch before it starts.", "upstream_illustration"),
       h("div", { class: "card", style: "margin-bottom:10px", ...T("batch_upstream_checklist") },
         h("div", { style: "font-weight:700", ...T("batch_upstream_status_text") }, u.ready ? "Everything is recorded: the batch can be started." : "The batch cannot be started yet."),
-        ...(u.checklist || []).map((c) => h("div", { ...T(`batch_upstream_check_${c.key}`), "aria-label": `${c.label}: ${c.done ? "done" : "missing"}` }, (c.done ? "☑ " : "☐ ") + c.label)),
+        ...(u.checklist || []).map((c) => h("div", { ...T(`batch_upstream_check_${c.key}`), "aria-label": `${c.label}: ${c.done ? "done" : "missing"}` }, h("span", { class: "cb" + (c.done ? " on" : ""), "aria-hidden": "true" }, c.done ? svgIcon(TICK, 13) : null), " " + c.label)),
         u.editable === false ? h("div", { class: "muted", ...T("batch_upstream_locked_text") }, "Locked: upstream records cannot change once the batch has started.") : null),
       recCard("batch_upstream_media", "Media and raw-material lots", !!m, m ? [`Medium: ${m.medium_name}`, ...(m.components || []).map((c) => `${c.name}: ${gn(c.quantity)} ${c.unit}, lot ${c.lot_number}`)] : [], edit("media", m ? "Change media" : "Record media", mediaDialog)),
       recCard("batch_upstream_sterilisation", "Sterilisation", !!st, st ? [`Temperature: ${gn(st.temperature_c)} °C for ${gn(st.hold_minutes)} min`, `F0: ${gn(st.f0_value)} min (${st.f0_source})`, `Operator: ${st.recorded_by_name || ""}`] : [], edit("sterilisation", st ? "Change sterilisation" : "Record sterilisation", sterDialog)),
@@ -937,7 +977,7 @@
       d.overall_recovery_pct == null && d.recovery_so_far_pct != null ? h("div", { class: "muted" }, `${gn(d.recovery_so_far_pct)} % of the fermenter quantity so far; the overall figure appears when all four steps are recorded.`) : null);
     const stepCards = (d.steps || []).map((s, i) => h("div", { class: "card", style: "margin-bottom:10px", ...T(`batch_downstream_${s.kind}_card`) },
       h("div", { class: "row sp" }, h("h2", { style: "margin:0" }, s.label), h("span", { class: "chip", style: `--c:${s.recorded ? "#22C55E" : "#FBBF24"}`, ...T(`batch_downstream_${s.kind}_chip`) }, s.recorded ? `${gn(s.yield_pct)} % yield` : "NOT RECORDED")),
-      s.recorded ? h("p", { style: "margin:6px 0" }, `In ${gn(s.input_g)} g → out ${gn(s.output_g)} g`) : null,
+      s.recorded ? h("p", { style: "margin:6px 0" }, `In ${gn(s.input_g)} g, out ${gn(s.output_g)} g`) : null,
       s.recorded ? h("p", { class: "muted", style: "margin:4px 0" }, `Recorded by ${s.operator || ""} · ${s.recorded_at ? new Date(s.recorded_at).toLocaleString() : ""}`) : null,
       canRec ? h("button", { class: "btn ghost", style: "margin-top:8px", ...T(`batch_downstream_${s.kind}_record_btn`), onclick: () => stepDialog(s, i) }, s.recorded ? "Change" : "Record this step") : null));
     const qcCard = h("div", { class: "card", style: "margin-bottom:10px", ...T("batch_downstream_product_qc_card") },
@@ -967,7 +1007,7 @@
       if (n.type === "product") return [r.final_product_g == null ? "No packaged quantity recorded yet" : `${gn(r.final_product_g)} g packaged`, r.qc ? `Purity ${r.qc.purity_pct} %, potency ${r.qc.potency}` : "Final product QC not entered", r.released ? `Released${r.released_by ? " by " + r.released_by : ""}` : null];
       if (n.type === "downstream") return [(r.steps || []).length ? r.steps.map((s) => `${s.label} ${gn(s.yield_pct)} %`).join(" · ") : "No step recorded", r.overall_recovery_pct == null ? "Overall recovery not available until all steps are recorded" : `Overall recovery ${gn(r.overall_recovery_pct)} %`];
       if (n.type === "batch") return [`${r.batch_code} · ${r.name}`, `${r.organism} · ${r.status}`];
-      if (n.type === "seed") { const gen = (r.genealogy || []).map((g) => g.batch_code); return [r.parent_batch ? `Parent batch ${r.parent_batch.batch_code}` : `Seed ID ${r.seed_id}`, `Inoculum ${gn(r.inoculum_volume_ml)} mL · OD600 ${gn(r.od600)} · ${gn(r.age_hours)} h old`, gen.length > 1 ? `Lineage: ${gen.join(" ← ")}` : null]; }
+      if (n.type === "seed") { const gen = (r.genealogy || []).map((g) => g.batch_code); return [r.parent_batch ? `Parent batch ${r.parent_batch.batch_code}` : `Seed ID ${r.seed_id}`, `Inoculum ${gn(r.inoculum_volume_ml)} mL · OD600 ${gn(r.od600)} · ${gn(r.age_hours)} h old`, gen.length > 1 ? `Lineage: ${gen.join(" from ")}` : null]; }
       if (n.type === "media") return [r.medium, ...(r.lots || []).map((l) => `${l.component}: lot ${l.lot_number}${(l.also_used_in || []).length ? ` (also in ${l.also_used_in.join(", ")})` : ""}`)];
       if (n.type === "strain") return [`Cell bank ${r.cell_bank_id} · passage ${r.passage_number}`, (r.also_used_in || []).length ? `Also used in ${r.also_used_in.join(", ")}` : null];
       return [];
@@ -983,7 +1023,7 @@
     const tappable = (n) => n.ref && (n.type === "media" || n.type === "strain" || (n.ref.kind === "batch" && n.ref.batch_id != null && String(n.ref.batch_id) !== String(id)));
     const nodes = [];
     (t.chain || []).forEach((n, i) => {
-      if (i) nodes.push(h("div", { class: "muted", style: "text-align:center" }, "↓"));
+      if (i) nodes.push(h("div", { class: "muted flow-arrow", style: "text-align:center", "aria-hidden": "true" }, svgIcon("M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z", 18)));
       nodes.push(h("div", { class: "card", style: tappable(n) ? "cursor:pointer;margin-bottom:6px" : "margin-bottom:6px", role: tappable(n) ? "button" : null, tabindex: tappable(n) ? "0" : null, ...T(`batch_trace_${n.type}_node`), onclick: () => tappable(n) && open(n) },
         h("div", { style: "font-weight:700" }, n.label), ...lines(n).filter(Boolean).map((x) => h("div", { class: "muted" }, x))));
     });
@@ -1045,7 +1085,50 @@
       if (can("product_qc.enter") && s === "downstream") add("product_qc", b, `Enter final product QC for ${c}`, "Purity and potency.");
       if (can("batch.release") && s === "downstream") add("release", b, `Release ${c}`, "When every sample is decided and product QC is in.");
     }
-    return out;
+    // most urgent first: alerts, live runs, what blocks a release, downstream, QC, then starting and preparing (ties keep the batch order)
+    const rank = (t) => ({ alerts: 0, readings: 1, resume: 1, release: 2, product: 2, downstream: 3, qc: 4, complete: 5, start: 6, prepare: 7 }[t.key.split("_")[0]] ?? 8);
+    return out.map((t, i) => [t, i]).sort((x, y) => rank(x[0]) - rank(y[0]) || x[1] - y[1]).map((x) => x[0]);
+  }
+  const HOME_TASK_LIMIT = 5;
+  const taskCard = (t, i, prefix = "home_task") => h("div", { class: "card row sp", style: "margin-bottom:6px;cursor:pointer", role: "button", tabindex: "0", ...T(`${prefix}_${i}_card`), onclick: () => { location.hash = t.route ? "#/" + t.route : `#/batches/${t.id}`; } },
+    h("span", {}, h("b", {}, t.title), h("br"), h("span", { class: "muted" }, t.detail)), h("span", { class: "muted" }, "›"));
+  /* The full list of tasks, most urgent first. Home shows only the first few. */
+  views.tasks = () => {
+    const host = h("div");
+    shell("dashboard", h("h1", T("tasks_title_text"), "All tasks"), h("div", { class: "row" }, h("button", { class: "btn ghost", ...T("tasks_back_btn"), onclick: () => { location.hash = "#/"; } }, "Back")), host);
+    loadInto(host, "tasks_loading_indicator", "tasks_error_banner", async (el) => {
+      const d = await api.batches({ page: 1, page_size: 100 });
+      await refreshUnread();
+      const list = homeTasks(d.results || [], unread);
+      el.append(list.length ? h("div", {}, list.map((t, i) => taskCard(t, i, "tasks_item"))) : h("div", { class: "muted", ...T("tasks_empty_text") }, "Nothing is waiting for you right now."));
+    }, () => views.tasks());
+  };
+
+  /* Process: upstream preparation, then the readings of the run, then the lab samples, one page in time order. A bar of jump buttons stays
+     at the top; every section has a numbered header that says where it sits in the batch and a one-line state. */
+  async function processTab(id, b, rerun) {
+    const note = isLocked(b.status) ? "This batch is locked: readings can no longer be added." : "Your role may not add readings.";
+    const [up, rdData, rdForm, sm, uData] = await Promise.all([upstreamTab(id, b, rerun), api.readings(id).catch(() => null), readingsSection(id, b, rerun), scienceSection(id, b, rerun), api.upstream(id).catch(() => null)]);
+    const nr = rdData ? rdData.count : 0, ns = ((await api.samples(id).catch(() => ({ results: [] }))).results || []).length;
+    const stages = [
+      { key: "upstream", short: "Upstream", title: "Upstream preparation", when: "Before the run: media, sterilisation, seed, calibration, strain",
+        state: uData ? (uData.ready ? "Checklist complete" : "Checklist incomplete") : "Not available", tone: uData ? (uData.ready ? "ok" : "warn") : "", body: [up] },
+      { key: "readings", short: "Readings", title: "Readings", when: "During the run: online temperature, pH and dissolved oxygen",
+        state: nr === 0 ? "No readings yet" : `${nr} reading${nr === 1 ? "" : "s"}`, tone: "",
+        body: [nr === 0 ? emptyState("No readings yet.", "process_readings_empty_text", "growth") : null, rdForm || h("div", { class: "muted", ...T("batch_readings_note_text") }, note)] },
+      { key: "samples", short: "Samples", title: "Samples", when: "Lab results: biomass, substrate and product, then QC",
+        state: ns === 0 ? "No samples yet" : `${ns} sample${ns === 1 ? "" : "s"}`, tone: "", body: [sm] },
+    ];
+    const sections = stages.map((s, i) => h("section", { class: "stage", id: `process_${s.key}`, ...T(`process_${s.key}_section`) },
+      h("div", { class: "stage-head", ...T(`process_${s.key}_header`) },
+        h("span", { class: "stage-no" }, String(i + 1)),
+        h("div", { class: "stage-title" }, h("b", {}, s.title), h("div", { class: "muted" }, s.when), h("span", { class: "chip", style: `--c:${s.tone === "ok" ? "#34D399" : s.tone === "warn" ? "#FBBF24" : "#94A3B8"}`, ...T(`process_${s.key}_state_text`) }, s.state))),
+      ...s.body));
+    const jump = h("div", { class: "pjump", role: "navigation", "aria-label": "Jump to a section", ...T("process_jump_bar") },
+      stages.map((s, i) => h("button", { class: "btn ghost", type: "button", ...T(`process_jump_${s.key}`), onclick: () => {
+        const el = document.getElementById(`process_${s.key}`); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      } }, `${i + 1}  ${s.short}`)));
+    return h("div", {}, jump, ...sections);
   }
 
   views.batchDetail = (id) => {
@@ -1079,22 +1162,19 @@
       const reopen = lc ? lc.next.find((n) => n.reopen && n.permitted) : null;
       const startTo = nx("active"), prepTo = nx("prepared");
       const blockedStep = [prepTo, startTo].find((n) => n && n.permitted && n.blocked_by.length);
-      const present = [["overview", "Overview"], ["upstream", "Upstream"], ["readings", "Readings"], ["samples", "Samples"],
-        ...(can("simulator.run") || can("ai.recommend") ? [["analysis", "Analysis"]] : []), ["downstream", "Downstream"], ...(can("report.generate") ? [["report", "Report"]] : [])];
+      // Four tabs in the order the batch record is made. Nothing was removed: upstream, readings and samples are sections of Process; the
+      // report and traceability are a section of Downstream (still only for roles that may generate reports).
+      const present = [["overview", "Overview"], ["process", "Process"],
+        ...(can("simulator.run") || can("ai.recommend") ? [["analysis", "Analysis"]] : []), ["downstream", "Downstream"]];
       if (!present.some(([k]) => k === detailTab.tab)) detailTab.tab = "overview";
       const tab = detailTab.tab;
 
-      const overview = () => h("div", {},
+      const overview = (k, alerts) => h("div", {},
         lc ? stepper(lc) : null,
-        line("Organism", b.organism, "batch_detail_organism_text"),
-        line("Status", lc ? lc.label : b.status, "batch_detail_status_text"), has_(b.status) ? chip(b.status, "batch_detail_status_chip") : null,
-        line("Volume", b.volume_liters, "batch_detail_volume_text", "L"),
-        (has_(b.current_temperature) || has_(b.target_temperature)) ? h("p", { class: "muted", ...T("batch_detail_temp_text") }, `Temperature: ${dash(b.current_temperature)} / ${dash(b.target_temperature)} °C`) : null,
-        (has_(b.current_ph) || has_(b.target_ph)) ? h("p", { class: "muted", ...T("batch_detail_ph_text") }, `pH: ${dash(b.current_ph)} / ${dash(b.target_ph)}`) : null,
-        line("Dissolved O₂", b.dissolved_oxygen, "batch_detail_do_text", "%"),
-        h("p", { class: "muted", ...T("batch_detail_metrics_text") }, `Substrate: ${dash(b.substrate_concentration, "g/L")}  Biomass: ${dash(b.biomass_concentration, "g/L")}  Titre: ${dash(b.product_yield, "g/L")}`),
-        line("Notes", b.notes, "batch_detail_notes_text"),
-        h("p", { class: "muted", ...T("batch_detail_science_text") }, [has_(b.substrate_name) ? `Substrate: ${b.substrate_name}` : null, has_(b.s0_g_l) ? `S0 ${b.s0_g_l} g/L` : null, has_(b.x0_g_l) ? `X0 ${b.x0_g_l} g/L` : null, has_(b.mode) ? `mode: ${b.mode}` : null].filter(Boolean).join(" · ") || "No science inputs recorded"),
+        overviewHeader(b, lc),
+        overviewTiles(b),
+        overviewYield(b, k),
+        overviewAlerts(alerts),
         blockedStep ? h("div", { class: "card", style: "border-color:#FBBF24", ...T("batch_detail_start_blocked_card") }, h("b", {}, "This step is blocked:"), ...blockedStep.blocked_by.map((x, i) => h("div", { class: "muted", ...T(`batch_detail_blocker_${i}_text`) }, "• " + x))) : null,
         h("div", { class: "row", style: "margin-top:12px" },
           stepBtn("prepared", "Mark prepared", "batch_detail_prepare_btn"),
@@ -1108,13 +1188,14 @@
           can("batch.delete") ? h("button", { class: "btn danger", ...T("batch_detail_delete_btn"), onclick: del }, "Delete") : null));
 
       const build = {
-        overview: async () => overview(),
-        upstream: () => upstreamTab(id, b, rerun),
-        readings: async () => (await readingsSection(id, b, rerun)) || h("div", { class: "muted", ...T("batch_readings_note_text") }, isLocked(status) ? "This batch is locked: readings can no longer be added." : "Readings are entered by the operator while the batch is Running."),
-        samples: () => scienceSection(id, b, rerun),
+        overview: async () => {
+          const [kp, al] = await Promise.all([api.kpis(id), api.batchAlerts(id).catch(() => ({ results: [] }))]);
+          return overview(kp.kpis || {}, al.results || al);
+        },
+        process: () => processTab(id, b, rerun),
         analysis: () => analysisTab(id, b),
-        downstream: () => downstreamTab(id, b, rerun, msg),
-        report: () => reportTab(id, b, rerun, msg),
+        downstream: async () => h("div", {}, await downstreamTab(id, b, rerun, msg),
+          can("report.generate") ? h("div", { ...T("batch_report_section") }, h("h2", T("batch_report_section_title_text"), "Report and traceability"), await reportTab(id, b, rerun, msg)) : null),
       };
       const panel = h("div", { ...T(`batch_tab_${tab}_panel`) });
       addAll(el, h("div", { class: "row" }, h("button", { class: "btn ghost", ...T("batch_detail_back_btn"), onclick: () => { location.hash = "#/batches"; } }, "Back")), msg,
@@ -1136,20 +1217,20 @@
     }
     return { out };
   }
-  const TWIN = [["mu_max", "μmax / μopt (1/h)", 0.45, 0.001, 5], ["ks", "Ks (g/L)", 2.5, 0.001, 200], ["y_xs", "Yxs", 0.5, 0.01, 5], ["y_px", "Ypx / α growth-linked product (g P/g X)", 0.35, 0, 50], ["x0", "X0 biomass (g/L)", 1, 0.001, 200],
+  const TWIN = [["mu_max", "µmax / µopt (1/h)", 0.45, 0.001, 5], ["ks", "Ks (g/L)", 2.5, 0.001, 200], ["y_xs", "Yxs", 0.5, 0.01, 5], ["y_px", "Ypx / alpha growth-linked product (g P/g X)", 0.35, 0, 50], ["x0", "X0 biomass (g/L)", 1, 0.001, 200],
     ["s0", "S0 substrate (g/L)", 25, 0, 500], ["p0", "P0 product (g/L)", 0, 0, 500], ["duration", "Duration (h)", 24, 0.5, 500], ["dt", "Step dt (h)", 0.5, 0.05, 4]];
   // extended-model parameters: [key, label, default, min, max, optional]. Defaults equal the backend's neutral values.
   const TWIN_ADV = [
     ["t_min", "Tmin (°C)", 5, -10, 100], ["t_opt", "Topt (°C)", 30, -10, 100], ["t_max", "Tmax (°C)", 45, -10, 120],
-    ["lag_h", "Lag λ (h, 0 = none): α(t) = 1 − e^(−t/λ)", 0, 0, 200], ["kd", "Death kd (1/h)", 0, 0, 5], ["ms", "Maintenance m (g S/g X/h)", 0, 0, 5], ["beta", "b non-growth product (g P/g X/h)", 0, 0, 5],
+    ["lag_h", "Lag lambda (h, 0 = none): alpha(t) = 1 - e^(-t/lambda)", 0, 0, 200], ["kd", "Death kd (1/h)", 0, 0, 5], ["ms", "Maintenance m (g S/g X/h)", 0, 0, 5], ["beta", "b non-growth product (g P/g X/h)", 0, 0, 5],
     ["temperature", "Constant temperature (°C, blank = Topt or batch readings)", "", -10, 120, true]];
   const CORE_PARAM = { mu_max: "mu_opt", y_px: "alpha", duration: "duration_hours" };
   const MODELS = [["base", "Base: Monod"], ["extended", "Extended: lag, T, death, maintenance, Luedeking-Piret"]];
   const TWIN_EQUATIONS = [
-    "Base:     μ = μmax·S/(Ks+S);  dX/dt = μX;  dS/dt = −μX/Yxs;  dP/dt = Ypx·μX",
-    "Extended: α(t) = 1 − e^(−t/λ);  μ = μmax(T)·S/(Ks+S)·α(t)",
-    "          dX/dt = (μ − kd)X;  dS/dt = −μX/Yxs − mX;  dP/dt = a·μX + b·X",
-    "μmax(T): Rosso cardinal temperature model (0 outside Tmin..Tmax, μopt at Topt).",
+    "Base:     µ = µmax·S/(Ks+S);  dX/dt = µX;  dS/dt = −µX/Yxs;  dP/dt = Ypx·µX",
+    "Extended: alpha(t) = 1 - e^(-t/lambda);  µ = µmax(T)·S/(Ks+S)·alpha(t)",
+    "          dX/dt = (µ − kd)X;  dS/dt = −µX/Yxs − mX;  dP/dt = a·µX + b·X",
+    "µmax(T): Rosso cardinal temperature model (0 outside Tmin..Tmax, µopt at Topt).",
     "Batch mode only. pH and dissolved oxygen are NOT part of the model.",
     "S is clamped at 0: growth and maintenance stop, death continues. Solved with RK4. See docs/SCIENCE.md."].join("\n");
   const fmtParam = (v) => (v == null ? "" : String(v));
@@ -1208,7 +1289,7 @@
     return svg;
   }
 
-  const WHATIF = [["s0", "S0 (g/L)", 0.25, 3], ["x0", "X0 (g/L)", 0.25, 4], ["temperature", "Temperature (°C, extended model)", -10, 10, true], ["mu_opt", "μmax (1/h)", 0.25, 2], ["ks", "Ks (g/L)", 0.25, 4], ["y_xs", "Yxs (g/g)", 0.5, 1.5]];
+  const WHATIF = [["s0", "S0 (g/L)", 0.25, 3], ["x0", "X0 (g/L)", 0.25, 4], ["temperature", "Temperature (°C, extended model)", -10, 10, true], ["mu_opt", "µmax (1/h)", 0.25, 2], ["ks", "Ks (g/L)", 0.25, 4], ["y_xs", "Yxs (g/g)", 0.5, 1.5]];
   const sgn = (v, nd = 3) => (v == null ? "–" : (v >= 0 ? "+" : "") + Number(v).toFixed(nd));
 
   /* What-if: sliders around the baseline of the last run; dashed = what-if, solid = baseline. */
@@ -1306,7 +1387,7 @@
             const r = await api.simulateV2(p.body), sm = r.summary, m = r.measured, f = (v, n = 3) => (v == null ? "–" : Number(v).toFixed(n));
             res.replaceChildren(h("div", { class: "grid" },
               kpi("Final biomass X", sm.final_X.toFixed(3), "twin_final_x_card", "#2A9D8F"), kpi("Final substrate S", sm.final_S.toFixed(3), "twin_final_s_card", "#FBBF24"),
-              kpi("Final product P", sm.final_P.toFixed(3), "twin_final_p_card", "#A78BFA"), kpi("Peak growth rate μ", sm.peak_growth_rate.toFixed(4), "twin_peak_mu_card", "#FB7185"),
+              kpi("Final product P", sm.final_P.toFixed(3), "twin_final_p_card", "#A78BFA"), kpi("Peak growth rate µ", sm.peak_growth_rate.toFixed(4), "twin_peak_mu_card", "#FB7185"),
               kpi("Productivity (g/L·h)", f(sm.productivity), "twin_productivity_card", "#38BDF8"), kpi("Yp/s (g/g)", f(sm.yp_s), "twin_yps_card", "#22C55E")),
               h("h2", T("twin_chart_title_text"), "X (biomass), S (substrate), P (product) vs time"),
               simChart(r.time_hours, [{ color: PALETTE[0], values: r.biomass_X }, { color: PALETTE[1], values: r.substrate_S }, { color: PALETTE[2], values: r.product_P }],
@@ -1314,9 +1395,9 @@
               legend([[PALETTE[0], "X biomass"], [PALETTE[1], "S substrate"], [PALETTE[2], "P product"]]),
               h("div", { class: "muted", ...T("twin_legend_text") }, `Lines: simulation over ${sm.points} points (g/L)` + (m ? ". Dots = recorded samples." : "")),
               r.fit ? h("div", { ...T("twin_fit_text") }, `Model vs measured (RMSE, g/L, ${r.fit.n_points} readings): X ${f(r.fit.rmse_X)} · S ${f(r.fit.rmse_S)} · P ${f(r.fit.rmse_P)}`) : "",
-              h("h2", T("twin_mu_title_text"), "Specific growth rate μ (1/h)"),
+              h("h2", T("twin_mu_title_text"), "Specific growth rate µ (1/h)"),
               simChart(r.time_hours, [{ color: PALETTE[3], values: r.mu }], [], "twin_mu_chart"),
-              h("div", { class: "muted", ...T("twin_mu_legend_text") }, `μ in 1/h (coral). Inputs: ${{ readings: "measured readings", batch_fields: "batch fields" }[r.inputs_source] || "parameters"}`),
+              h("div", { class: "muted", ...T("twin_mu_legend_text") }, `µ in 1/h (coral). Inputs: ${{ readings: "measured readings", batch_fields: "batch fields" }[r.inputs_source] || "parameters"}`),
               whatIfBlock(r, p.body));
           } catch (x) { res.replaceChildren(errBox(x.message, "twin_error_banner")); } finally { e.target.disabled = false; }
         } }, "Run simulation"))), err, res);
@@ -1389,7 +1470,7 @@
     run();
   };
 
-  /* ---- Profile extras: gradient header, digital ID badge (QR), stat cards, certificates, signature, activity ---- */
+  /* ---- Profile extras: gradient header (with the employee ID), stat cards, certificates, signature, activity ---- */
   const initialsOf = (n) => (n || "?").split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join("") || "?";
   const dayOf = (v) => (v ? new Date(v + (String(v).length === 10 ? "T00:00:00" : "")).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "");
   function qrBox(text, id) {
@@ -1410,8 +1491,9 @@
     const ctx = canvas.getContext("2d");
     ctx.lineWidth = 3; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#0f172a";
     let drawing = false, inked = false;
+    const hint = h("div", { class: "sig-hint", ...T("profile_signature_hint_text") }, "Draw your signature here"), wrap = h("div", { class: "sig-wrap" }, canvas, hint);
     const pos = (e) => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) * (W / r.width), (e.clientY - r.top) * (H / r.height)]; };
-    canvas.addEventListener("pointerdown", (e) => { drawing = true; inked = true; canvas.setPointerCapture(e.pointerId); const [x, y] = pos(e); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 0.1, y + 0.1); ctx.stroke();
+    canvas.addEventListener("pointerdown", (e) => { drawing = true; inked = true; wrap.classList.add("inked"); canvas.setPointerCapture(e.pointerId); const [x, y] = pos(e); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 0.1, y + 0.1); ctx.stroke();
       canvas.dispatchEvent(new Event("input", { bubbles: true })); });   // tells the page's live refresh not to redraw while signing
     canvas.addEventListener("pointermove", (e) => { if (!drawing) return; const [x, y] = pos(e); ctx.lineTo(x, y); ctx.stroke(); });
     const stop = () => { drawing = false; };
@@ -1420,9 +1502,9 @@
     const say = (t, cls) => { status.className = cls || "muted"; status.textContent = t; };
     return h("div", {},
       saved ? h("div", { class: "sig-saved" }, h("img", { src: saved, alt: "Your saved signature", ...T("profile_signature_img") }), h("span", { class: "muted" }, "Saved signature")) : h("div", { class: "muted", ...T("profile_signature_empty_text") }, "No signature saved yet. Draw it below; it appears next to the samples you QC-verify and in PDF reports."),
-      h("div", { class: "sig-wrap" }, canvas),
+      wrap,
       h("div", { class: "row", style: "margin-top:8px" },
-        h("button", { class: "btn ghost", type: "button", ...T("profile_signature_clear_btn"), onclick: () => { ctx.clearRect(0, 0, W, H); inked = false; say(""); } }, "Clear"),
+        h("button", { class: "btn ghost", type: "button", ...T("profile_signature_clear_btn"), onclick: () => { ctx.clearRect(0, 0, W, H); inked = false; wrap.classList.remove("inked"); say(""); } }, "Clear"),
         h("button", { class: "btn", type: "button", ...T("profile_signature_save_btn"), onclick: async () => {
           if (!inked) return say("Draw your signature first.", "bad-text");
           try { await api.saveSignature(canvas.toDataURL("image/png")); pxCache.at = 0; say("Signature saved.", "ok"); onChange(); } catch (x) { say(x.message, "bad-text"); }
@@ -1446,15 +1528,9 @@
       h("div", { class: "pro-id" },
         h("div", { class: "pro-name", ...T("profile_name_text") }, name),
         h("div", { class: "pro-meta", ...T("profile_email_text") }, u.email),
+        h("div", { class: "pro-meta", ...T("profile_employee_id_text") }, u.employee_id ? `Employee ID ${u.employee_id}` : "No employee ID yet"),
         h("div", { class: "row", style: "gap:6px;margin-top:6px" }, roleBadge(u, "profile_role_badge")),
         h("div", { class: "pro-meta", ...T("profile_role_text") }, `${u.role === "admin" ? "Admin" : "Employee"} account · ${designationOf(u)}`)));
-  }
-  function idBadge(u) {
-    const code = u.employee_id || u.email;
-    return h("div", { class: "id-badge", ...T("profile_id_badge") },
-      h("div", {}, h("div", { class: "id-label" }, "FEROVIA · DIGITAL ID"),
-        h("div", { class: "id-name" }, u.employee_id ? `ID ${u.employee_id}` : "ID not set"), h("div", { class: "id-line" }, "Scan to identify this account")),
-      qrBox(code, "profile_qr_code"));
   }
   function fillExtras(host, u) {
     const render = (px) => {
@@ -1490,13 +1566,11 @@
       rememberUser(u);
       const row = (label, value, id) => h("div", { class: "row sp", style: "margin:4px 0" }, h("span", { class: "muted" }, label), h("span", { ...T(id) }, value || "–"));
       const extras = h("div", { class: "extras", ...T("profile_extras") });
-      el.append(profileHero(u), idBadge(u), extras, h("div", { class: "card", ...T("profile_summary_card") },
+      el.append(profileHero(u), extras, h("div", { class: "card", ...T("profile_summary_card") },
         h("div", { class: "muted", ...T("profile_status_text") }, u.is_active ? "Active" : "Inactive"),
         row("Employee ID (set by an Admin)", u.employee_id, "profile_employee_id_text"), row("Joined", fmtDate(u.date_joined), "profile_joined_text"), row("Last login", fmtDate(u.last_login), "profile_last_login_text"),
         row("Phone", u.phone, "profile_phone_text"), row("Designation (set by an Admin)", u.designation, "profile_designation_text"), row("Department", u.department, "profile_department_text"),
         row("Batches created", String(u.batches_created), "profile_batches_created_text")),
-        h("h2", T("profile_permissions_title_text"), "Permissions"),
-        h("div", { class: "chips", ...T("profile_permissions_grid") }, (u.capabilities || []).filter((c) => !/^Edit your own/.test(c)).map((c, i) => h("span", { class: "pchip", ...T(`profile_permission_chip_${i}_text`) }, c))), msg,
         h("div", { class: "row", style: "margin-top:12px" }, h("button", { class: "btn ghost", ...T("profile_edit_toggle_btn"), onclick: () => { const f = document.getElementById("pf_form"); f.style.display = f.style.display === "none" ? "" : "none"; } }, "Edit profile"),
           h("button", { class: "btn ghost", ...T("profile_password_toggle_btn"), onclick: () => { const f = document.getElementById("pw_form"); f.style.display = f.style.display === "none" ? "" : "none"; } }, "Change password")),
         h("div", { class: "card", id: "pf_form", style: "display:none", ...T("profile_edit_form") }, h("h2", { style: "margin-top:0" }, "Edit profile"), field("Full name", "pf_name", u.full_name, { t: "profile_fullname_input" }),
@@ -1558,6 +1632,11 @@
         h("button", { class: "btn ghost", ...T("profile_roles_btn"), onclick: () => { location.hash = "#/roles"; } }, "Open roles and permissions"));
       if (mayOrganisms()) el.append(h("h2", { style: "margin-top:22px", ...T("settings_organisms_title_text") }, "Organism presets"),
         h("button", { class: "btn ghost", ...T("profile_organisms_btn"), onclick: () => { location.hash = "#/organisms"; } }, "Edit organism presets"));
+      // the same organism records, shown as the two things people look for: the limits that raise alerts, and the defaults used for samples
+      if (mayOrganisms()) el.append(h("h2", { style: "margin-top:22px", ...T("settings_thresholds_title_text") }, "Alert thresholds"),
+        h("button", { class: "btn ghost", ...T("profile_thresholds_btn"), onclick: () => { location.hash = "#/organisms/thresholds"; } }, "Edit alert thresholds"));
+      if (can("organism.manage")) el.append(h("h2", { style: "margin-top:22px", ...T("settings_sample_defaults_title_text") }, "Sample defaults"),
+        h("button", { class: "btn ghost", ...T("profile_sample_defaults_btn"), onclick: () => { location.hash = "#/organisms/defaults"; } }, "Edit sample defaults"));
       el.append(h("h2", { style: "margin-top:22px", ...T("settings_about_title_text") }, "About"),
         h("div", { class: "muted", ...T("settings_about_text") }, "Ferovia web app. Batches follow the lifecycle Planned, Prepared, Running, Completed, Downstream, Released."));
     }, () => run(), q === true);
@@ -1573,17 +1652,24 @@
   views.settings = () => { location.hash = "#/profile"; };   // Users and employees now live in Settings (the Settings tab)
 
   const ORG_FIELDS = [["t_min", "Tmin (°C)"], ["t_opt", "Topt (°C)"], ["t_max", "Tmax (°C)"], ["ph_min", "pH min"], ["ph_opt", "pH opt"], ["ph_max", "pH max"], ["do_min", "DO min (%)"],
-    ["mu_max", "μmax (1/h)"], ["ks", "Ks (g/L)"], ["yxs", "Yxs (g/g)"], ["ypx", "Ypx (g/g)"], ["kd", "kd (1/h)"], ["m", "m (g/g/h)"], ["a", "a (g/g)"], ["b", "b (g/g/h)"], ["lag_lambda", "Lag λ (h)"], ["gdcw_per_od", "gDCW per OD600 (g/L)"]];
-  views.organisms = () => {
+    ["mu_max", "µmax (1/h)"], ["ks", "Ks (g/L)"], ["yxs", "Yxs (g/g)"], ["ypx", "Ypx (g/g)"], ["kd", "kd (1/h)"], ["m", "m (g/g/h)"], ["a", "a (g/g)"], ["b", "b (g/g/h)"], ["lag_lambda", "Lag time (h)"], ["gdcw_per_od", "gDCW per OD600 (g/L)"]];
+  const ORG_MODES = {
+    presets: ["Organism presets", "Typical textbook values used as defaults and alert limits. Edit them for your strain.", null],
+    thresholds: ["Alert thresholds", "An alert is raised when a reading leaves these limits for the organism of the batch.", ["t_min", "t_max", "ph_min", "ph_max", "do_min"]],
+    defaults: ["Sample defaults", "Used when a lab sample has only an OD600: biomass is estimated as OD600 times this factor and shown as estimated.", ["gdcw_per_od"]],
+  };
+  views.organisms = (mode) => {
+    const [orgTitle, orgNote, orgOnly] = ORG_MODES[mode] || ORG_MODES.presets;
     const host = h("div"), msg = h("div");
-    shell("profile", h("h1", T("organisms_title_text"), "Organism presets"), h("div", { class: "muted", ...T("organisms_note_text") }, "Typical textbook values used as defaults and alert limits. Edit them for your strain."),
+    shell("profile", h("h1", T("organisms_title_text"), orgTitle), h("div", { class: "muted", ...T("organisms_note_text") }, orgNote),
       h("div", { class: "row" }, h("button", { class: "btn ghost", ...T("organisms_back_btn"), onclick: () => { location.hash = "#/profile"; } }, "Back")), msg, host);
     loadInto(host, "organisms_loading_indicator", "organisms_error_banner", async (el) => {
       const d = await api.organisms();
       const limits = ["t_min", "t_max", "ph_min", "ph_max", "do_min"];
-      const editable = ORG_FIELDS.filter(([k]) => can("organism.manage") || limits.includes(k));
+      const shown = orgOnly ? ORG_FIELDS.filter(([k]) => orgOnly.includes(k)) : ORG_FIELDS;
+      const editable = shown.filter(([k]) => can("organism.manage") || limits.includes(k));
       (d.results || d).forEach((o, i) => el.append(h("div", { class: "card", style: "margin-bottom:10px", ...T(`organisms_item_${i}_card`) }, h("h3", { style: "margin-top:0" }, o.name),
-        ORG_FIELDS.map(([k, label]) => field(label, `og_${i}_${k}`, o[k], { num: true, t: `organisms_item_${i}_${k}_input` })),
+        shown.map(([k, label]) => field(label, `og_${i}_${k}`, o[k], { num: true, t: `organisms_item_${i}_${k}_input` })),
         h("button", { class: "btn", style: "margin-top:8px", ...T(`organisms_item_${i}_save_btn`), onclick: async () => {
           const body = {};
           for (const [k, label] of editable) { const v = Number(val(`og_${i}_${k}`)); if (val(`og_${i}_${k}`).trim() === "" || Number.isNaN(v)) return msg.replaceChildren(errBox(`${label} must be a number.`, "organisms_error_banner")); body[k] = v; }
@@ -1640,7 +1726,7 @@
     if (!store.user || !store.user.permissions) { api.profile().then((u) => { rememberUser(u); route(); }).catch(() => { store.clear(); location.hash = "#/login"; }); return undefined; }   // session from before permissions
     if ((parts[0] === "afie" && !can("ai.recommend")) || (parts[0] === "twin" && !can("simulator.run"))) { location.hash = "#/dashboard"; return undefined; }
     if (parts[0] === "roles") return can("user.manage") ? views.roles() : (location.hash = "#/profile");
-    if (parts[0] === "organisms") return mayOrganisms() ? views.organisms() : (location.hash = "#/profile");
+    if (parts[0] === "organisms") return mayOrganisms() && (parts[1] !== "defaults" || can("organism.manage")) ? views.organisms(parts[1]) : (location.hash = "#/profile");
     if (parts[0] === "batches") {
       if (parts[1] === "new") return can("batch.create") ? views.batchForm(null) : (location.hash = "#/batches");
       if (parts[1] && parts[2] === "edit") return can("batch.edit_setpoints") ? views.batchForm(parts[1]) : (location.hash = "#/batches");

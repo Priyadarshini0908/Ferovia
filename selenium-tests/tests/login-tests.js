@@ -217,7 +217,7 @@ describe("Ferovia web: login-tests.js", function () {
         await loggedOut(); const got = (await text(tid)).trim(); assert.strictEqual(got, want); return got;
       });
     }
-    for (const tid of ["login_register_btn", "register_title_text", "nav_dashboard_tab", "nav_profile_tab", "profile_logout_btn", "login_error_banner"]) {
+    for (const tid of ["login_register_btn", "register_title_text", "nav_dashboard_tab", "nav_profile_tab", "profile_logout_btn", "login_error_banner", "login_qr_apk_img", "login_qr_apk_text"]) {   // no app-download QR: the college does not want an APK
       tc(id("LOGIN_UI"), "Login UI", `${tid} is absent before signing in`, "Open the login page", "Element absent", async () => {
         await loggedOut(); await seen("login_title_text"); assert.ok(!(await present(tid)), `${tid} is present`);
       });
@@ -388,11 +388,11 @@ describe("Ferovia web: login-tests.js", function () {
       ["batch_detail_edit_btn", ["admin", "engineer"]], ["batch_tab_analysis", ["admin", "engineer"]],
       ["batch_detail_delete_btn", ["admin"]], ["batch_detail_complete_btn", ["admin", "engineer"]],
       ["batch_detail_sample_form", ["admin", "qc"]], ["batch_detail_report_btn", ["admin", "engineer", "qc"]],
-      ["batch_tab_report", ["admin", "engineer", "qc"]], ["batch_detail_pause_btn", ["admin", "operator"]],
+      ["batch_report_section_title_text", ["admin", "engineer", "qc"]], ["batch_detail_pause_btn", ["admin", "operator"]],
       ["batch_detail_abort_btn", ["admin", "operator"]], ["batch_detail_reading_form", ["admin", "operator"]],
       ["batch_detail_sample_0_verify_btn", ["qc"]], ["batch_detail_sample_0_delete_btn", ["admin"]],
     ];
-    const DETAIL_TAB = { batch_detail_sample_form: "samples", batch_detail_report_btn: "report", batch_detail_reading_form: "readings", batch_detail_sample_0_verify_btn: "samples", batch_detail_sample_0_delete_btn: "samples" };
+    const DETAIL_TAB = { batch_detail_sample_form: "process", batch_detail_report_btn: "downstream", batch_report_section_title_text: "downstream", batch_detail_reading_form: "process", batch_detail_sample_0_verify_btn: "process", batch_detail_sample_0_delete_btn: "process" };
     const shown = (want) => (want ? "Shown" : "Hidden");
     for (const role of ROLES) {
       for (const [tab, may] of TABS) {
@@ -440,17 +440,19 @@ describe("Ferovia web: login-tests.js", function () {
         assert.ok(ys.every((y) => y !== null), `missing section: ${want[ys.indexOf(null)]}`);
         assert.deepStrictEqual([...ys].sort((a, b) => a - b), ys, `sections out of order: ${want.join(", ")}`);
       });
-      tc(id("ROLE_UI"), "Roles", `${role}: profile badge and permission chips`, "Open the profile", `Badge ${BADGE[role]} and the permission chip grid`, async () => {
+      tc(id("ROLE_UI"), "Roles", `${role}: profile badge, and no permission chips`, "Open the profile", `Badge ${BADGE[role]} and no permission section`, async () => {
         await signedIn(role, "profile");
         const badge = (await text("profile_role_badge")).trim().toUpperCase();
         assert.strictEqual(badge, BADGE[role]);
         const items = await driver.findElements(By.css('[data-testid^="profile_permission_chip_"][data-testid$="_text"]'));
-        assert.ok(items.length > 0, "no permission chips shown"); return `${badge}, ${items.length} permission chips`;
+        assert.strictEqual(items.length, 0, "permission chips are still shown"); assert.strictEqual(await present("profile_permissions_title_text"), false, "the Permissions section is still shown"); return `${badge}, no permission section`;
       });
-      tc(id("ROLE_UI"), "Roles", `${role}: profile header, ID badge with QR, stats, certificates, signature and activity are shown`, "Open the profile", "All profile sections present", async () => {
+      tc(id("ROLE_UI"), "Roles", `${role}: profile header with the employee ID, stats, certificates, signature (with its hint) and activity are shown; there is no Digital ID badge`, "Open the profile", "All profile sections present", async () => {
         await signedIn(role, "profile"); await seen("profile_summary_card", 20000);
-        for (const tid of ["profile_header_card", "profile_avatar_text", "profile_id_badge", "profile_qr_code", "profile_stats_row", "profile_certs_title_text", "profile_signature_canvas", "profile_activity_title_text", "profile_permissions_grid"]) await seen(tid, 20000);
-        assert.ok(await js("return !!document.querySelector('[data-testid=\"profile_qr_code\"] svg')"), "the QR code was not drawn");
+        for (const tid of ["profile_header_card", "profile_avatar_text", "profile_employee_id_text", "profile_stats_row", "profile_certs_title_text", "profile_signature_canvas", "profile_activity_title_text"]) await seen(tid, 20000);
+        assert.strictEqual(await present("profile_id_badge"), false, "the Digital ID badge is still there");
+        assert.strictEqual(await present("profile_qr_code"), false, "the ID QR code is still there");
+        await seen("profile_signature_hint_text", 20000);
         assert.strictEqual(await present("profile_capabilities_list"), false, 'the old "What you can do" list is still there');
       });
       tc(id("ROLE_UI"), "Roles", `${role}: the theme toggle switches to light and the choice is remembered after a reload`, "Open the profile, press the theme button, reload", "data-theme=light before and after the reload", async () => {
@@ -484,6 +486,28 @@ describe("Ferovia web: login-tests.js", function () {
     await size(vp); await signedIn(role, `batches/${batchId}`); await seen("batch_detail_code_text", 20000);
     await click("batch_tab_analysis"); await seen("twin_title_text", 20000); await idle();
   }
+
+  describe("Batch page: four tabs in time order", () => {
+    for (const role of ROLES) {
+      tc(id("BATCH_TABS"), "Batch tabs", `${role}: Overview, Process, (Analysis), Downstream are shown and the seven old tabs are gone`, "Open a batch", "Four tabs at most, old ids absent", async () => {
+        assert.ok(batchId, "no test batch");
+        await size("desktop"); await signedIn(role, `batches/${batchId}`); await seen("batch_detail_code_text", 20000);
+        for (const t of ["overview", "process", "downstream"]) assert.ok(await present(`batch_tab_${t}`), `batch_tab_${t} missing`);
+        for (const t of ["upstream", "readings", "samples", "report"]) assert.ok(!(await present(`batch_tab_${t}`)), `batch_tab_${t} still exists`);
+      });
+      tc(id("BATCH_TABS"), "Batch tabs", `${role}: Process shows Upstream, Readings and Samples sections with jump buttons`, "Open the Process tab", "Three sections, three jump buttons", async () => {
+        await size("desktop"); await signedIn(role, `batches/${batchId}`); await seen("batch_detail_code_text", 20000);
+        await click("batch_tab_process"); await seen("batch_tab_process_panel", 20000);
+        for (const k of ["upstream", "readings", "samples"]) { await seen(`process_${k}_header`, 20000); await seen(`process_jump_${k}`); }
+      });
+      const mayReport = role !== "operator";
+      tc(id("BATCH_TABS"), "Batch tabs", `${role}: the report and traceability section of Downstream is ${mayReport ? "shown" : "hidden"}`, "Open the Downstream tab", mayReport ? "Shown" : "Hidden", async () => {
+        await size("desktop"); await signedIn(role, `batches/${batchId}`); await seen("batch_detail_code_text", 20000);
+        await click("batch_tab_downstream"); await seen("batch_tab_downstream_panel", 20000); await idle(); await sleep(300);
+        assert.strictEqual(await present("batch_report_section_title_text"), mayReport);
+      });
+    }
+  });
 
   describe("Analysis tab (Simulator, AFIE, AI advice)", () => {
     for (const role of ROLES) {

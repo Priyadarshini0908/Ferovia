@@ -114,9 +114,11 @@ def test_new_alert_badge(admin_app, api):
     nav = NavBar(admin_app)
     nav.go("alerts")
     AlertsPage(admin_app).wait_loaded()
-    before = nav.badge_count()
+    before = api.unread_count()
     _make_alert(api, temp=41)
+    after = api.unread_count()
+    assert after > before, "the evaluation created no new alert on the server"   # one evaluation can raise several alerts, so not a fixed +1
     nav.go("dashboard")
     nav.go("alerts")
     AlertsPage(admin_app).wait_loaded()
-    assert nav.badge_count() == before + 1
+    assert nav.wait_badge_matches(api.unread_count) >= after

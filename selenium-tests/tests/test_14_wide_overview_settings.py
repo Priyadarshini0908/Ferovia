@@ -1,0 +1,164 @@
+"""Overview matches the phone app (stepper, header card, six tiles, yield and quality, open alerts); no Digital ID badge; the dark signature
+box; Settings lists Organism presets, Alert thresholds and Sample defaults by permission; a wide screen gets a side navigation and uses the
+width; Home shows at most five tasks with a View all link; no character the font cannot draw."""
+import os
+import re
+
+import pytest
+from helpers import *
+from selenium.webdriver.common.by import By
+from test_07_batch_crud_forms import PFX, _api_create, clean_after  # noqa: F401
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+WIDE = [("1280", 1280, 900), ("1440", 1440, 900)]
+SMALL = [("320x568", 320, 568), ("360x740", 360, 740), ("landscape 740x360", 740, 360)]
+
+
+def _overview(d, role="admin"):
+    b = _api_create()
+    go(d, f"batches/{b['id']}", role); assert has(d, "batch_detail_code_text", 40)
+    assert has(d, "batch_detail_header_card", 30)
+    return b
+
+
+def test_overview_has_stepper_header_six_tiles_yield_and_alerts(fresh):
+    _overview(fresh)
+    for tid in ("batch_detail_stepper", "batch_detail_header_card", "batch_detail_tiles", "batch_detail_kpi_title_text", "batch_detail_kpi_panel", "batch_detail_alerts_title_text"):
+        assert has(fresh, tid, 20), tid
+    for tid in ("temp", "ph", "do", "volume", "metrics", "product"):
+        assert has(fresh, f"batch_detail_{tid}_text", 10), tid
+    assert len(find(fresh, "batch_detail_tiles").find_elements(By.CSS_SELECTOR, ".tile")) == 6
+    assert "Yield and quality" in find(fresh, "batch_detail_kpi_title_text").text
+    assert "Dissolved oxygen" in find(fresh, "batch_detail_do_text").text and "O₂" not in find(fresh, "batch_detail_do_text").text
+
+
+@pytest.mark.parametrize("name,w,h", SMALL + WIDE)
+def test_overview_does_not_overflow(fresh, name, w, h):
+    _overview(fresh)
+    fresh.set_window_size(w, h + 120); time.sleep(0.8)
+    assert fresh.execute_script("return document.documentElement.scrollWidth - window.innerWidth") <= 1, name
+
+
+@pytest.mark.parametrize("name,w,h", WIDE)
+def test_wide_screen_has_a_side_navigation_and_uses_the_width(fresh, name, w, h):
+    _overview(fresh)
+    fresh.set_window_size(w, h + 120); time.sleep(0.8)
+    nav = fresh.execute_script("const r=document.querySelector('nav.nav').getBoundingClientRect(); return {l:r.left,t:r.top,w:r.width,h:r.height,vh:window.innerHeight}")
+    assert nav["l"] <= 1 and nav["t"] <= 1 and 150 <= nav["w"] <= 280, f"not a side navigation: {nav}"
+    assert nav["h"] >= nav["vh"] - 2, f"the side navigation does not run the full height: {nav}"
+    items = fresh.execute_script("return [...document.querySelectorAll('nav.nav button')].map(b=>{const r=b.getBoundingClientRect();return [r.left,r.top,r.width]})")
+    assert len(items) == 4 and all(i[0] >= 0 and i[2] > 120 for i in items) and items == sorted(items, key=lambda i: i[1]), items   # stacked, not in a row
+    main = fresh.execute_script("const r=document.querySelector('main.shell > *:nth-child(2)').getBoundingClientRect(); return {l:r.left,w:r.width}")
+    assert main["l"] >= nav["w"] - 2, f"content sits under the navigation: {main}"
+    assert main["w"] >= w - nav["w"] - 170, f"content does not use the width: {main}"
+    tiles = fresh.execute_script("return new Set([...document.querySelectorAll('.tile')].map(t=>Math.round(t.getBoundingClientRect().top))).size")
+    assert tiles == 1, "the six tiles should sit in one row on a wide screen"
+
+
+@pytest.mark.parametrize("name,w,h", [("phone", 390, 800), ("landscape", 740, 360)])
+def test_narrow_screens_keep_the_bottom_navigation(fresh, name, w, h):
+    _overview(fresh)
+    fresh.set_window_size(w, h + 120); time.sleep(0.8)
+    nav = fresh.execute_script("const r=document.querySelector('nav.nav').getBoundingClientRect(); return {t:r.top,h:r.height,vh:window.innerHeight,w:r.width,vw:window.innerWidth}")
+    assert nav["t"] > nav["vh"] / 2 and nav["w"] >= nav["vw"] - 20, nav
+
+
+def test_no_digital_id_badge_but_the_employee_id_is_shown(fresh):
+    go(fresh, "profile", "admin"); assert has(fresh, "profile_header_card", 40)
+    assert absent(fresh, "profile_id_badge", 0.5) and absent(fresh, "profile_qr_code", 0.5)
+    assert "FRV-0001" in find(fresh, "profile_employee_id_text").text
+    assert "DIGITAL ID" not in fresh.find_element(By.CSS_SELECTOR, "main.shell").text.upper()
+
+
+def test_signature_box_fits_the_dark_theme_and_has_a_hint(fresh):
+    go(fresh, "profile", "admin"); assert has(fresh, "profile_signature_canvas", 40)
+    css = fresh.execute_script("const w=document.querySelector('.sig-wrap'); const c=getComputedStyle(w); return {bg:c.backgroundColor, bw:c.borderTopWidth, bs:c.borderTopStyle}")
+    assert css["bg"] not in ("rgb(255, 255, 255)", "#fff", "white"), f"still a white box: {css}"
+    assert css["bs"] != "none" and float(css["bw"].replace("px", "")) >= 1.5, f"no visible border: {css}"
+    assert "draw your signature here" in find(fresh, "profile_signature_hint_text").text.lower()
+    fresh.execute_script("const c=document.querySelector('[data-testid=profile_signature_canvas]'); const r=c.getBoundingClientRect();"
+                         "for (const [t,x] of [['pointerdown',20],['pointermove',60],['pointerup',60]]) c.dispatchEvent(new PointerEvent(t,{clientX:r.left+x,clientY:r.top+40,pointerId:1,bubbles:true}));")
+    time.sleep(0.3)
+    assert not find(fresh, "profile_signature_hint_text").is_displayed(), "the hint should disappear once you draw"
+
+
+@pytest.mark.parametrize("role,thresholds,defaults", [("admin", True, True), ("engineer", True, False), ("operator", False, False), ("qc", False, False)])
+def test_settings_lists_presets_thresholds_and_defaults_by_permission(fresh, role, thresholds, defaults):
+    go(fresh, "profile", role); assert has(fresh, "settings_about_title_text", 40)
+    assert (not absent(fresh, "profile_thresholds_btn", 1)) == thresholds
+    assert (not absent(fresh, "profile_sample_defaults_btn", 1)) == defaults
+
+
+def test_thresholds_page_shows_only_the_limits_and_defaults_page_only_the_od_factor(fresh):
+    go(fresh, "organisms/thresholds", "admin"); assert has(fresh, "organisms_item_0_card", 40)
+    assert find(fresh, "organisms_title_text").text == "Alert thresholds"
+    for k in ("t_min", "t_max", "ph_min", "ph_max", "do_min"):
+        assert has(fresh, f"organisms_item_0_{k}_input", 5), k
+    assert absent(fresh, "organisms_item_0_mu_max_input", 0.5)
+    go(fresh, "organisms/defaults", "admin"); assert has(fresh, "organisms_item_0_gdcw_per_od_input", 40)
+    assert find(fresh, "organisms_title_text").text == "Sample defaults" and absent(fresh, "organisms_item_0_t_min_input", 0.5)
+
+
+def test_home_shows_at_most_five_tasks_with_a_view_all_link(fresh):
+    for _ in range(7):
+        _api_create()                                   # seven more planned batches: plenty of tasks
+    go(fresh, "dashboard", "admin"); assert has(fresh, "home_tasks_title_text", 40)
+    assert wait(fresh, 30).until(lambda d: len(d.find_elements(By.CSS_SELECTOR, '[data-testid^="home_task_"][data-testid$="_card"]')) >= 1)
+    cards = fresh.find_elements(By.CSS_SELECTOR, '[data-testid^="home_task_"][data-testid$="_card"]')
+    assert len(cards) == 5, len(cards)
+    click(fresh, "home_tasks_view_all_btn")
+    assert has(fresh, "tasks_title_text", 30)
+    assert wait(fresh, 30).until(lambda d: len(d.find_elements(By.CSS_SELECTOR, '[data-testid^="tasks_item_"][data-testid$="_card"]')) > 5)
+
+
+def test_the_first_task_is_the_most_urgent(fresh):
+    go(fresh, "dashboard", "admin"); assert has(fresh, "home_tasks_title_text", 40)
+    assert has(fresh, "home_task_0_card", 30)
+    # the urgency order is alerts, live runs, release blockers, downstream, QC, completing, starting, preparing
+    texts = [e.text.split("\n")[0] for e in fresh.find_elements(By.CSS_SELECTOR, '[data-testid^="home_task_"][data-testid$="_card"]')]
+    rank = lambda t: 0 if t.startswith("Acknowledge") else 1 if t.startswith(("Enter readings", "Resume")) else 2 if t.startswith(("Release", "Enter final")) else 3 if "downstream" in t.lower() else 4 if t.startswith("Verify") else 5 if t.startswith("Complete") else 6 if t.startswith("Start") else 7
+    assert [rank(t) for t in texts] == sorted(rank(t) for t in texts), texts
+
+
+def test_upstream_checklist_uses_drawn_boxes_not_font_glyphs(fresh):
+    b = _api_create()
+    go(fresh, f"batches/{b['id']}", "admin"); assert has(fresh, "batch_detail_code_text", 40)
+    click(fresh, "batch_tab_process"); assert has(fresh, "batch_tab_process_panel", 30)
+    boxes = fresh.find_elements(By.CSS_SELECTOR, ".cb")
+    assert len(boxes) >= 5 and not any(c in fresh.find_element(By.CSS_SELECTOR, "main.shell").text for c in "☑☐")
+
+
+# --- characters the bundled font (Poppins) cannot draw show as empty boxes: none may be in the UI text ---
+OK_EXTRA = set("–—‘’‚“”„†‡•…‰‹›€™−≤≥≈≠∞√∑∂∆")   # the non-Latin-1 characters Poppins really contains
+SOURCES = ["web/app.js", "web/styles.css", "web/index.html"]
+
+
+def _bad_chars(path):
+    text = open(os.path.join(ROOT, path), encoding="utf-8").read()
+    # drawn by the font: Latin-1, general punctuation Poppins has, and a few maths signs
+    return sorted({c for c in text if ord(c) > 0xFF and c not in OK_EXTRA})
+
+
+@pytest.mark.parametrize("path", SOURCES)
+def test_web_source_has_no_character_the_font_cannot_draw(path):
+    assert _bad_chars(path) == [], f"{path} contains characters that render as empty boxes: {_bad_chars(path)}"
+
+
+def test_phone_app_source_has_no_character_the_font_cannot_draw():
+    bad = {}
+    for base, _d, files in os.walk(os.path.join(ROOT, "flutter_app", "lib")):
+        for f in files:
+            if f.endswith(".dart"):
+                p = os.path.relpath(os.path.join(base, f), ROOT)
+                b = _bad_chars(p)
+                if b:
+                    bad[p] = b
+    assert bad == {}, f"characters the font cannot draw: {bad}"
+
+
+def test_pdf_report_source_has_only_characters_the_pdf_fonts_can_draw():
+    winansi_extra = set("–—‘’“”•…€™‹›")
+    for f in ("backend/batches/report.py", "backend/batches/report_lifecycle.py"):
+        text = open(os.path.join(ROOT, f), encoding="utf-8").read()
+        bad = sorted({c for c in text if ord(c) > 0xFF and c not in winansi_extra})
+        assert bad == [], f"{f}: {bad}"

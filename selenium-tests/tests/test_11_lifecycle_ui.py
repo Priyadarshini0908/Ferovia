@@ -61,7 +61,7 @@ def test_start_is_blocked_with_reasons_until_the_upstream_records_exist(fresh):
 
 def test_operator_records_sterilisation_from_the_upstream_tab(fresh):
     b = _api_create()
-    _open(fresh, b["id"], "operator", "upstream")
+    _open(fresh, b["id"], "operator", "process")
     assert has(fresh, "batch_upstream_checklist", 20) and "cannot be started yet" in find(fresh, "batch_upstream_status_text").text
     click(fresh, "batch_upstream_sterilisation_edit_btn")
     type_into(fresh, "upstream_sterilisation_temperature_c_input", "abc"); type_into(fresh, "upstream_sterilisation_hold_minutes_input", "25")
@@ -74,7 +74,7 @@ def test_operator_records_sterilisation_from_the_upstream_tab(fresh):
 
 def test_media_needs_a_lot_number_for_every_component(fresh):
     b = _api_create()
-    _open(fresh, b["id"], "operator", "upstream")
+    _open(fresh, b["id"], "operator", "process")
     click(fresh, "batch_upstream_media_edit_btn")
     type_into(fresh, "upstream_media_name_input", "YPD"); type_into(fresh, "upstream_media_c0_name_input", "Glucose"); type_into(fresh, "upstream_media_c0_quantity_input", "20")
     click(fresh, "upstream_media_save_btn")
@@ -86,13 +86,13 @@ def test_media_needs_a_lot_number_for_every_component(fresh):
 @pytest.mark.parametrize("role", ["qc", "engineer"])
 def test_only_the_operator_records_upstream_data(fresh, role):
     b = _api_create()
-    _open(fresh, b["id"], role, "upstream")
+    _open(fresh, b["id"], role, "process")
     assert has(fresh, "batch_upstream_checklist", 20) and absent(fresh, "batch_upstream_sterilisation_edit_btn", 1.5)
 
 
 def test_upstream_records_are_locked_once_the_batch_runs(fresh):
     b = _api_create(); start_batch(b["id"])
-    _open(fresh, b["id"], "operator", "upstream")
+    _open(fresh, b["id"], "operator", "process")
     assert has(fresh, "batch_upstream_locked_text", 20) and absent(fresh, "batch_upstream_media_edit_btn", 1.5)
 
 
@@ -138,7 +138,7 @@ def test_operator_cannot_release(fresh):
 def test_qc_rejects_a_sample_with_a_reason(fresh):
     b = _api_create(); start_batch(b["id"])
     assert api("POST", f"api/batches/{b['id']}/samples/", "qc", json={"time_h": 2, "biomass_g_l": 3}).status_code == 201
-    _open(fresh, b["id"], "qc", "samples")
+    _open(fresh, b["id"], "qc", "process")
     click(fresh, "batch_detail_sample_0_reject_btn")
     click(fresh, "batch_detail_reject_save_btn")
     assert has(fresh, "batch_detail_reject_error_banner", 10)                                  # a reason is required
@@ -150,13 +150,13 @@ def test_qc_rejects_a_sample_with_a_reason(fresh):
 def test_operator_has_no_reject_button(fresh):
     b = _api_create(); start_batch(b["id"])
     assert api("POST", f"api/batches/{b['id']}/samples/", "qc", json={"time_h": 2, "biomass_g_l": 3}).status_code == 201
-    _open(fresh, b["id"], "operator", "samples")
+    _open(fresh, b["id"], "operator", "process")
     assert has(fresh, "batch_detail_samples_table", 20) and absent(fresh, "batch_detail_sample_0_reject_btn", 1.5)
 
 
 def test_traceability_chain_and_cell_bank_dialog(fresh):
     b = _api_create(); start_batch(b["id"])
-    _open(fresh, b["id"], "qc", "report")
+    _open(fresh, b["id"], "qc", "downstream")
     for n in ["product", "downstream", "batch", "seed", "media", "strain"]:
         assert has(fresh, f"batch_trace_{n}_node", 20), n
     assert "draft" in find(fresh, "batch_report_state_text").text
@@ -164,10 +164,13 @@ def test_traceability_chain_and_cell_bank_dialog(fresh):
     assert "MCB-AUTO-01" in find(fresh, "batch_trace_bank_dialog").text
 
 
-def test_report_tab_is_hidden_without_report_permission(fresh):
+def test_report_section_is_hidden_without_report_permission(fresh):
+    """The old Report tab is gone: its content is a section of Downstream, shown only to roles that may generate reports."""
     b = _api_create()
-    go(fresh, f"batches/{b['id']}", "operator"); assert has(fresh, "batch_detail_code_text", 40)
+    _open(fresh, b["id"], "operator", "downstream")
     assert absent(fresh, "batch_tab_report", 1.5)
+    assert has(fresh, "batch_downstream_cascade_card", 30)
+    assert absent(fresh, "batch_report_section_title_text", 1.5) and absent(fresh, "batch_trace_title_text", 1.5)
 
 
 def test_analysis_tab_is_filled_from_the_batch(fresh):
@@ -193,5 +196,7 @@ def test_roles_without_simulator_or_ai_have_no_analysis_tab(fresh, role):
 def test_home_lists_the_operators_tasks(fresh):
     b = _api_create()
     go(fresh, "dashboard", "operator"); assert has(fresh, "home_tasks_title_text", 40)
-    assert wait(fresh, 30).until(lambda d: any(b["batch_code"] in e.text for e in d.find_elements(By.CSS_SELECTOR, '[data-testid^="home_task_"]')))
+    # Home shows only the five most urgent tasks; a freshly planned batch is the least urgent kind, so look for it in the full list
+    go(fresh, "tasks", "operator"); assert has(fresh, "tasks_title_text", 40)
+    assert wait(fresh, 30).until(lambda d: any(b["batch_code"] in e.text for e in d.find_elements(By.CSS_SELECTOR, '[data-testid^="tasks_item_"]')))
 

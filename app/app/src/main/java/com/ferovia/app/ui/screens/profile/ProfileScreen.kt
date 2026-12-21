@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -97,6 +98,9 @@ fun ProfileScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(NavyBackground)
+            // The window is edge-to-edge, so Android no longer resizes it for the keyboard: without this the open keyboard covers the lower form
+            // fields, a tap on one lands on a keyboard key, and the character is typed into the field that has focus.
+            .imePadding()
             .verticalScroll(scroll)
             .padding(16.dp),
     ) {

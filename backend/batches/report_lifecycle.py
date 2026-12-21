@@ -114,7 +114,7 @@ def sections(batch, P, h2, note, body, table, start_no: int = 9) -> list:
     # ---- traceability
     t = downstream.trace(batch)
     out.append(P(f"{n}. Traceability", h2)); n += 1
-    out.append(P("Final product → downstream run → fermentation batch → seed → media lots → strain.", note))
+    out.append(P("Chain: final product, downstream run, fermentation batch, seed, media lots, strain (each comes from the next).", note))
     rows = [["Link", "Detail"]]
     for node in t["chain"]:
         k = node["type"]
@@ -128,7 +128,7 @@ def sections(batch, P, h2, note, body, table, start_no: int = 9) -> list:
         elif k == "batch":
             rows.append([node["label"], f"{node['batch_code']} · {node['name']} · {node['organism']} · {node['status']}"])
         elif k == "seed":
-            gen = " ← ".join(g["batch_code"] for g in node["genealogy"])
+            gen = " from ".join(g["batch_code"] for g in node["genealogy"])
             rows.append([node["label"], (f"parent batch {node['parent_batch']['batch_code']}" if node["parent_batch"] else f"seed ID {node['seed_id']}") + (f" (lineage: {gen})" if gen else "")])
         elif k == "media":
             rows.append([node["label"], "; ".join(f"{l['component']} lot {l['lot_number']}" + (f" (also in {', '.join(l['also_used_in'])})" if l["also_used_in"] else "") for l in node["lots"])])

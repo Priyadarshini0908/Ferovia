@@ -10,7 +10,7 @@ Ferovia is a fermentation monitoring platform that follows a batch through its w
 One **Django REST Framework** API (live on Render, PostgreSQL) serves three clients that always show the same data: a **web app** (`web/`), a **Flutter app** (`flutter_app/`, the phone app) and the original **native Android app** (`app/`, Kotlin + Jetpack Compose).
 The rules (who may do what, what must be recorded before a step) are enforced by the server, so every client behaves the same.
 
-This repository is structured to satisfy three QA & Engineering evaluation briefs:
+This repository is structured to satisfy three quality & engineering evaluation briefs:
 - **Brief A:** Android Appium E2E Automation + GitHub Actions CI/CD + GitHub Pages Reporting
 - **Brief B:** Backend Security Assessment (SAST, DAST, Dependency Scanning, Functional API Testing)
 - **Brief C:** Performance & Load Testing (k6 primary execution + Artillery & JMeter scripts)
@@ -36,9 +36,9 @@ Full rules and endpoints: [`docs/LIFECYCLE.md`](docs/LIFECYCLE.md).
 ## Web version
 
 Browser client: https://priyadarshini0908.github.io/Ferovia/ - source in `web/`. Navigation is **Home** (a task list for your role), **Batches**, **Alerts** and **Settings**.
-A batch opens with a lifecycle stepper and tabs: Overview, Upstream, Readings, Samples, Analysis, Downstream, Report.
+A batch opens with a lifecycle stepper and four tabs in the order the batch record is made: **Overview**, **Process** (upstream preparation, readings, samples, with a jump bar), **Analysis** and **Downstream** (steps, QC and release, report, traceability).
 **The Kinetic Simulator, AFIE and the ML prediction are in the Analysis tab of a batch** (Home, Batches, open a batch, Analysis; shown to roles with the simulator or AI permission), pre-filled from that batch.
-**Settings** reads: My account, Users and employees, Roles and permissions, Organism presets, About. Needs `CORS_ALLOWED_ORIGINS=https://priyadarshini0908.github.io` on Render (`docs/RENDER_DEPLOY.md`). Test reports: https://priyadarshini0908.github.io/Ferovia/reports/
+**Settings** reads: My account (with the employee ID, no ID badge), Users and employees, Roles and permissions, Organism presets, Alert thresholds, Sample defaults, About (the last three according to permission). Needs `CORS_ALLOWED_ORIGINS=https://priyadarshini0908.github.io` on Render (`docs/RENDER_DEPLOY.md`). Test reports: https://priyadarshini0908.github.io/Ferovia/reports/
 
 ## Flutter app (the phone app)
 
@@ -155,8 +155,6 @@ Upgrading an older database: the migration keeps Admins, turns `operator` into E
 ├── backend/                      # Django REST API + Digital Twin + AFIE + AI service
 ├── appium-tests/                 # Appium E2E suite (POM, 400 test cases, Excel report: Summary + Details)
 ├── selenium-tests/               # Selenium: tests/login-tests.js (JavaScript, Mocha) and the Python suite
-├── api-tests/                    # Functional API & DAST pytest suites
-├── security/                     # SAST/DAST configs, checklists, security catalog & report scripts
 ├── load-tests/                   # k6, Artillery, and JMeter load test scripts
 ├── docs/                         # Architecture, applicability, test IDs, repo & runbooks
 ├── scripts/                      # Shared CI/CD helper scripts & pass/fail gates
@@ -170,15 +168,15 @@ Upgrading an older database: the migration keeps Admins, turns `operator` into E
 
 ---
 
-## Tests (real runs, 2026-12-20)
+## Tests (real runs, 2026-12-20; local figures re-run on the `polish` branch that night)
 
 | Suite | Result | Where it runs |
 |---|---|---|
-| Backend (pytest) | 527 passed, 0 failed | local |
-| Flutter (`flutter test`, `flutter analyze` clean) | 112 passed | local |
-| Selenium, Python suite (web, all roles) | 658 passed, 2 skipped (HTTPS checks that only apply to the live site) locally; 660 passed against the live site | local; CI "Web CI/CD" |
-| Selenium, `login-tests.js` | 454 of 454 passed | local; CI |
-| Android E2E (Appium, Kotlin app) | 393 passed, 4 failed, 3 skipped of 400 (gate PASS) in the last CI run; the 4 failures are being investigated | CI emulator |
+| Backend (pytest) | 560 passed, 0 failed | local |
+| Flutter (`flutter test`, `flutter analyze` clean) | 144 passed | local |
+| Selenium, Python suite (web, all roles) | 700 passed, 2 skipped (HTTPS checks that only apply to the live site), 1 passed on automatic rerun, locally; 660 passed against the live site | local; CI "Web CI/CD" |
+| Selenium, `login-tests.js` | 468 of 468 passed | local; CI |
+| Android E2E (Appium, Kotlin app) | Last full CI run on `polish` (2026-12-21): 397 passed, 0 failed, 3 skipped of 400 (gate PASS). Earlier runs on `main` had `TC_PROF_010/011` failing (a keyboard covering the confirm-password field, fixed in the Kotlin app) and three timing-dependent cases that now wait for the app's 5-second sync | CI emulator |
 | Security Review, Load Test (k6 baseline) | green; 0.00% failed requests at 100 virtual users | CI |
 
 See [`PROGRESS.md`](PROGRESS.md) for the phase-by-phase log and pending steps.
@@ -190,6 +188,6 @@ See [`PROGRESS.md`](PROGRESS.md) for the phase-by-phase log and pending steps.
 - AFIE: only **Layer 1** (organism-aware ranges, hysteresis, de-duplication, phase detection) is implemented. Layer 2 (model-based anomaly) and Layer 3 (trend forecast, CUSUM) are not.
 - AI suggestions (Claude API or the rule-based fallback) and the ML prediction are advisory and not validated by plant trials; nothing changes a batch automatically. The ML model does not transfer to an unseen organism.
 - The native Android (Kotlin) app has not been adapted to the lifecycle: it keeps its old navigation and its start/create buttons are refused by the new server gates.
-- Settings has no screens for alert thresholds or sample defaults; organism presets can be edited on the web only.
+- Alert thresholds and Sample defaults are two views of the organism records (limits, and the OD600-to-biomass factor), not separate data; both apps have them. The full Organism presets editor is in both apps.
 - Free-tier Render PostgreSQL has no backups and no recovery: take a manual backup (`pg_dump`, or Django `dumpdata` run with the code that matches the live schema) before any schema change.
 - See `docs/SCIENCE.md` for equations, KPI definitions and AFIE rules, and `PROGRESS.md` for what was verified and what was not.
