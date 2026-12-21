@@ -6,7 +6,8 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import 'common.dart';
 
-/// A white box to sign in with a finger. [SignaturePadState.toPng] returns a transparent PNG with dark ink.
+/// A themed box to sign in with a finger (ink shows in the theme's text colour so it is visible on dark and light).
+/// [SignaturePadState.toPng] returns a transparent PNG with dark ink, whatever the theme, so it reads on the white PDF page.
 class SignaturePad extends StatefulWidget {
   final ValueChanged<bool>? onChanged; // true when there is something drawn
   const SignaturePad({super.key, this.onChanged});
@@ -33,15 +34,15 @@ class SignaturePadState extends State<SignaturePad> {
     final rec = ui.PictureRecorder();
     final canvas = Canvas(rec);
     canvas.scale(scale);
-    _paintStrokes(canvas, _strokes);
+    _paintStrokes(canvas, _strokes, ink);
     final img = await rec.endRecording().toImage((_size.width * scale).round(), (_size.height * scale).round());
     final data = await img.toByteData(format: ui.ImageByteFormat.png);
     return data?.buffer.asUint8List();
   }
 
-  static void _paintStrokes(Canvas canvas, List<List<Offset>> strokes) {
+  static void _paintStrokes(Canvas canvas, List<List<Offset>> strokes, Color color) {
     final paint = Paint()
-      ..color = ink
+      ..color = color
       ..strokeWidth = 2.6
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
@@ -68,9 +69,9 @@ class SignaturePadState extends State<SignaturePad> {
       Container(
         height: 150,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: fx.surfaceAlt,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: fx.border),
+          border: Border.all(color: fx.accent.withValues(alpha: 0.7), width: 1.5),
         ),
         child: LayoutBuilder(builder: (context, c) {
           _size = Size(c.maxWidth, c.maxHeight);
@@ -85,9 +86,15 @@ class SignaturePadState extends State<SignaturePad> {
               onPanUpdate: (d) => setState(() => _strokes.last.add(d.localPosition)),
               child: Stack(children: [
                 if (_strokes.isEmpty)
-                  const Center(child: Text('Sign here', style: TextStyle(color: Color(0xFF94A3B8)))),
-                Positioned(left: 16, right: 16, bottom: 28, child: Container(height: 1, color: const Color(0xFFD3DCEA))),
-                CustomPaint(size: Size.infinite, painter: _PadPainter(_strokes)),
+                  Center(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.draw_outlined, color: fx.textMuted, size: 26),
+                      const SizedBox(height: 4),
+                      Text('Draw your signature here', style: TextStyle(color: fx.textMuted, fontSize: 13)),
+                    ]),
+                  ),
+                Positioned(left: 16, right: 16, bottom: 28, child: Container(height: 1, color: fx.border)),
+                CustomPaint(size: Size.infinite, painter: _PadPainter(_strokes, fx.text)),
               ]),
             ),
           );
@@ -101,9 +108,10 @@ class SignaturePadState extends State<SignaturePad> {
 
 class _PadPainter extends CustomPainter {
   final List<List<Offset>> strokes;
-  _PadPainter(this.strokes);
+  final Color ink;
+  _PadPainter(this.strokes, this.ink);
   @override
-  void paint(Canvas canvas, Size size) => SignaturePadState._paintStrokes(canvas, strokes);
+  void paint(Canvas canvas, Size size) => SignaturePadState._paintStrokes(canvas, strokes, ink);
   @override
   bool shouldRepaint(covariant _PadPainter old) => true;
 }

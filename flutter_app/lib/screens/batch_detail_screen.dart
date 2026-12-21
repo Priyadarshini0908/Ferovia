@@ -343,7 +343,7 @@ class _ParamGrid extends StatelessWidget {
     final tiles = <Widget>[
         tile('batch_detail_temp_text', 'Temperature', '${b.currentTemperature.toStringAsFixed(1)} °C', 'target ${b.targetTemperature.toStringAsFixed(1)}', t, Icons.thermostat),
         tile('batch_detail_ph_text', 'pH', b.currentPh.toStringAsFixed(2), 'target ${b.targetPh.toStringAsFixed(2)}', p, Icons.water_drop_outlined),
-        tile('batch_detail_do_text', 'Dissolved O₂', '${b.dissolvedOxygen.toStringAsFixed(0)} %', 'oxygen', doTone, Icons.bubble_chart_outlined),
+        tile('batch_detail_do_text', 'Dissolved oxygen', '${b.dissolvedOxygen.toStringAsFixed(0)} %', 'oxygen', doTone, Icons.bubble_chart_outlined),
         tile('batch_detail_volume_text', 'Volume', '${b.volumeLiters.toStringAsFixed(0)} L', 'working volume', skySecondary, Icons.science_outlined),
         tile('batch_detail_metrics_text', 'Biomass', '${b.biomassConcentration.toStringAsFixed(1)} g/L', 'substrate ${b.substrateConcentration.toStringAsFixed(1)}', violetAccent, Icons.grass),
         tile('batch_detail_science_text', 'Product', '${b.productYield.toStringAsFixed(1)} g/L', 'yield', amberAccent, Icons.local_drink_outlined),
@@ -374,7 +374,7 @@ class _KpiPanel extends StatelessWidget {
       ('Productivity (g/L/h)', fmt(k.productivity, 3)),
       ('% of theoretical', yieldCell(k.pctOfTheoretical, 1)),
       ('Time in spec (%)', fmt(k.pctInSpec, 1)),
-      ('Max μ (1/h)', fmt(k.maxMu, 3)),
+      ('Max µ (1/h)', fmt(k.maxMu, 3)),
       ('Doubling time (h)', fmt(k.doublingTimeH, 2)),
     ];
     return AppCard(

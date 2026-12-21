@@ -27,13 +27,15 @@ void main() {
     });
   });
 
-  group('Digital ID badge placeholder', () {
-    testWidgets('with no employee ID there is a themed placeholder, no white block, and no QR code', (t) async {
+  group('The Digital ID badge is gone', () {
+    testWidgets('there is no Digital ID badge, no QR code and no white placeholder; the employee ID line says none is set', (t) async {
       await boot(t, FakeBackend(), perms: engineerPerms);
       await t.tap(byTag('nav_profile_tab'));
       await t.pumpAndSettle();
-      expect(byTag('profile_qr_placeholder'), findsOneWidget);
+      expect(byTag('profile_qr_placeholder'), findsNothing);
       expect(byTag('profile_qr_code'), findsNothing);
+      expect(byTag('profile_id_badge'), findsNothing);
+      expect(byTag('profile_employee_id_text'), findsOneWidget);
       await close(t);
     });
   });

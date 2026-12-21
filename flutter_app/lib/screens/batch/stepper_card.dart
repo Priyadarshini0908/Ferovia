@@ -32,39 +32,46 @@ class LifecycleStepper extends StatelessWidget {
       label: 'Lifecycle: ${steps.where((s) => s.status == shown).map((s) => s.label).firstOrNull ?? status}',
       padding: const EdgeInsets.fromLTRB(10, 12, 10, 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          for (var i = 0; i < steps.length; i++) ...[
-            Expanded(
-              child: tagged(
-                'batch_stepper_${steps[i].status}',
-                Column(children: [
-                  Container(
-                    width: 22,
-                    height: 22,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: idx >= 0 && i < idx ? statusSuccess : (i == idx ? fx.accent : Colors.transparent),
-                      border: Border.all(color: idx >= 0 && i <= idx ? (i == idx ? fx.accent : statusSuccess) : fx.border, width: 1.5),
+        // Six labels at a readable size need about 64 px each. On a narrow card they go in two rows of three (still in order), so no
+        // label is shrunk or runs into its neighbour; on a wide card they sit in one row.
+        LayoutBuilder(builder: (context, c) {
+          final perRow = c.maxWidth / steps.length >= 64 ? steps.length : (steps.length + 1) ~/ 2;
+          Widget cell(int i) => Expanded(
+                child: tagged(
+                  'batch_stepper_${steps[i].status}',
+                  Column(children: [
+                    Container(
+                      width: 24,
+                      height: 24,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: idx >= 0 && i < idx ? statusSuccess : (i == idx ? fx.accent : Colors.transparent),
+                        border: Border.all(color: idx >= 0 && i <= idx ? (i == idx ? fx.accent : statusSuccess) : fx.border, width: 1.5),
+                      ),
+                      child: idx >= 0 && i < idx
+                          ? const Icon(Icons.check, size: 15, color: Colors.white)
+                          : Text('${i + 1}', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: i == idx ? Colors.white : fx.textMuted)),
                     ),
-                    child: idx >= 0 && i < idx
-                        ? const Icon(Icons.check, size: 14, color: Colors.white)
-                        : Text('${i + 1}', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: i == idx ? Colors.white : fx.textMuted)),
-                  ),
-                  const SizedBox(height: 4),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(steps[i].label,
+                    const SizedBox(height: 4),
+                    Text(steps[i].label,
                         maxLines: 1,
-                        style: TextStyle(fontSize: 9.5, fontWeight: i == idx ? FontWeight.w700 : FontWeight.w400, color: i == idx ? fx.text : fx.textMuted)),
-                  ),
-                ]),
-                label: '${steps[i].label}${i == idx ? ', current step' : (idx >= 0 && i < idx ? ', done' : '')}',
-                container: true,
-              ),
-            ),
-          ],
-        ]),
+                        softWrap: false,
+                        overflow: TextOverflow.visible,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 11.5, fontWeight: i == idx ? FontWeight.w700 : FontWeight.w500, color: i == idx ? fx.text : fx.textSecondary)),
+                  ]),
+                  label: '${steps[i].label}${i == idx ? ', current step' : (idx >= 0 && i < idx ? ', done' : '')}',
+                  container: true,
+                ),
+              );
+          return Column(children: [
+            for (var start = 0; start < steps.length; start += perRow) ...[
+              if (start > 0) const SizedBox(height: 10),
+              Row(children: [for (var i = start; i < start + perRow; i++) i < steps.length ? cell(i) : const Expanded(child: SizedBox())]),
+            ],
+          ]);
+        }),
         if (side != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),

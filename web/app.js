@@ -496,8 +496,8 @@
     const host = h("div");
     const me = store.user || {}, mineBox = h("div"), tasksBox = h("div", T("home_tasks"));
     const drawTasks = (list) => tasksBox.replaceChildren(h("h2", T("home_tasks_title_text"), "Your tasks"), list.length
-      ? h("div", {}, list.map((t, i) => h("div", { class: "card row sp", style: "margin-bottom:6px;cursor:pointer", role: "button", tabindex: "0", ...T(`home_task_${i}_card`), onclick: () => { location.hash = t.route ? "#/" + t.route : `#/batches/${t.id}`; } },
-        h("span", {}, h("b", {}, t.title), h("br"), h("span", { class: "muted" }, t.detail)), h("span", { class: "muted" }, "›"))))
+      ? h("div", {}, list.slice(0, HOME_TASK_LIMIT).map((t, i) => taskCard(t, i)),
+        list.length > HOME_TASK_LIMIT ? h("button", { class: "btn ghost", type: "button", ...T("home_tasks_view_all_btn"), onclick: () => { location.hash = "#/tasks"; } }, `View all ${list.length} tasks`) : null)
       : h("div", { class: "muted", ...T("home_tasks_empty_text") }, "Nothing is waiting for you right now."));
     api.batches({ page: 1, page_size: 100 }).then((d) => drawTasks(homeTasks(d.results || [], unread))).catch(() => tasksBox.replaceChildren());
     shell("dashboard", h("h1", T("dashboard_title_text"), "Home"),
@@ -1043,8 +1043,24 @@
       if (can("product_qc.enter") && s === "downstream") add("product_qc", b, `Enter final product QC for ${c}`, "Purity and potency.");
       if (can("batch.release") && s === "downstream") add("release", b, `Release ${c}`, "When every sample is decided and product QC is in.");
     }
-    return out;
+    // most urgent first: alerts, live runs, what blocks a release, downstream, QC, then starting and preparing (ties keep the batch order)
+    const rank = (t) => ({ alerts: 0, readings: 1, resume: 1, release: 2, product: 2, downstream: 3, qc: 4, complete: 5, start: 6, prepare: 7 }[t.key.split("_")[0]] ?? 8);
+    return out.map((t, i) => [t, i]).sort((x, y) => rank(x[0]) - rank(y[0]) || x[1] - y[1]).map((x) => x[0]);
   }
+  const HOME_TASK_LIMIT = 5;
+  const taskCard = (t, i, prefix = "home_task") => h("div", { class: "card row sp", style: "margin-bottom:6px;cursor:pointer", role: "button", tabindex: "0", ...T(`${prefix}_${i}_card`), onclick: () => { location.hash = t.route ? "#/" + t.route : `#/batches/${t.id}`; } },
+    h("span", {}, h("b", {}, t.title), h("br"), h("span", { class: "muted" }, t.detail)), h("span", { class: "muted" }, "›"));
+  /* The full list of tasks, most urgent first. Home shows only the first few. */
+  views.tasks = () => {
+    const host = h("div");
+    shell("dashboard", h("h1", T("tasks_title_text"), "All tasks"), h("div", { class: "row" }, h("button", { class: "btn ghost", ...T("tasks_back_btn"), onclick: () => { location.hash = "#/"; } }, "Back")), host);
+    loadInto(host, "tasks_loading_indicator", "tasks_error_banner", async (el) => {
+      const d = await api.batches({ page: 1, page_size: 100 });
+      await refreshUnread();
+      const list = homeTasks(d.results || [], unread);
+      el.append(list.length ? h("div", {}, list.map((t, i) => taskCard(t, i, "tasks_item"))) : h("div", { class: "muted", ...T("tasks_empty_text") }, "Nothing is waiting for you right now."));
+    }, () => views.tasks());
+  };
 
   /* Process: upstream preparation, then the readings of the run, then the lab samples, one page in time order. A bar of jump buttons stays
      at the top; every section has a numbered header that says where it sits in the batch and a one-line state. */

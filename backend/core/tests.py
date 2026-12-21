@@ -218,9 +218,9 @@ def test_seed_demo_creates_users_and_batches_idempotently(monkeypatch):
     }
     assert User.objects.get(email="engineer@ferovia.local").check_password("SeedOpPass!123")
     assert User.objects.get(email="qc@ferovia.local").check_password("SeedViewPass!123")
-    assert Batch.objects.count() == 24  # 10 demo batches (incl. the Downstream and Released ones) + 2 golden reference batches x 7 organisms
+    assert Batch.objects.count() == 20  # 6 demo batches (one per lifecycle stage) + 2 golden reference batches x 7 organisms
 
     # Running a second time remains idempotent
     call_command("seed_demo", stdout=out)
     assert User.objects.count() == 4
-    assert Batch.objects.count() == 24  # 10 demo batches + 2 golden reference batches x 7 organisms
+    assert Batch.objects.count() == 20  # 6 demo batches + 2 golden reference batches x 7 organisms

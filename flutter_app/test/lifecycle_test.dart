@@ -59,7 +59,7 @@ void main() {
       expect(k, isNot(contains('release_4')));
     });
     test('the engineer completes finished runs, and QC verifies, enters product QC and releases', () {
-      expect(keys({'batch.complete', 'batch.create'}), ['plan_1', 'complete_2']);
+      expect(keys({'batch.complete', 'batch.create'}), ['complete_2', 'plan_1']);   // most urgent first: a run to complete before a plan to review
       expect(keys({'batch.complete'}), ['complete_2']);
       final qc = keys({'qc.verify', 'product_qc.enter', 'batch.release'});
       expect(qc, containsAll(['qc_2', 'qc_3', 'qc_4', 'product_qc_4', 'release_4']));
@@ -362,6 +362,44 @@ void main() {
       expect(byTag('batch_detail_code_text'), findsOneWidget);
       await close(t);
     });
+  });
+
+  group('Home task list', () {
+    testWidgets('shows at most five tasks, however many batches exist, with a View all link to the rest', (t) async {
+      final be = FakeBackend()..extraBatches = 20;
+      await boot(t, be, perms: operatorPerms);
+      for (var i = 0; i < kHomeTaskLimit; i++) {
+        expect(byTag('home_task_${i}_card'), findsOneWidget, reason: 'task $i');
+      }
+      expect(byTag('home_task_$kHomeTaskLimit\_card'), findsNothing);
+      await scrollTo(t, 'home_tasks_view_all_btn');
+      expect(find.textContaining('View all'), findsOneWidget);
+      await t.tap(find.byKey(const Key('home_tasks_view_all_btn')));
+      await t.pumpAndSettle();
+      expect(byTag('tasks_title_text'), findsOneWidget);
+      await scrollTo(t, 'tasks_item_${kHomeTaskLimit + 5}_card');
+      expect(byTag('tasks_item_${kHomeTaskLimit + 5}_card'), findsOneWidget);   // the full list goes well past five
+      await close(t);
+    });
+
+    testWidgets('with five or fewer tasks there is no View all link', (t) async {
+      final be = FakeBackend()..batch1Status = 'planned';
+      await boot(t, be, perms: operatorPerms);
+      expect(find.byKey(const Key('home_tasks_view_all_btn')), findsNothing);
+      await close(t);
+    });
+  });
+
+  test('tasks are most urgent first: alerts, then live runs, then release blockers, then starting and preparing', () {
+    final order = sortedByUrgency(const [
+      HomeTask('prepare_1', 'p', ''),
+      HomeTask('release_2', 'r', ''),
+      HomeTask('qc_3', 'q', ''),
+      HomeTask('alerts', 'a', ''),
+      HomeTask('readings_4', 'w', ''),
+      HomeTask('start_5', 's', ''),
+    ]).map((x) => x.key).toList();
+    expect(order, ['alerts', 'readings_4', 'release_2', 'qc_3', 'start_5', 'prepare_1']);
   });
 
   group('home screen', () {

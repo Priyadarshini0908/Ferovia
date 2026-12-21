@@ -86,7 +86,14 @@ class FakeBackend {
   Map<String, dynamic>? kpisBody; // overrides the default KPI answer
   // ---- lifecycle (upstream records, downstream cascade, traceability)
   String? batch1Status; // overrides B-100's status (planned, prepared, active, completed, downstream, released ...)
-  List<Map<String, dynamic>> _batches() => [for (final b in _allBatches()) b['id'] == 1 && batch1Status != null ? {...b, 'status': batch1Status} : b];
+  /// Extra planned batches (ids 100 and up), to check that long lists stay tidy.
+  int extraBatches = 0;
+  List<Map<String, dynamic>> _batches() => [
+        for (final b in _allBatches()) b['id'] == 1 && batch1Status != null ? {...b, 'status': batch1Status} : b,
+        for (var i = 0; i < extraBatches; i++)
+          {'id': 100 + i, 'batch_code': 'X-${100 + i}', 'name': 'Extra run $i', 'organism': 'Escherichia coli', 'status': 'planned',
+           'volume_liters': 10, 'target_temperature': 37, 'current_temperature': 37, 'target_ph': 7, 'current_ph': 7},
+      ];
   bool upstreamEditable = true;
   List<String> upstreamMissing = []; // empty = the checklist is complete
   String? writeError; // makes every upstream/downstream/product-qc/reject write answer 400 with this reason

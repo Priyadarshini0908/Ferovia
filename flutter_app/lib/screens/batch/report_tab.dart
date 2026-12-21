@@ -108,7 +108,7 @@ class _TraceNode extends StatelessWidget {
         return [
           p != null ? 'Parent batch ${p['batch_code']}' : 'Seed ID ${r['seed_id']}',
           'Inoculum ${_g(r['inoculum_volume_ml'])} mL · OD600 ${_g(r['od600'])} · ${_g(r['age_hours'])} h old',
-          if (gen.length > 1) 'Lineage: ${gen.join(' ← ')}',
+          if (gen.length > 1) 'Lineage: ${gen.join(' from ')}',
         ];
       case 'media':
         final lots = ((r['lots'] as List?) ?? const []).whereType<Map>();

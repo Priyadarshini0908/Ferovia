@@ -86,6 +86,10 @@ class BatchViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = Batch.objects.select_related("created_by").all()
         params = self.request.query_params
+        # The golden reference runs are the data behind the envelope, not work to be done: the LIST leaves them out unless asked
+        # (?include_reference=true). Opening one by id, the analytics and the envelope are unchanged.
+        if self.action == "list" and params.get("include_reference", "").lower() not in ("1", "true", "yes"):
+            queryset = queryset.filter(is_golden=False)
 
         search = params.get("search", "").strip()
         if search:
@@ -156,7 +160,7 @@ class DashboardSummaryView(APIView):
     permission_classes = [IsAuthenticated, requires(read="batch.view")]
 
     def get(self, request):
-        batches = Batch.objects.all()
+        batches = Batch.objects.filter(is_golden=False)   # reference runs are not production batches
         total = batches.count()
 
         status_counts_qs = batches.values("status").annotate(count=Count("id"))

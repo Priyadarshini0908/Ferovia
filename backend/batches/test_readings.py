@@ -306,9 +306,9 @@ def test_seed_has_two_golden_batches_per_organism_with_series(seeded):
         assert 0 < k["yp_s"] < 1 and k["titre"] > 0 and k["productivity"] > 0
         s = science.spec_kpis(science.batch_points(g), g.target_temperature, g.target_ph, science.do_min_for(g.organism))
         assert s["pct_in_spec_overall"] >= 95, (g.batch_code, s)       # golden = within spec
-    # every non-planned demo batch has readings, the planned one has none
+    # every demo batch that has started has readings; the Planned and the Prepared one have none
     for b in Batch.objects.filter(batch_code__startswith="FERM-"):
-        assert (b.online_readings.count() == 0) == (b.status == "planned"), b.batch_code
+        assert (b.online_readings.count() == 0) == (b.status in ("planned", "prepared")), b.batch_code
 
 
 @pytest.mark.django_db
@@ -323,18 +323,59 @@ def test_seed_is_deterministic_and_idempotent(seeded, monkeypatch):
 
 
 @pytest.mark.django_db
-def test_seeded_scenarios_show_expected_process_behaviour(seeded):
-    def spec(code):
+def test_seeded_demo_set_is_six_batches_one_per_lifecycle_stage(seeded):
+    demo = {b.batch_code: b for b in Batch.objects.filter(is_golden=False)}
+    assert {c: b.status for c, b in demo.items()} == {
+        "FERM-2026-005": "planned", "FERM-2026-008": "prepared", "FERM-2026-001": "active",
+        "FERM-2026-003": "completed", "FERM-2026-009": "downstream", "FERM-2026-010": "released"}
+    assert len({b.status for b in demo.values()}) == 6
+    for code in ("FERM-2026-002", "FERM-2026-004", "FERM-2026-006", "FERM-2026-007"):    # the retired demo batches
+        assert code not in demo
+
+
+@pytest.mark.django_db
+def test_seeded_runs_are_scientifically_sensible(seeded):
+    """Substrate falls, biomass and product rise, and the KPIs of every finished or running demo batch come out realistic."""
+    for code in ("FERM-2026-001", "FERM-2026-003", "FERM-2026-009", "FERM-2026-010"):
         b = Batch.objects.get(batch_code=code)
-        return science.spec_kpis(science.batch_points(b), b.target_temperature, b.target_ph, science.do_min_for(b.organism))
-    assert spec("FERM-2026-007")["pct_in_spec_overall"] < 70      # aborted run: excursions
-    assert spec("FERM-2026-007")["max_abs_dev_temperature"] > 4
-    assert spec("FERM-2026-002")["max_abs_dev_temperature"] > 1.5  # E. coli temperature drift
-    b = Batch.objects.get(batch_code="FERM-2026-007")
-    assert (b.current_temperature, b.current_ph) == (41.8, 8.1)    # stored values still consistent with alerts
-    # batch 004 has no OD600 -> Yx/s not reported
-    p = science.batch_points(Batch.objects.get(batch_code="FERM-2026-004"))
-    assert science.yield_kpis(p)["yx_s"] is None and science.yield_kpis(p)["yp_s"] is not None
+        pts = science.batch_points(b)
+        rows = list(b.samples.order_by("time_h"))
+        assert len(rows) >= 6, code
+        assert rows[-1].substrate_g_l < rows[0].substrate_g_l, code
+        assert rows[-1].product_g_l > rows[0].product_g_l, code
+        grown = [r.biomass_g_l if r.biomass_g_l is not None else r.od600 for r in rows]   # some demo batches record OD600 only
+        assert grown[-1] > grown[0], code
+        sub = [r.substrate_g_l for r in rows if r.substrate_g_l is not None]
+        assert all(later <= earlier + 1.0 for earlier, later in zip(sub, sub[1:])), code     # never rises beyond analytical noise
+        k = science.yield_kpis(pts)
+        assert 0 < k["yp_s"] < 1 and k["titre"] > 0 and k["productivity"] > 0, (code, k)
+        assert science.spec_kpis(pts, b.target_temperature, b.target_ph, science.do_min_for(b.organism))["pct_in_spec_overall"] >= 90, code
+
+
+@pytest.mark.django_db
+def test_seed_retires_only_the_named_demo_batches(seeded, monkeypatch):
+    from django.core.management import call_command
+    from core.models import User
+    keep = Batch.objects.create(batch_code="USER-001", name="Mine", organism="Escherichia coli", created_by=User.objects.first())
+    old = Batch.objects.create(batch_code="FERM-2026-007", name="old demo", organism="Bacillus subtilis", created_by=User.objects.first())
+    call_command("seed_demo")
+    assert not Batch.objects.filter(pk=old.pk).exists()          # a retired demo code is removed
+    assert Batch.objects.filter(pk=keep.pk).exists()             # a batch a person made is never touched
+    assert Batch.objects.filter(is_golden=False, batch_code__startswith="FERM-").count() == 6
+
+
+@pytest.mark.django_db
+def test_batch_list_leaves_out_reference_runs_unless_asked(seeded):
+    c = APIClient()
+    tok = c.post("/api/auth/login/", {"email": "qc@ferovia.local", "password": "SeedPass!12345"}, format="json").json()["access"]
+    c.credentials(HTTP_AUTHORIZATION=f"Bearer {tok}")
+    codes = [b["batch_code"] for b in c.get("/api/batches/").json()["results"]]
+    assert len(codes) == 6 and not any(x.startswith("GOLD") for x in codes)
+    with_ref = c.get("/api/batches/?include_reference=true").json()
+    assert with_ref["count"] == 20
+    gold = Batch.objects.filter(is_golden=True).first()
+    assert c.get(f"/api/batches/{gold.id}/").status_code == 200   # opening one by id still works
+    assert c.get("/api/dashboard/summary/").json()["total_batches"] == 6
 
 
 @pytest.mark.django_db
@@ -348,5 +389,6 @@ def test_seeded_analytics_endpoint_end_to_end(seeded):
         assert o["golden_count"] == 2 and o["envelope"] and len(o["envelope"]["max"]) == 25
         assert o["envelope"]["min"][0] is not None
     yeast = next(o for o in d["organisms"] if o["organism"] == "Saccharomyces cerevisiae")
-    # the finished yeast runs: the two golden references and the released demo batch FERM-2026-010 (Released keeps its frozen KPIs)
-    assert yeast["summary"]["yp_s"]["n"] == 3 and 0.3 < yeast["summary"]["yp_s"]["mean"] < 0.6
+    # golden references are excluded from the mean; the yeast demo batches with a yield are the running FERM-2026-001 and the released
+    # FERM-2026-010 (Released keeps its frozen KPIs)
+    assert yeast["summary"]["yp_s"]["n"] == 2 and 0.3 < yeast["summary"]["yp_s"]["mean"] < 0.6

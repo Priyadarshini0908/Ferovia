@@ -230,8 +230,8 @@ class _SamplesSectionState extends State<SamplesSection> {
             Container(
               height: 44,
               padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
-              child: Image.memory(widget.ctrl.signatures[s.id]!, fit: BoxFit.contain, alignment: Alignment.centerLeft),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8), border: Border.all(color: fx.border)),
+              child: Image.memory(widget.ctrl.signatures[s.id]!, fit: BoxFit.contain, alignment: Alignment.centerLeft, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
             ),
             label: 'Signature of ${s.qcVerifiedBy ?? 'the verifier'}',
           ),

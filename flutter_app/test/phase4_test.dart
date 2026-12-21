@@ -48,20 +48,21 @@ void main() {
   });
 
   group('profile', () {
-    testWidgets('header: initials avatar, name, role badge, department, employee ID with a QR code', (t) async {
+    testWidgets('header: initials avatar, name, role badge, department, employee ID (no Digital ID badge)', (t) async {
       final be = FakeBackend();
       await openProfile(t, be);
       expect(find.text('TW'), findsOneWidget);
       expect(find.text('Tomas Weber'), findsWidgets);
       expect(find.text('QC Analyst'), findsWidgets);
       expect(find.text('Quality'), findsOneWidget);
-      expect(find.text('EMP-0042'), findsOneWidget);
-      expect(byTag('profile_qr_code'), findsOneWidget);
-      expect(label(t, 'profile_qr_code'), contains('EMP-0042'));
+      expect(find.text('Employee ID EMP-0042'), findsOneWidget);   // the employee ID stays in the account header
+      expect(byTag('profile_qr_code'), findsNothing);              // the Digital ID badge and its QR code are gone
+      expect(byTag('profile_id_badge'), findsNothing);
+      expect(find.textContaining('DIGITAL ID'), findsNothing);
       await close(t);
     });
 
-    testWidgets('no employee ID: friendly text, no QR code', (t) async {
+    testWidgets('no employee ID: friendly text, no badge', (t) async {
       final be = FakeBackend();
       be.user = {..._me(), 'employee_id': ''};
       await boot(t, be);

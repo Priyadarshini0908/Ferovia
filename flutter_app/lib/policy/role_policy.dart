@@ -65,6 +65,8 @@ class RolePolicy {
   };
 
   static bool canManageUsers(Set<String> p) => p.contains(users);
+  static bool canManageOrganisms(Set<String> p) => p.contains(organisms);
+  static bool canEditAlertThresholds(Set<String> p) => p.contains(alertThresholds) || p.contains(organisms);
   static bool canEditOrganisms(Set<String> p) => p.contains(organisms) || p.contains(alertThresholds);
   static bool hasSettings(Set<String> p) => canManageUsers(p) || canEditOrganisms(p);
   static bool canAcknowledge(Set<String> p) => p.contains(alertAck);

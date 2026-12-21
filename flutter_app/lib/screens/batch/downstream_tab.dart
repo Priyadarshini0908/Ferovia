@@ -175,7 +175,7 @@ class _StepCard extends StatelessWidget {
           ]),
           if (s.recorded) ...[
             const SizedBox(height: 6),
-            tagged('batch_downstream_${s.kind}_qty_text', Text('In ${_n(s.inputG)} g  →  out ${_n(s.outputG)} g', style: TextStyle(fontSize: 13, color: fx.textSecondary))),
+            tagged('batch_downstream_${s.kind}_qty_text', Text('In ${_n(s.inputG)} g, out ${_n(s.outputG)} g', style: TextStyle(fontSize: 13, color: fx.textSecondary))),
             if (s.operator.isNotEmpty) Text('Recorded by ${s.operator}${s.recordedAt == null ? '' : ' · ${s.recordedAt!.replaceFirst('T', ' ').split('.').first}'}', style: TextStyle(fontSize: 11, color: fx.textMuted)),
           ],
           if (canRecord) ...[

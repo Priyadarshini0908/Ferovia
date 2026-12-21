@@ -28,12 +28,7 @@ PROFILES = {
 # per-seeded-batch scenario: run length, quality (amplitude), optional end drift, OD600 available?
 SCENARIOS = {
     "FERM-2026-001": dict(hours=18, q=0.98),
-    "FERM-2026-002": dict(hours=12, q=0.92, end_T=38.6, end_pH=6.7, end_DO=24.0, drift_from=0.55),
     "FERM-2026-003": dict(hours=24, q=0.97),
-    "FERM-2026-004": dict(hours=24, q=1.0, no_od=True),
-    "FERM-2026-006": dict(hours=20, q=0.80, end_T=31.5, end_pH=6.6, drift_from=0.7),
-    "FERM-2026-007": dict(hours=24, q=0.45, end_T=41.8, end_pH=8.1, end_DO=10.0, drift_from=0.6),
-    "FERM-2026-008": dict(hours=10, q=1.02),
     "FERM-2026-009": dict(hours=24, q=0.99),
     "FERM-2026-010": dict(hours=24, q=1.0),
 }
