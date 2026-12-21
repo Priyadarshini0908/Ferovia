@@ -2,19 +2,19 @@
 
 | Field | Value |
 |---|---|
-| Build Number | 64 |
-| Execution Date | 2026-12-21 13:03 UTC |
-| Git Commit | 6a87cd64e20fedb890573bef762eaea4acfc6a38 |
+| Build Number | 66 |
+| Execution Date | 2026-12-21 14:23 UTC |
+| Git Commit | 5c630de7564095c2cd14fba0031a4dd3ce65ce72 |
 | Branch | polish |
 | APK Version | 1.0.0 |
 | Device | sdk_gphone64_x86_64 |
 | Android Version | 14 |
-| Total / Executed | 400 / 397 |
-| Passed / Failed | 393 / 4 |
+| Total / Executed | 398 / 395 |
+| Passed / Failed | 395 / 0 |
 | Skipped / Blocked | 3 / 0 |
-| Pass % / Fail % | 98.99% / 1.01% |
+| Pass % / Fail % | 100.0% / 0.0% |
 | Critical failures | 0 of 107 (0.0%) |
-| Duration (sum of shards) | 8637.0s |
+| Duration (sum of shards) | 9382.2s |
 | **Gate** | **PASS**  |
 
 ## PASSED TESTS
@@ -155,9 +155,11 @@
 - ✓ TC_CRUD_024 - Cancel in form does not create a batch
 - ✓ TC_CRUD_025 - Batch created in the backend appears after list refresh
 - ✓ TC_CRUD_026 - Seeded batch FERM-2026-001: detail name/status/organism equal backend
-- ✓ TC_CRUD_028 - Seeded batch FERM-2026-003: detail name/status/organism equal backend
-- ✓ TC_CRUD_030 - Seeded batch FERM-2026-005: detail name/status/organism equal backend
-- ✓ TC_CRUD_033 - Seeded batch FERM-2026-008: detail name/status/organism equal backend
+- ✓ TC_CRUD_027 - Seeded batch FERM-2026-003: detail name/status/organism equal backend
+- ✓ TC_CRUD_028 - Seeded batch FERM-2026-005: detail name/status/organism equal backend
+- ✓ TC_CRUD_029 - Seeded batch FERM-2026-008: detail name/status/organism equal backend
+- ✓ TC_CRUD_030 - Seeded batch FERM-2026-009: detail name/status/organism equal backend
+- ✓ TC_CRUD_031 - Seeded batch FERM-2026-010: detail name/status/organism equal backend
 - ✓ TC_DASH_001 - KPI card 'Total batches' is displayed with its label
 - ✓ TC_DASH_002 - KPI card 'Active' is displayed with its label
 - ✓ TC_DASH_003 - KPI card 'Completed' is displayed with its label
@@ -413,10 +415,7 @@
 - ✓ TC_VAL_041 - Name longer than 150 chars is rejected by server
 
 ## FAILED TESTS
-- ✗ TC_CRUD_027 - Seeded batch FERM-2026-002: detail name/status/organism equal backend - appium-tests/tests/test_seeded_data.py:24: IndexError
-- ✗ TC_CRUD_029 - Seeded batch FERM-2026-004: detail name/status/organism equal backend - appium-tests/tests/test_seeded_data.py:24: IndexError
-- ✗ TC_CRUD_031 - Seeded batch FERM-2026-006: detail name/status/organism equal backend - appium-tests/tests/test_seeded_data.py:24: IndexError
-- ✗ TC_CRUD_032 - Seeded batch FERM-2026-007: detail name/status/organism equal backend - appium-tests/tests/test_seeded_data.py:24: IndexError
+- None
 
 ## SKIPPED / BLOCKED TESTS
 - TC_A11Y_026 (Skipped) - Not measurable through Appium/UiAutomator2 (no rendered-pixel contrast API); theme colours are fixed in Color.kt and documented in docs/APPLICABILITY.md
@@ -424,6 +423,6 @@
 - TC_UPLD_007 (Skipped) - Blocked: same DocumentsUI limitation as TC_UPLD_006; CSV parsing/validation is covered by backend tests.
 
 ## Top failing modules
-- CRUD: 4 failed
+- No failing modules
 
-Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-64/execution-report.html
+Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-66/execution-report.html
