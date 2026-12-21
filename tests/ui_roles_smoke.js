@@ -27,10 +27,10 @@ async function session(role) {
 }
 
 // which controls each account must see (true) or not (false) on a batch detail page
-const DETAIL = ["batch_detail_edit_btn", "batch_tab_analysis", "batch_detail_delete_btn", "batch_detail_complete_btn", "batch_detail_sample_form", "batch_detail_report_btn", "batch_tab_report",
+const DETAIL = ["batch_detail_edit_btn", "batch_tab_analysis", "batch_detail_delete_btn", "batch_detail_complete_btn", "batch_detail_sample_form", "batch_detail_report_btn", "batch_report_section_title_text",
   "batch_detail_pause_btn", "batch_detail_abort_btn", "batch_detail_reading_form", "batch_detail_sample_0_verify_btn", "batch_detail_sample_0_delete_btn"];
 // controls that live in a tab of the batch page rather than on the Overview
-const TAB_OF = { batch_detail_sample_form: "samples", batch_detail_report_btn: "report", batch_detail_reading_form: "readings", batch_detail_sample_0_verify_btn: "samples", batch_detail_sample_0_delete_btn: "samples" };
+const TAB_OF = { batch_detail_sample_form: "process", batch_detail_report_btn: "downstream", batch_report_section_title_text: "downstream", batch_detail_reading_form: "process", batch_detail_sample_0_verify_btn: "process", batch_detail_sample_0_delete_btn: "process" };
 const Y = true, N = false;
 const WANT = {
   qc: { title: "QC Analyst", detail: [N, N, N, N, Y, Y, Y, N, N, N, Y, N], add: N, afie: N, sim: N, users: N, organisms: N },
@@ -87,8 +87,7 @@ async function startBatch(hdr, id) {
     s.w.location.hash = "#/profile"; await s.until(() => s.$("profile_summary_card"));
     const caps = [...s.w.document.querySelectorAll('[data-testid^="profile_permission_chip_"]')].map((e) => e.textContent);
     check(`${role}: the old "What you can do" bullet list is gone`, !s.$("profile_capabilities_list") && !s.$("profile_capabilities_title_text"));
-    check(`${role}: permission chips in plain words`, caps.length > 3 && caps.every((c) => !/[a-z]+\.[a-z_]+/.test(c)), caps.join(" | "));
-    check(`${role}: delete listed only for Admin`, caps.includes("Delete batches") === (role === "admin"));
+    check(`${role}: no permission chips and no Permissions section`, caps.length === 0 && !s.$("profile_permissions_title_text"));
     check(`${role}: designation is read-only`, s.$("profile_designation_input").disabled);
     const gear = want.users || want.organisms;
     check(`${role}: no Settings gear (the sections are on the page)`, !s.$("settings_gear_btn"));
@@ -105,7 +104,7 @@ async function startBatch(hdr, id) {
       s.w.location.hash = `#/batches/${bid}`; await s.until(() => s.$("batch_detail_sample_0_verify_btn"));
       s.click("batch_detail_sample_0_verify_btn");
       check("qc: verifying shows the badge", await s.until(() => s.$("batch_detail_sample_0_verified_badge") && !s.$("batch_detail_sample_0_verify_btn")));
-      check("qc: badge text", s.$("batch_detail_sample_0_verified_badge").textContent === "✔ QC verified");
+      check("qc: badge text", s.$("batch_detail_sample_0_verified_badge").textContent === "QC verified");
       s.click("batch_detail_sample_0_edit_btn"); s.set("batch_detail_sample_biomass_g_l_input", "3"); s.click("batch_detail_sample_add_btn");
       check("qc: editing a verified sample clears the badge", await s.until(() => s.$("batch_detail_sample_0_verify_btn") && !s.$("batch_detail_sample_0_verified_badge")));
     }

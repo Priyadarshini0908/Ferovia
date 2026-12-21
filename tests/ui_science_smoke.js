@@ -73,7 +73,7 @@ async function startBatch(hdr, id) {
   await fetch(API + `api/batches/${id}/`, { method: "PATCH", headers: { "Content-Type": "application/json", Authorization: "Bearer " + w.localStorage.getItem("fa") }, body: JSON.stringify({ s0_g_l: 30, x0_g_l: 0.4 }) });   // restore for the simulator checks
 
   // ---- samples
-  click("batch_tab_samples");                    // samples live in their own tab of the batch page (the tab is remembered per batch)
+  click("batch_tab_process");                    // samples are a section of the Process tab (the tab is remembered per batch)
   check("sample form visible", await until(() => $("batch_detail_sample_form")));
   check("no samples yet", !!$("batch_detail_samples_empty_text"));
   click("batch_detail_sample_add_btn");
