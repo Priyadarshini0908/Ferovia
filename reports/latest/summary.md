@@ -2,19 +2,19 @@
 
 | Field | Value |
 |---|---|
-| Build Number | 70 |
-| Execution Date | 2026-12-21 18:18 UTC |
-| Git Commit | 06c3a36ea927486ee59906f95b59ee6bc272e839 |
+| Build Number | 71 |
+| Execution Date | 2026-12-21 18:42 UTC |
+| Git Commit | e65c5564e961bcba8d9e8ca823b197848cb69237 |
 | Branch | main |
 | APK Version | 1.0.0 |
 | Device | sdk_gphone64_x86_64 |
 | Android Version | 14 |
 | Total / Executed | 398 / 395 |
-| Passed / Failed | 395 / 0 |
+| Passed / Failed | 394 / 1 |
 | Skipped / Blocked | 3 / 0 |
-| Pass % / Fail % | 100.0% / 0.0% |
+| Pass % / Fail % | 99.75% / 0.25% |
 | Critical failures | 0 of 107 (0.0%) |
-| Duration (sum of shards) | 8306.5s |
+| Duration (sum of shards) | 9266.0s |
 | **Gate** | **PASS**  |
 
 ## PASSED TESTS
@@ -70,7 +70,6 @@
 - ✓ TC_AFIE_021 - Rejects non-numeric DO
 - ✓ TC_AFIE_022 - Rejects negative elapsed hours
 - ✓ TC_AFIE_023 - AI recommendation returns a result with source label
-- ✓ TC_AFIE_024 - AI recommendation reacts to a hot, low-oxygen scenario
 - ✓ TC_AFIE_025 - AI rejects invalid telemetry before calling backend
 - ✓ TC_AFIE_026 - Process Engineer can evaluate AFIE
 - ✓ TC_AUTHZ_001 - Admin profile shows ADMIN badge
@@ -415,7 +414,7 @@
 - ✓ TC_VAL_041 - Name longer than 150 chars is rejected by server
 
 ## FAILED TESTS
-- None
+- ✗ TC_AFIE_024 - AI recommendation reacts to a hot, low-oxygen scenario - appium-tests/pages/base_page.py:84: TimeoutException
 
 ## SKIPPED / BLOCKED TESTS
 - TC_A11Y_026 (Skipped) - Not measurable through Appium/UiAutomator2 (no rendered-pixel contrast API); theme colours are fixed in Color.kt and documented in docs/APPLICABILITY.md
@@ -423,6 +422,6 @@
 - TC_UPLD_007 (Skipped) - Blocked: same DocumentsUI limitation as TC_UPLD_006; CSV parsing/validation is covered by backend tests.
 
 ## Top failing modules
-- No failing modules
+- AFIE: 1 failed
 
-Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-70/execution-report.html
+Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-71/execution-report.html
