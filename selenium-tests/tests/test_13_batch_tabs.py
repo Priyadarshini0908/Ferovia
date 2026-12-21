@@ -40,7 +40,7 @@ def test_the_analysis_tab_keeps_its_permission(fresh, role, labels):
 def test_the_four_tabs_and_the_process_page_do_not_overflow(fresh, name, w, h):
     _open(fresh, "admin", "process")
     fresh.set_window_size(w, h + 120); time.sleep(0.8)   # the window frame takes some of the height
-    if w < 320:   # Chrome will not make a window this narrow: emulate the viewport (a 320 px phone minus a 15 px scrollbar)
+    if w < 500:   # a desktop Chrome window will not go this narrow: emulate the viewport, as a phone is (also with a classic 15 px scrollbar)
         fresh.execute_cdp_cmd("Emulation.setDeviceMetricsOverride", {"width": w, "height": h, "deviceScaleFactor": 1, "mobile": False}); time.sleep(0.8)
     over = fresh.execute_script("const tabs=document.querySelector('[data-testid=batch_detail_tabs]');"
                                 "return {page: document.documentElement.scrollWidth - window.innerWidth, tabs: tabs ? tabs.scrollWidth - tabs.clientWidth : 0}")
