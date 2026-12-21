@@ -3,6 +3,8 @@
 Version 1.0, trained 18 Dec 2026. Code: `ml/train_model.py`. Server: `POST /api/ml/predict/` (permission `ai.recommend`).
 Every number on this page is copied from `ml/reports/metrics.json`, which the last training run wrote (a test checks that the file and this page agree on the headline scores).
 
+> **Note on the external check (21 Dec 2026).** The figures about "the app's own batches" (16 batches) were measured on the demo data as it was on 18 Dec. The demo set has since been cut to six batches with regenerated series (four of them with lab data, plus the 14 golden reference runs). The model was not retrained and that external check was **not re-run**, so those numbers describe the earlier seed. The simulator-based scores and the conclusions (no transfer to a new organism, weak agreement with the app's synthetic curves) are unchanged in kind.
+
 ## What it is, in one paragraph
 
 Two **RandomForestRegressor** models predict the **final titre (g/L)** and the **Yp/s (g product per g substrate)** of a batch from its start

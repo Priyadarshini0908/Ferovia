@@ -4,7 +4,7 @@
 
 Asset name MUST stay `ferovia.apk` so `releases/latest/download/ferovia.apk` keeps working.
 
-> The asset currently attached to v1.0.0 is an early build of the Kotlin app and is out of date. The phone app is the Flutter app (`flutter build apk --release` in `flutter_app/`, see its README); replace the asset (below) only when you want a downloadable copy.
+> **Current release: v1.1.0** (the Flutter phone app, release build, built from `flutter_app/` with `flutter build apk --release`; copy `build/app/outputs/flutter-apk/app-release.apk` to `dist/ferovia.apk` and attach it). The v1.0.0 asset was an early Kotlin build and is superseded; `releases/latest/download/ferovia.apk` serves v1.1.0. The Build section below describes the Kotlin app's build.
 
 ## Build
 `$env:API_BASE_URL='https://ferovia-backend-knl6.onrender.com/'; cd app; .\gradlew.bat testDebugUnitTest assembleDebug; copy app\build\outputs\apk\debug\app-debug.apk ..\dist\ferovia.apk`

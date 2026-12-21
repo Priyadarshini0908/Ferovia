@@ -20,10 +20,11 @@ This repository is structured to satisfy three quality & engineering evaluation 
 ## Using it
 
 * **Web:** https://priyadarshini0908.github.io/Ferovia/ (nothing to install).
-* **Phone (Flutter):** build the release APK from `flutter_app/` (`flutter build apk --release`, commands in [`flutter_app/README.md`](flutter_app/README.md)) and install it with `adb install`. It talks to the live backend `https://ferovia-backend-knl6.onrender.com/` (free tier: the first request after idle takes about 30-60 s).
-* The upload workflow "Flutter - Firebase App Distribution" exists ([docs/FIREBASE_DISTRIBUTION.md](docs/FIREBASE_DISTRIBUTION.md)) but the Firebase project is not set up, so there is no tester link yet.
-* Demo logins: [`docs/RENDER_DEPLOY.md`](docs/RENDER_DEPLOY.md) and [Accounts and permissions](#accounts-and-permissions) (`admin@`, `operator@`, `qc@`, `engineer@ferovia.local`; passwords are environment variables, never in the repository).
-* The only release asset (`ferovia.apk` on release v1.0.0) is an early build of the Kotlin app and is out of date; see [`docs/RELEASE.md`](docs/RELEASE.md).
+* **Phone (Flutter), Android:** scan the QR code or open <https://github.com/Priyadarshini0908/Ferovia/releases/latest/download/ferovia.apk> and install the file (allow installs from this source once). It is the Flutter app, release v1.1.0, and talks to the live backend `https://ferovia-backend-knl6.onrender.com/` (free tier: the first request after idle takes about 30-60 s). To build it yourself: `flutter build apk --release` in `flutter_app/` ([`flutter_app/README.md`](flutter_app/README.md)).
+
+  <img src="docs/qr/ferovia-apk-qr.png" width="160" alt="QR code: download the Ferovia phone app (APK)">
+* The upload workflow "Flutter - Firebase App Distribution" exists ([docs/FIREBASE_DISTRIBUTION.md](docs/FIREBASE_DISTRIBUTION.md)) but the Firebase project is not set up, so there is no tester link; the release APK above is the install path.
+* Demo logins: [`docs/RENDER_DEPLOY.md`](docs/RENDER_DEPLOY.md), [Accounts and permissions](#accounts-and-permissions) (`admin@`, `operator@`, `qc@`, `engineer@ferovia.local`; passwords are environment variables, never in the repository) and the one-page walk-through [`docs/DEMO_CHECKLIST.md`](docs/DEMO_CHECKLIST.md).
 
 ## The batch lifecycle
 
@@ -168,16 +169,16 @@ Upgrading an older database: the migration keeps Admins, turns `operator` into E
 
 ---
 
-## Tests (real runs, 2026-12-20; local figures re-run on the `polish` branch that night)
+## Tests (real runs on `main`, 2026-12-21)
 
 | Suite | Result | Where it runs |
 |---|---|---|
-| Backend (pytest) | 560 passed, 0 failed | local |
-| Flutter (`flutter test`, `flutter analyze` clean) | 144 passed | local |
-| Selenium, Python suite (web, all roles) | 700 passed, 2 skipped (HTTPS checks that only apply to the live site), 1 passed on automatic rerun, locally; 660 passed against the live site | local; CI "Web CI/CD" |
+| Backend (pytest) | 562 passed, 0 failed | local |
+| Flutter (`flutter test`, `flutter analyze` clean) | 146 passed | local |
+| Selenium, Python suite (web, all roles) | 700 passed, 0 failed, 2 skipped (HTTPS checks that only apply to the live site) | local; CI "Web CI/CD" runs it against the live site |
 | Selenium, `login-tests.js` | 468 of 468 passed | local; CI |
-| Android E2E (Appium, Kotlin app) | Last full CI run on `polish` (2026-12-21): 397 passed, 0 failed, 3 skipped of 400 (gate PASS). Earlier runs on `main` had `TC_PROF_010/011` failing (a keyboard covering the confirm-password field, fixed in the Kotlin app) and three timing-dependent cases that now wait for the app's 5-second sync | CI emulator |
-| Security Review, Load Test (k6 baseline) | green; 0.00% failed requests at 100 virtual users | CI |
+| Android E2E (Appium, Kotlin app) | Full CI run on `polish` (2026-12-21, commit `b77980a`): 395 passed, 0 failed, 3 skipped of 398 (gate PASS). Earlier runs had `TC_PROF_010/011` failing (a keyboard covering the confirm-password field, fixed in the Kotlin app) and three timing-dependent cases that now wait for the app's 5-second sync | CI emulator |
+| Security Review, Load Test (k6 baseline) | green on `b77980a` | CI |
 
 See [`PROGRESS.md`](PROGRESS.md) for the phase-by-phase log and pending steps.
 
