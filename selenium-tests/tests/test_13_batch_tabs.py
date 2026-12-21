@@ -40,14 +40,19 @@ def test_the_analysis_tab_keeps_its_permission(fresh, role, labels):
 def test_the_four_tabs_and_the_process_page_do_not_overflow(fresh, name, w, h):
     _open(fresh, "admin", "process")
     fresh.set_window_size(w, h + 120); time.sleep(0.8)   # the window frame takes some of the height
-    if w < 500:   # a desktop Chrome window will not go this narrow: emulate the viewport, as a phone is (also with a classic 15 px scrollbar)
-        fresh.execute_cdp_cmd("Emulation.setDeviceMetricsOverride", {"width": w, "height": h, "deviceScaleFactor": 1, "mobile": False}); time.sleep(0.8)
-    over = fresh.execute_script("const tabs=document.querySelector('[data-testid=batch_detail_tabs]');"
-                                "return {page: document.documentElement.scrollWidth - window.innerWidth, tabs: tabs ? tabs.scrollWidth - tabs.clientWidth : 0}")
-    assert over["page"] <= 1, f"the page scrolls sideways at {name}: {over}"
-    assert over["tabs"] <= 1, f"the tab row scrolls sideways at {name}: {over}"
-    for tid in ("process_jump_upstream", "process_jump_readings", "process_jump_samples"):
-        assert has(fresh, tid, 10), tid
+    emulated = w < 500
+    try:
+        if emulated:   # a desktop Chrome window will not go this narrow: emulate the viewport, as a phone is (also with a classic 15 px scrollbar)
+            fresh.execute_cdp_cmd("Emulation.setDeviceMetricsOverride", {"width": w, "height": h, "deviceScaleFactor": 1, "mobile": False}); time.sleep(0.8)
+        over = fresh.execute_script("const tabs=document.querySelector('[data-testid=batch_detail_tabs]');"
+                                    "return {page: document.documentElement.scrollWidth - window.innerWidth, tabs: tabs ? tabs.scrollWidth - tabs.clientWidth : 0}")
+        assert over["page"] <= 1, f"the page scrolls sideways at {name}: {over}"
+        assert over["tabs"] <= 1, f"the tab row scrolls sideways at {name}: {over}"
+        for tid in ("process_jump_upstream", "process_jump_readings", "process_jump_samples"):
+            assert has(fresh, tid, 10), tid
+    finally:
+        if emulated:   # the browser session is shared: leave no emulated viewport behind for the next test
+            fresh.execute_cdp_cmd("Emulation.clearDeviceMetricsOverride", {})
 
 
 def test_process_shows_upstream_then_readings_then_samples_each_with_a_header_and_state(fresh):
