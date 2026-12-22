@@ -1,5 +1,0 @@
-URL: https://priyadarshini0908.github.io/Ferovia/?v=sel#/batches/1552
-{"level": "SEVERE", "message": "https://ferovia-backend-knl6.onrender.com/api/sync/ - Failed to load resource: the server responded with a status of 429 ()", "source": "network", "timestamp": 1797957851548}
-{"level": "SEVERE", "message": "https://ferovia-backend-knl6.onrender.com/api/alerts/unread-count/ - Failed to load resource: the server responded with a status of 429 ()", "source": "network", "timestamp": 1797957852102}
-{"level": "SEVERE", "message": "https://ferovia-backend-knl6.onrender.com/api/batches/1552/lifecycle/ - Failed to load resource: the server responded with a status of 429 ()", "source": "network", "timestamp": 1797957852102}
-{"level": "SEVERE", "message": "https://ferovia-backend-knl6.onrender.com/api/batches/1552/ - Failed to load resource: the server responded with a status of 429 ()", "source": "network", "timestamp": 1797957852102}
