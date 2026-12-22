@@ -71,9 +71,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
             Expanded(
               child: tagged(
                 'dashboard_signed_in_text',
-                Text('Signed in as ${(me?.fullName.isNotEmpty ?? false) ? me!.fullName : (me?.email ?? '')} · $title',
+                Text('Signed in as ${(me?.fullName.isNotEmpty ?? false) ? me!.fullName : (me?.email ?? '')}',
                     style: TextStyle(color: fx.textSecondary, fontSize: 13)),
-                label: 'Signed in as ${me?.fullName ?? ''} $title',
+                label: 'Signed in as ${me?.fullName ?? ''}',
               ),
             ),
             const SizedBox(width: 8),

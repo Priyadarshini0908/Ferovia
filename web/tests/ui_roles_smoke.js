@@ -70,7 +70,7 @@ async function startBatch(hdr, id) {
   for (const role of ["qc", "operator", "engineer", "admin"]) {
     const want = WANT[role], s = await session(role);
     const head = s.$("dashboard_signed_in_text") ? s.$("dashboard_signed_in_text").textContent : "";
-    check(`${role}: "Signed in as <name> · ${want.title}"`, head.startsWith("Signed in as ") && head.endsWith("· " + want.title), head);
+    check(`${role}: "Signed in as <name>" (the role is said once, in the badge)`, head.startsWith("Signed in as ") && !head.includes("·"), head);
     check(`${role}: badge`, s.$("dashboard_role_badge").textContent === want.title.toUpperCase());
     check(`${role}: no view-only banner`, !s.$("readonly_banner_text"));
     check(`${role}: no AFIE or Simulator tab in the navigation (they are in the batch Analysis tab)`, !s.$("nav_afie_tab") && !s.$("nav_digital_twin_tab"));

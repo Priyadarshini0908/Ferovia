@@ -83,10 +83,14 @@ def test_wide_sidebar_holds_logo_user_sync_theme_and_version_and_the_top_bar_is_
 def test_phone_layout_keeps_the_top_bar_and_has_no_sidebar_footer(fresh, name, w, h):
     go(fresh, "dashboard", "operator"); assert has(fresh, "nav_dashboard_tab", 40)
     fresh.set_window_size(w, h + 120); time.sleep(0.8)
-    assert fresh.execute_script("return getComputedStyle(document.querySelector('.topbar')).display") != "none"
-    assert fresh.execute_script("return !!document.querySelector('.topbar [data-testid=app_wordmark]') && !!document.querySelector('.topbar [data-testid=theme_toggle_btn]') && !!document.querySelector('.topbar [data-testid=sync_status_text]')")
-    assert fresh.execute_script("return getComputedStyle(document.querySelector('.side-foot')).display") == "none"
-    assert fresh.execute_script("return document.documentElement.scrollWidth - window.innerWidth") <= 1
+    fresh.execute_cdp_cmd("Emulation.setDeviceMetricsOverride", {"width": w, "height": h, "deviceScaleFactor": 1, "mobile": False}); time.sleep(0.8)   # a desktop window will not go this narrow
+    try:
+        assert fresh.execute_script("return getComputedStyle(document.querySelector('.topbar')).display") != "none"
+        assert fresh.execute_script("return !!document.querySelector('.topbar [data-testid=app_wordmark]') && !!document.querySelector('.topbar [data-testid=theme_toggle_btn]') && !!document.querySelector('.topbar [data-testid=sync_status_text]')")
+        assert fresh.execute_script("return getComputedStyle(document.querySelector('.side-foot')).display") == "none"
+        assert fresh.execute_script("return document.documentElement.scrollWidth - window.innerWidth") <= 1
+    finally:
+        fresh.execute_cdp_cmd("Emulation.clearDeviceMetricsOverride", {})
 
 
 def test_the_sidebar_chrome_moves_back_to_the_top_bar_when_the_window_gets_narrow(fresh):

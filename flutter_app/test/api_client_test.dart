@@ -91,6 +91,16 @@ void main() {
   });
 
   group('errors', () {
+    test('an error says what is wrong and what to do next', () {
+      String msg(int code, Object body, [String fallback = 'Could not save.']) => ApiClient.errorMessage(http.Response(jsonEncode(body), code), fallback);
+      final rows = msg(400, {'rows': [{'row': 3, 'errors': {'ph': ['Ensure this value is less than or equal to 14.']}}]});
+      expect(rows, allOf(contains('Nothing was imported or saved'), contains('Row 3: ph: Ensure this value'), isNot(contains('Instance of'))));
+      expect(msg(403, {}), contains('Ask an Admin'));
+      expect(msg(404, {}), contains('not found'));
+      expect(msg(500, {}), allOf(contains('status 500'), contains('nothing was changed')));
+      expect(msg(400, {'detail': 'Say why.'}), 'Say why.');
+    });
+
     test('network failure becomes a readable message', () async {
       final api = ApiClient(
           baseUrl: 'http://t/', tokens: MemoryTokenStore(), client: MockClient((_) async => throw http.ClientException('x')));

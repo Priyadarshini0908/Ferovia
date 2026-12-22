@@ -1,3 +1,58 @@
+# Morning summary, 23 Dec 2026 (after the demo-day evening): what was done, real numbers, what is open
+
+## Read this first
+- `main` has everything up to the commit "Items 4,6,7,8,11,12,13" (92fcde6). The phone app on the device was rebuilt from that commit.
+  A later round (below: button sweep, overflow, message wording, Home role once, stale-element fix) was pushed afterwards; see the last line of this section for its commit and CI state.
+- **Live backend:** I cannot sign in to the live backend from here (no password). Evidence it deployed: the full Selenium suite ran against the live site at 92fcde6 (735 tests, 734 passed, 1 failed). That suite includes the reopen test (needs the new "who, when, why" line from the server) and the check-data test (needs the new wording), and both were among the passed. The one failure was a 320 px overflow on Home (fixed since).
+- **Items you must still do yourself:** (1) `FEROVIA_ADMIN_PASSWORD` + `python scripts/live_fixups.py --apply` (removes Check0908, fixes the impossible SCE-001 sample); (2) decide the questions at the end of this section.
+
+## What changed since the evening list
+| Area | What | Web | Phone |
+|---|---|---|---|
+| Gates | readings, lab samples, measured values refused by the server unless Running/Paused; forms shown disabled with the reason | yes | yes |
+| Reopen | confirmation + required reason (server 400 without, 403 without `batch.reopen`), stored with the activity entry, shown on the batch | yes | yes |
+| Frozen record | Completed/Downstream/Released say so, tab reads "Process record" | yes | yes |
+| Check data | names the two samples and values; button opens them highlighted in Process | yes | yes |
+| Organism filter | dropdown of existing organisms; empty result names the filters and offers Clear | yes | yes |
+| Profile | role once; no repeated Employee ID/Designation/Department; counters show a dash where the role cannot produce them; QC verified counter on the phone | yes | yes |
+| Home | "Signed in as <name>" with the role once, in the badge | yes | yes |
+| Desktop sidebar | logo, user, role badge, sign out, sync chip, theme toggle, version; empty top bar hidden | yes | not applicable (phone app has no desktop layout) |
+| Messages | server errors say what is wrong and what to do (403, 404, 5xx, offline, CSV row errors "Row 3: ph: ...") instead of `rows: [object Object]` | yes | yes |
+| Overflow | Home task cards and the batch name wrapped badly at 320/360 px (found in CI, not locally) | fixed | no overflow found |
+| Buttons | every button pressed as every role (see below) | yes | yes |
+| Edit sample | the phone's form title now says which sample ("Edit sample at 6 h"), like the web | yes | yes |
+| Disabled controls | disabled forms and the pager carry the reason as a tooltip | yes | n/a |
+
+## Button sweep (item 5)
+- **Web:** `tests/test_16_every_button.py` presses every visible button as Engineer, Operator, QC and Admin on 11 screens (Home, Batches, Alerts, Settings, completed/running/planned/downstream/released batch pages and tabs): about 1,250 presses in the first run. Each must produce something visible (page change, dialog, message, new content, a request, a scroll) or, if disabled, say why. Findings: the pager's disabled Prev/Next said nothing (now a tooltip), disabled sample/reading forms had the reason only beside them (now on the button too). The "Import CSV" buttons open the browser's file chooser, which cannot be observed, so they are not pressed.
+- **Phone:** `test/every_button_test.dart` does the same on a tall viewport: 4 roles x (4 pages + 3 batch tabs x 4 batch states) = 76 scenarios, no button without a visible effect. The jump bar (1 Upstream, 2 Readings, 3 Samples) legitimately changes nothing when the whole page is already on screen.
+- **Not pressed by the sweep** (they change data; each has its own test): lifecycle steps, release, abort/delete confirmations, sign out, reset password, deactivate, report download, acknowledging alerts, file pickers.
+- Buttons that open a form further down: the sample Edit button scrolls to the form and the title says which sample (both apps). Upstream/downstream editors open as dialogs with titles.
+
+## Test numbers (real runs, on the final code)
+- Backend: **585 passed**, 0 failed.
+- Flutter: `flutter analyze` clean, **266 passed**, 0 failed (includes 24 overflow cases and 76 button-sweep scenarios).
+- Selenium (Python, local, 4 workers): **1057 passed, 1 failed, 2 skipped** of 1060. The failure (`test_cleared_storage_requires_login`) timed out waiting for the login page once under load; it passes alone (3 of 3). I do not know the cause; it is not a blind retry, I left it visible.
+- Selenium login suite: **468 passed, 0 failed**.
+- Branch and `main` CI at 92fcde6: Security Review, login suite, load test, Android E2E and the live-site Selenium run all green except the live-site run's single 320 px overflow (fixed).
+
+## Stale-element failures (the three flaky tests): cause and fix
+The app draws a page, fetches its data, then draws it again. The test helpers found an element, then checked or clicked it; when the redraw landed in between, Selenium raised `StaleElementReferenceException`, and its wait does not treat that as "not ready yet". Fix in `selenium-tests/helpers.py`: the wait ignores a stale node and looks the element up again until the same deadline; `click` and `type_into` re-find the element if it goes stale between finding and using it, and still fail with the real error at the deadline. No blind retries were added. After the fix the three tests passed 3 of 3 in a full-file run with no reruns.
+
+## Still open / not done
+- **Messages (item 3) are only partly done:** the generic error mapping (offline, 403, 404, 5xx, rate limit, CSV rows) and the batch-list empty state are done in both apps. I did not review every individual empty-state sentence in every screen.
+- **Kotlin app:** not changed tonight (the Android E2E suite targets it and is green).
+- **Live data fixups** need your password (above). The live "flagged" batch gets the new check-data wording only after a seed (already happened at deploy for FERM-2026-003 as far as the live test shows).
+- **Item 10, dedicated Selenium account:** not done (needs a new Render variable and a GitHub secret).
+- `readings_sample.csv` imports only into a Running batch (new rule); a freshly imported DEMO-CSV batch is Planned.
+- A batch whose organism is not among the organism presets can only be found by search, not the new dropdown.
+
+## Decisions for you
+1. Should the Selenium suite get its own account (needs you to add a Render env var and a GitHub secret)?
+2. The sweep and overflow tests add about 3 minutes to the local Selenium run (9.4 min total with 4 workers). Keep them in the live "Web CI/CD" run, or run them only locally?
+
+---
+
 # Morning summary (demo day, 22 Dec 2026): what the overnight review did
 
 Written at the end of the night's work. Everything below comes from runs I actually did; where I could not check something I say so.

@@ -1,6 +1,6 @@
 import json, os, re, time
 import requests
-from selenium.common.exceptions import TimeoutException
+from selenium.common.exceptions import StaleElementReferenceException, TimeoutException
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
@@ -105,7 +105,9 @@ def by_tid(tid):
 
 
 def wait(driver, timeout=25):
-    return WebDriverWait(driver, timeout)
+    # The app draws a page, fetches its data and draws it again, so a node found a moment ago can be replaced before it is checked.
+    # That is not a failure yet: the wait looks the element up again until the deadline (and still fails at the deadline).
+    return WebDriverWait(driver, timeout, ignored_exceptions=(StaleElementReferenceException,))
 
 
 def find(driver, tid, timeout=25):
@@ -150,13 +152,29 @@ def text(driver):
     return driver.find_element(By.TAG_NAME, "body").text
 
 
+def _until_settled(driver, timeout, act):
+    """Run act() (find, then use, an element) and, if the page redrew in between, find it again: until the deadline, then fail with the real error."""
+    end = time.time() + timeout
+    while True:
+        try:
+            return act()
+        except StaleElementReferenceException:
+            if time.time() > end:
+                raise
+            time.sleep(0.2)
+
+
 def type_into(driver, tid, value):
-    el = find(driver, tid); el.clear(); el.send_keys(value); return el
+    def act():
+        el = find(driver, tid); el.clear(); el.send_keys(value); return el
+    return _until_settled(driver, 10, act)
 
 
 def click(driver, tid, timeout=25):
-    el = wait(driver, timeout).until(EC.element_to_be_clickable(by_tid(tid)))
-    driver.execute_script("arguments[0].scrollIntoView({block:'center'})", el); el.click(); return el
+    def act():
+        el = wait(driver, timeout).until(EC.element_to_be_clickable(by_tid(tid)))
+        driver.execute_script("arguments[0].scrollIntoView({block:'center'})", el); el.click(); return el
+    return _until_settled(driver, 10, act)
 
 
 def hash_now(driver):

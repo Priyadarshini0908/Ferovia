@@ -72,7 +72,8 @@ void main() {
       expect(byTag(tag), findsOneWidget, reason: tag);
     }
     expect(find.text('41.2'), findsOneWidget); // titre from analytics
-    expect(find.textContaining('Signed in as Tomas Weber · Engineer'), findsOneWidget);
+    expect(find.text('Signed in as Tomas Weber'), findsOneWidget);   // the role is said once, in the badge
+    expect(find.descendant(of: find.byKey(const Key('dashboard_role_badge')), matching: find.textContaining('Engineer', findRichText: true)), findsOneWidget);
     // the charts are further down: scroll to them like a user does
     for (final tag in ['dashboard_status_chart', 'dashboard_temp_chart', 'dashboard_ph_chart', 'dashboard_yield_chart']) {
       await t.scrollUntilVisible(byTag(tag), 300, scrollable: find.byType(Scrollable).first);
@@ -111,7 +112,8 @@ void main() {
     final be = FakeBackend()..user = userJson(role: 'admin', designation: '', permissions: ['batch.view', 'user.manage']);
     await _boot(t, be);
     await _signIn(t);
-    expect(find.textContaining('Signed in as Tomas Weber · Admin'), findsOneWidget);
+    expect(find.text('Signed in as Tomas Weber'), findsOneWidget);   // the role is said once, in the badge
+    expect(find.descendant(of: find.byKey(const Key('dashboard_role_badge')), matching: find.textContaining('Admin', findRichText: true)), findsOneWidget);
     await _close(t);
   });
 

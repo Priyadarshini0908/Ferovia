@@ -84,7 +84,8 @@ def test_designation_shown_on_profile(fresh, role):
 @pytest.mark.parametrize("role", ROLES)
 def test_signed_in_banner_names_designation(fresh, role):
     go(fresh, "dashboard", role); assert has(fresh, "dashboard_signed_in_text", 40)
-    wait(fresh, 40).until(lambda d: TITLE[role] in find(d, "dashboard_signed_in_text").text.lower())   # filled in after the profile loads
+    wait(fresh, 40).until(lambda d: TITLE[role] in find(d, "dashboard_role_badge").text.lower())   # the role is said once, in the badge; filled in after the profile loads
+    assert "·" not in find(fresh, "dashboard_signed_in_text").text and TITLE[role] not in find(fresh, "dashboard_signed_in_text").text.lower()
 
 
 def test_view_only_banner_for_an_account_that_can_only_view(fresh):

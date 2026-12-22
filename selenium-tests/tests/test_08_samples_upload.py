@@ -107,3 +107,14 @@ def test_photo_upload_button_is_gone_from_detail(fresh):
 def test_photo_upload_rejects_non_image_api():
     b = _api_create()
     r = api("POST", f"api/batches/{b['id']}/upload-photo/", "engineer", files={"photo": ("a.txt", b"not an image", "text/plain")}); assert r.status_code in (400, 404, 415)
+
+
+def test_csv_import_rejection_is_readable_and_says_what_to_do(fresh):
+    """A file with a bad row: which row, which field, nothing saved, what to do (not "rows: [object Object]")."""
+    p = os.path.join(tempfile.mkdtemp(), "badrow.csv")
+    open(p, "w").write("batch_code,name,organism\n" + PFX + "BADROW,,Saccharomyces cerevisiae\n")
+    go(fresh, "batches", "engineer"); assert has(fresh, "batches_import_csv_btn", 40)
+    fresh.find_element(By.CSS_SELECTOR, 'input[type=file]').send_keys(p)
+    assert has(fresh, "batches_message_text", 40)
+    msg = find(fresh, "batches_message_text").text
+    assert "Row 2" in msg and "Nothing was imported" in msg and "object Object" not in msg, msg

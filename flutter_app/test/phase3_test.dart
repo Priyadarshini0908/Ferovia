@@ -186,7 +186,7 @@ void main() {
       await t.tap(byTag('batch_detail_sample_0_edit_btn'));
       await t.pumpAndSettle();
       await scrollTo(t, 'batch_detail_sample_form_title_text');
-      expect(find.text('Edit sample'), findsWidgets);
+      expect(find.textContaining('Edit sample at'), findsWidgets);   // says which sample is being edited
       await scrollTo(t, 'batch_detail_sample_cancel_btn');
       await t.tap(byTag('batch_detail_sample_cancel_btn'));
       await t.pumpAndSettle();

@@ -63,9 +63,9 @@ class ApiClient {
     try {
       res = await http.Response.fromStream(await _http.send(req).timeout(const Duration(seconds: 60)));
     } on TimeoutException {
-      throw const ApiException('The server took too long to answer. Please try again.');
+      throw const ApiException('The server took too long to answer, so nothing was saved. Try again; the free server may be waking up (30-60 s).');
     } catch (e) {
-      throw const ApiException('Cannot reach the server. Check your internet connection.');
+      throw const ApiException('Cannot reach the server, so nothing was saved. Check your internet connection and try again.');
     }
     if (res.statusCode == 401 && auth && retry && session != null) {
       final failedToken = session.accessToken;
@@ -108,18 +108,34 @@ class ApiClient {
   }
 
   /// Readable text from an error reply: "detail", or the first field message.
+  static String _text(Object? v) {
+    if (v is List) return v.map(_text).join(' ');
+    if (v is Map) {
+      if (v['row'] != null) return 'Row ${v['row']}: ${_text(v['errors'])}';
+      return v.entries.map((e) => '${e.key}: ${_text(e.value)}').join('; ');
+    }
+    return '$v';
+  }
+
+  /// An error says what is wrong, which record it is about and what to do next. Server messages are kept; generic ones are completed.
   static String errorMessage(http.Response r, String fallback) {
     try {
       final j = jsonDecode(utf8.decode(r.bodyBytes));
       if (j is Map) {
         if (j['detail'] != null) return j['detail'].toString();
+        if (j['rows'] is List) return 'Nothing was imported or saved. Fix these rows in the file and upload it again. ${_text(j['rows'])}';
         for (final v in j.values) {
-          if (v is List && v.isNotEmpty) return v.first.toString();
+          if (v is List && v.isNotEmpty) return _text(v);
           if (v is String && v.isNotEmpty) return v;
         }
       }
     } catch (_) {}
-    return fallback;
+    final s = r.statusCode;
+    if (s == 403) return 'You do not have permission to do this. Ask an Admin to give your role the permission if you need it.';
+    if (s == 404) return 'This record was not found: it may have been deleted by someone else. Go back and refresh the list.';
+    if (s == 429) return 'Too many requests. Wait a minute, then try again.';
+    if (s >= 500) return 'The server had a problem (status $s) and did not finish; nothing was changed. Try again in a minute, and tell an Admin if it keeps happening.';
+    return '$fallback Check what you entered and try again.';
   }
 
   dynamic _json(http.Response r, String fallback) {
@@ -150,7 +166,7 @@ class ApiClient {
     try {
       res = await http.Response.fromStream(await _http.send(req).timeout(const Duration(seconds: 120)));
     } catch (_) {
-      throw const ApiException('Cannot reach the server. Check your internet connection.');
+      throw const ApiException('Cannot reach the server, so nothing was saved. Check your internet connection and try again.');
     }
     if (res.statusCode == 401 && retry && session != null && await _refresh(session.accessToken)) {
       return postFile(path, bytes, filename, field: field, fallback: fallback, retry: false);

@@ -64,7 +64,7 @@ function open() {
   check("weak password refused", await emp.until(() => emp.$("set_password_error_banner")));
   emp.set("set_password_new_input", NEW); emp.set("set_password_confirm_input", NEW);
   emp.$("set_password_new_input").form.dispatchEvent(new emp.w.Event("submit", { cancelable: true }));
-  check("dashboard after the change", await emp.until(() => emp.$("dashboard_signed_in_text") && /QC Analyst/.test(emp.$("dashboard_signed_in_text").textContent), 20000));
+  check("dashboard after the change", await emp.until(() => emp.$("dashboard_role_badge") && /QC ANALYST/.test(emp.$("dashboard_role_badge").textContent), 20000));
 
   // the Admin's list: deactivate, reactivate, reset
   const hdr = { "Content-Type": "application/json", Authorization: "Bearer " + adm.w.localStorage.getItem("fa") };

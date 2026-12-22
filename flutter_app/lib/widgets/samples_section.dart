@@ -41,6 +41,14 @@ class _SamplesSectionState extends State<SamplesSection> {
     setState(() => _editing = null);
   }
 
+  /// Says which sample is being edited (the same wording as the web app).
+  String _editTitle(BatchDetailController c) {
+    final m = c.samples.where((x) => x.id == _editing);
+    if (m.isEmpty) return 'Edit sample';
+    final t = m.first.timeH;
+    return 'Edit sample at ${t == t.roundToDouble() ? t.toStringAsFixed(0) : t.toString()} h';
+  }
+
   void _startEdit(Sample s) {
     String f(double? v) => v == null ? '' : (v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString());
     _vals['time_h']!.text = f(s.timeH);
@@ -153,10 +161,10 @@ class _SamplesSectionState extends State<SamplesSection> {
           key: _formKey,
           accent: _editing == null ? null : tealPrimary,
           tag: 'batch_detail_sample_form',
-          label: _editing == null ? 'Add a sample' : 'Edit sample',
+          label: _editing == null ? 'Add a sample' : _editTitle(c),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             tagged('batch_detail_sample_form_title_text',
-                Text(_editing == null ? 'Add a sample' : 'Edit sample', style: Theme.of(context).textTheme.titleMedium)),
+                Text(_editing == null ? 'Add a sample' : _editTitle(c), style: Theme.of(context).textTheme.titleMedium)),
             if (_editing != null) ...[
               const SizedBox(height: 4),
               tagged('batch_detail_sample_editing_text',
