@@ -1,7 +1,7 @@
 name: Web CI/CD (Selenium on live Pages)
 
 # Stages: checkout -> install -> build web -> static analysis -> deploy check (web-pages workflow publishes to GitHub Pages)
-#         -> wait + verify live URL -> Selenium (headless Chrome, 4 parallel workers, retry once) against the LIVE URL -> reports.
+#         -> wait + verify live URL -> Selenium (headless Chrome, 4 parallel workers, retry once) against the LIVE URL (test_15/test_16 sweeps run in ui-sweeps.yml) -> reports.
 # Fails only if the deployment cannot be verified or more than 5 % of the critical tests fail.
 on:
   push:
@@ -101,7 +101,7 @@ jobs:
         id: sel
         working-directory: selenium-tests
         continue-on-error: true
-        run: python -m pytest -n 4 --reruns 1 --reruns-delay 3 -p no:cacheprovider
+        run: python -m pytest -n 4 --reruns 1 --reruns-delay 3 -p no:cacheprovider --ignore=tests/test_15_overflow_all_screens.py --ignore=tests/test_16_every_button.py  # the two long sweeps run in ui-sweeps.yml on a local backend
       - name: Build reports (Excel, HTML, JSON, summary, dashboard)
         id: rep
         if: always()
