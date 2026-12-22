@@ -106,7 +106,7 @@ def test_operator_records_readings_manually_and_from_csv():
 @pytest.mark.parametrize("kind,records", [("engineer", 0), ("admin", 1)])
 def test_batch_csv_import_records_measurements_only_for_those_allowed(kind, records):
     body = (b"batch_code,name,organism,status,volume_liters,target_temperature,current_temperature,target_ph,current_ph,"
-            b"dissolved_oxygen,substrate_concentration,biomass_concentration,product_yield\nRM-CSV,n,x,planned,5,30,30,5,5,40,20,1,3\n")
+            b"dissolved_oxygen,substrate_concentration,biomass_concentration,product_yield\nRM-CSV,n,x,completed,5,30,30,5,5,40,20,1,3\n")
     r = _client(kind).post(reverse("batch-import-csv"), {"file": SimpleUploadedFile("b.csv", body, content_type="text/csv")}, format="multipart")
     assert r.status_code == 201, r.data
     batch = Batch.objects.get(batch_code="RM-CSV")

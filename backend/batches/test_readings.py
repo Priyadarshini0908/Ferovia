@@ -41,8 +41,9 @@ def viewer(db):
     return _client("viewer@read.test", "plain")
 
 
-def mk_batch(code="B1", organism="Saccharomyces cerevisiae", golden=False, tt=30.0, tp=5.0):
-    return Batch.objects.create(batch_code=code, name=code, organism=organism, target_temperature=tt, target_ph=tp, is_golden=golden)
+def mk_batch(code="B1", organism="Saccharomyces cerevisiae", golden=False, tt=30.0, tp=5.0, status="active"):
+    """A RUNNING batch by default: readings and lab samples can only be added while a batch runs (see test_run_data_gates.py)."""
+    return Batch.objects.create(batch_code=code, name=code, organism=organism, target_temperature=tt, target_ph=tp, is_golden=golden, status=status)
 
 
 def mk_readings(batch, rows):
@@ -188,7 +189,8 @@ def test_samples_csv_import(admin):
 
 @pytest.mark.django_db
 def test_batch_csv_import_writes_first_reading_and_sample(admin):
-    csv = "batch_code,name,organism,current_temperature,current_ph,dissolved_oxygen,substrate_concentration,product_yield,volume_liters\nIMP-1,Imported,E. coli,36.5,6.9,40,22,3.5,300\n"
+    """Imported FINISHED history (status completed) carries its first reading and sample; a planned import records nothing (see below)."""
+    csv = "batch_code,name,organism,status,current_temperature,current_ph,dissolved_oxygen,substrate_concentration,product_yield,volume_liters\nIMP-1,Imported,E. coli,completed,36.5,6.9,40,22,3.5,300\n"
     r = admin.post("/api/batches/import-csv/", {"file": SimpleUploadedFile("b.csv", csv.encode(), content_type="text/csv")}, format="multipart")
     assert r.status_code == 201
     rd = Reading.objects.get(batch__batch_code="IMP-1")
@@ -196,6 +198,14 @@ def test_batch_csv_import_writes_first_reading_and_sample(admin):
     assert (rd.temperature_c, rd.ph, rd.do_pct, rd.source) == (36.5, 6.9, 40.0, "csv")
     assert (sm.substrate_g_l, sm.product_g_l) == (22.0, 3.5)
     assert Batch.objects.get(batch_code="IMP-1").product_yield == 3.5
+
+
+@pytest.mark.django_db
+def test_importing_a_planned_batch_records_no_reading_or_sample(admin):
+    csv = "batch_code,name,organism,current_temperature,current_ph,dissolved_oxygen,substrate_concentration,product_yield,volume_liters\nIMP-2,Planned,E. coli,36.5,6.9,40,22,3.5,300\n"
+    assert admin.post("/api/batches/import-csv/", {"file": SimpleUploadedFile("b.csv", csv.encode(), content_type="text/csv")}, format="multipart").status_code == 201
+    b = Batch.objects.get(batch_code="IMP-2")
+    assert b.status == "planned" and not b.online_readings.exists() and not b.samples.exists() and b.product_yield == 0
 
 
 @pytest.mark.django_db

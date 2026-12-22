@@ -167,7 +167,7 @@ def test_level_never_downgrades_inside_one_episode():
 @pytest.mark.django_db
 def test_api_evaluate_batch_and_auto_run_on_new_readings():
     op, viewer = _client("allround"), _client("qc")
-    b = mk("API1")
+    b = mk("API1"); b.status = "active"; b.save()                          # readings exist only while a batch runs
     r = op.post(f"/api/batches/{b.id}/readings/", [{"time_h": 0, "temperature_c": 33, "ph": 5.5, "do_pct": 60}], format="json")
     assert r.status_code == 201
     assert open_alerts(b, "temperature").count() == 1                      # evaluated automatically when the reading was stored
@@ -181,7 +181,7 @@ def test_api_evaluate_batch_and_auto_run_on_new_readings():
     assert viewer.get("/api/alerts/?state=bogus").status_code == 400
     # advisory only: the batch itself is untouched by the evaluation
     b.refresh_from_db()
-    assert b.status == "planned" and b.target_temperature == 30.0
+    assert b.status == "active" and b.target_temperature == 30.0
 
 
 # ---------------- phase detection ----------------

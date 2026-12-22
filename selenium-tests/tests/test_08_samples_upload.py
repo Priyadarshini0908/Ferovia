@@ -3,11 +3,11 @@ import os, tempfile, time, uuid
 import pytest
 from helpers import *
 from selenium.webdriver.common.by import By
-from test_07_batch_crud_forms import PFX, _api_create, clean_after  # noqa: F401 (shared cleanup fixture)
+from test_07_batch_crud_forms import PFX, _api_create, _running_batch, clean_after  # noqa: F401 (shared cleanup fixture)
 
 
 def _open_detail(d, role="qc", tab="process"):
-    b = _api_create(); go(d, f"batches/{b['id']}", role); assert has(d, "batch_detail_code_text", 40)
+    b = _running_batch(); go(d, f"batches/{b['id']}", role); assert has(d, "batch_detail_code_text", 40)
     if tab and has(d, f"batch_tab_{tab}", 10): click(d, f"batch_tab_{tab}")
     return b
 
@@ -56,7 +56,7 @@ def test_operator_has_no_sample_form(fresh):
 
 
 def test_samples_api_roundtrip_and_kpi_units():
-    b = _api_create()
+    b = _running_batch()
     for t, x, s, p in [(0, 0.2, 20, 0), (6, 1.0, 14, 0.5), (12, 3.0, 6, 3.0), (24, 4.0, 1, 7)]:
         assert api("POST", f"api/batches/{b['id']}/samples/", "qc", json={"time_h": t, "biomass_g_l": x, "substrate_g_l": s, "product_g_l": p}).status_code == 201
     k = api("GET", f"api/batches/{b['id']}/kpis/", "qc").json()
@@ -64,12 +64,13 @@ def test_samples_api_roundtrip_and_kpi_units():
 
 
 def test_sample_detail_phase_label_shown(fresh):
-    # a planned batch has no growth phase yet, so the line is blank even when samples exist; a running batch shows its phase
-    b = _api_create()
+    # a planned batch has no growth phase (and cannot have samples: it has not started); a running batch with samples shows its phase
+    planned = _api_create()
+    go(fresh, f"batches/{planned['id']}", "operator"); assert has(fresh, "batch_detail_code_text", 40)
+    assert absent(fresh, "batch_detail_phase_text", 2)
+    b = _running_batch()
     for t, x in [(0, 0.2), (4, 0.5), (8, 1.4), (12, 3.5)]: api("POST", f"api/batches/{b['id']}/samples/", "qc", json={"time_h": t, "biomass_g_l": x})
     go(fresh, f"batches/{b['id']}", "operator"); assert has(fresh, "batch_detail_code_text", 40)
-    assert absent(fresh, "batch_detail_phase_text", 2)
-    go(fresh, "batches/1", "operator"); assert has(fresh, "batch_detail_code_text", 40)
     assert has(fresh, "batch_detail_phase_text", 20)       # the phase is part of the Overview header card
 
 

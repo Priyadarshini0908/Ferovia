@@ -99,6 +99,7 @@ class _SamplesSectionState extends State<SamplesSection> {
     final canDelete = RolePolicy.canDeleteSamples(p, widget.status);
     final canVerify = RolePolicy.canVerifySamples(p);
     final canReject = RolePolicy.canRejectSamples(p, widget.status);
+    final runNote = RolePolicy.notStarted(widget.status) ? RolePolicy.runNote(widget.status, 'lab samples') : null;   // not started: form shown disabled
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const SectionTitle('Samples (offline measurements)', 'batch_detail_samples_title_text'),
       if (c.samples.isEmpty)
@@ -136,7 +137,7 @@ class _SamplesSectionState extends State<SamplesSection> {
           ],
         ),
       ],
-      if (canChange) ...[
+      if (canChange && !RolePolicy.isAborted(widget.status)) ...[
         const SizedBox(height: 12),
         AppCard(
           key: _formKey,
@@ -152,7 +153,10 @@ class _SamplesSectionState extends State<SamplesSection> {
                   Text('Editing the sample at t = ${c.samples.where((x) => x.id == _editing).map((x) => x.timeH.toStringAsFixed(1)).firstOrNull ?? '?'} h',
                       style: const TextStyle(fontSize: 12, color: tealPrimary))),
             ],
+            if (runNote != null) ...[const SizedBox(height: 6), LegendText(runNote, tag: 'batch_detail_sample_not_started_text')],
             const SizedBox(height: 10),
+            // not started: the inputs and the button are shown but cannot be used
+            IgnorePointer(ignoring: runNote != null, child: Opacity(opacity: runNote != null ? 0.55 : 1, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (c.sampleError != null) ...[ErrorBanner(c.sampleError!, tag: 'batch_detail_sample_error_banner'), const SizedBox(height: 10)],
             for (final f in sampleFields) ...[
               FeroviaTextField(
@@ -176,12 +180,14 @@ class _SamplesSectionState extends State<SamplesSection> {
               const SizedBox(height: 8),
               SecondaryButton(text: 'Cancel edit', tag: 'batch_detail_sample_cancel_btn', onPressed: _clear),
             ],
+            ]))),
           ]),
         ),
       ] else if (p.contains(RolePolicy.sampleManage))
         Padding(
           padding: const EdgeInsets.only(top: 6),
-          child: LegendText('This batch is ${widget.status}: samples are locked.', tag: 'batch_detail_samples_locked_text'),
+          child: LegendText(RolePolicy.isAborted(widget.status) ? RolePolicy.runNote(widget.status, 'lab samples')! : 'This batch is ${widget.status}: samples are locked.',
+              tag: 'batch_detail_samples_locked_text'),
         ),
     ]);
   }

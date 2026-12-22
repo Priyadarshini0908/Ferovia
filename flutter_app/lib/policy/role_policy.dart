@@ -80,6 +80,13 @@ class RolePolicy {
   static bool canComplete(Set<String> p, String status) => p.contains(batchComplete) && (_is(status, 'active') || _is(status, 'paused'));
   static bool canReopen(Set<String> p, String status) => p.contains(batchReopen) && (_is(status, 'completed') || _is(status, 'downstream'));
   static bool canAddReadings(Set<String> p, String status) => p.contains(readingAdd) && !isLocked(status);
+  /// Readings and lab samples exist only while the culture is in the fermenter. The server refuses them in every other state.
+  static bool notStarted(String status) => _is(status, 'planned') || _is(status, 'prepared');
+  static bool isAborted(String status) => _is(status, 'aborted');
+  /// The line shown instead of (or above) a data form that cannot be used now; null when the batch is running.
+  static String? runNote(String status, String what) => notStarted(status)
+      ? 'This batch has not started yet: $what can only be recorded once it is Running.'
+      : isAborted(status) ? 'The batch was aborted: $what can no longer be added.' : null;
   static bool canPrepare(Set<String> p, String status) => p.contains(batchOperate) && _is(status, 'planned');
   static bool canStart(Set<String> p, String status) =>
       p.contains(batchOperate) && (_is(status, 'planned') || _is(status, 'prepared') || _is(status, 'paused'));
@@ -103,9 +110,10 @@ class RolePolicy {
   static bool canVerifySamples(Set<String> p) => p.contains(qcVerify);
 
   /// Batch form inputs that are measurements: on an existing batch only who records them may change them.
-  static Set<String> lockedFields(Set<String> p) => {
-        if (!p.contains(readingAdd)) ...{'current_temp', 'current_ph', 'do'},
-        if (!p.contains(sampleManage)) ...{'substrate', 'biomass'},
+  /// A batch that has not started has nothing measured yet: nobody may type measurements in (the server refuses it too).
+  static Set<String> lockedFields(Set<String> p, [String status = '']) => {
+        if (!p.contains(readingAdd) || notStarted(status)) ...{'current_temp', 'current_ph', 'do'},
+        if (!p.contains(sampleManage) || notStarted(status)) ...{'substrate', 'biomass'},
       };
 
   /// Form status choices. The server only lets a batch be CREATED as Planned (or as finished history), and every later step goes

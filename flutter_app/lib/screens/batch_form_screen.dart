@@ -76,7 +76,7 @@ class _FormBodyState extends State<_FormBody> {
   Future<void> _save() async {
     final perms = context.read<AuthController>().permissions;
     final ctrl = context.read<BatchFormController>();
-    final locked = _isEdit ? RolePolicy.lockedFields(perms) : <String>{};
+    final locked = _isEdit ? RolePolicy.lockedFields(perms, widget.batch!.status) : <String>{};
     final check = validateBatchForm(
       code: _code.text,
       name: _name.text,
@@ -110,7 +110,7 @@ class _FormBodyState extends State<_FormBody> {
   Widget build(BuildContext context) {
     final ctrl = context.watch<BatchFormController>();
     final perms = context.watch<AuthController>().permissions;
-    final locked = _isEdit ? RolePolicy.lockedFields(perms) : <String>{};
+    final locked = _isEdit ? RolePolicy.lockedFields(perms, widget.batch!.status) : <String>{};
     final statuses = RolePolicy.formStatuses(batchStatuses, perms, _isEdit ? widget.batch!.status : '');
     final orgNames = ctrl.organisms.map((o) => o.name).toList();
     final fx = context.fx;

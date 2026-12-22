@@ -48,6 +48,47 @@ def test_a_planned_batch_shows_setpoints_not_current_values(fresh):
     assert "Not started" not in find(fresh, "batch_detail_temp_text").text and "°C" in find(fresh, "batch_detail_temp_text").text
 
 
+def _enabled(d, tid, timeout=15):
+    """Is the control enabled? Re-reads it while the page is still redrawing (a stale node is not an answer)."""
+    import time as _t
+    from selenium.common.exceptions import StaleElementReferenceException
+    end = _t.time() + timeout
+    while True:
+        try:
+            return d.find_element(*by_tid(tid)).is_enabled()
+        except StaleElementReferenceException:
+            if _t.time() > end:
+                raise
+            _t.sleep(0.3)
+
+
+def test_readings_and_samples_forms_are_disabled_before_the_start_with_the_reason(fresh):
+    b = _api_create()                                    # Planned
+    _open(fresh, b["id"], "operator", "process")
+    note = find(fresh, "batch_detail_reading_not_started_text").text
+    assert "has not started yet" in note and "readings" in note and "Running" in note
+    for tid in ("batch_detail_reading_time_h_input", "batch_detail_reading_temperature_c_input", "batch_detail_reading_ph_input", "batch_detail_reading_do_pct_input",
+                "batch_detail_reading_add_btn", "batch_detail_reading_import_btn"):
+        find(fresh, tid); assert not _enabled(fresh, tid), tid
+    # the server refuses the same thing, whatever the page shows
+    r = api("POST", f"api/batches/{b['id']}/readings/", "operator", json={"time_h": 1, "temperature_c": 30, "ph": 5, "do_pct": 40})
+    assert r.status_code == 400 and "has not started yet" in r.text
+    _open(fresh, b["id"], "qc", "process")
+    assert "lab samples" in find(fresh, "batch_detail_sample_not_started_text").text
+    find(fresh, "batch_detail_sample_add_btn"); assert not _enabled(fresh, "batch_detail_sample_add_btn") and not _enabled(fresh, "batch_detail_sample_time_h_input")
+    assert api("POST", f"api/batches/{b['id']}/samples/", "qc", json={"time_h": 1, "biomass_g_l": 1}).status_code == 400
+    start_batch(b["id"])                                 # running: usable, and no "not started" line
+    _open(fresh, b["id"], "operator", "process")
+    find(fresh, "batch_detail_reading_add_btn"); assert _enabled(fresh, "batch_detail_reading_add_btn") and absent(fresh, "batch_detail_reading_not_started_text", 0.5)
+
+
+def test_an_aborted_batch_has_no_reading_form(fresh):
+    b = _api_create()
+    _patch(b["id"], "operator", "aborted")
+    _open(fresh, b["id"], "operator", "process")
+    assert "aborted" in find(fresh, "batch_detail_reading_not_started_text").text and absent(fresh, "batch_detail_reading_form", 0.5)
+
+
 def test_overview_shows_the_stepper_at_the_current_step(fresh):
     b = _api_create()
     _open(fresh, b["id"], "operator")

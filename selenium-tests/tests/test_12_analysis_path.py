@@ -3,14 +3,14 @@ Path: Home > Batches > open a batch > Analysis. These tests walk that path and R
 import pytest
 from helpers import *
 from selenium.webdriver.common.by import By
-from test_07_batch_crud_forms import PFX, _api_create, clean_after  # noqa: F401 (shared cleanup fixture)
+from test_07_batch_crud_forms import PFX, _api_create, _running_batch, clean_after  # noqa: F401 (shared cleanup fixture)
 
 CAN_ANALYSE = ["admin", "engineer"]
 SAMPLES = [(0, 0.2, 20, 0), (6, 1.0, 14, 0.5), (12, 3.0, 6, 3.0), (24, 4.0, 1, 7)]
 
 
 def _batch_with_samples():
-    b = _api_create()
+    b = _running_batch()
     for t, x, s, p in SAMPLES:
         assert api("POST", f"api/batches/{b['id']}/samples/", "qc", json={"time_h": t, "biomass_g_l": x, "substrate_g_l": s, "product_g_l": p}).status_code == 201
     return b

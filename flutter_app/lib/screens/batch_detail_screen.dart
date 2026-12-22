@@ -227,7 +227,11 @@ class _DetailBodyState extends State<_DetailBody> {
 
   List<Widget> _readings(BatchDetailController c, Batch b, Set<String> perms) => [
         _Charts(readings: c.readings),
-        if (RolePolicy.canAddReadings(perms, b.status)) _ReadingForm(vals: _vals, onAdd: _addReading, onImport: _importCsv, ctrl: c),
+        if (RolePolicy.canAddReadings(perms, b.status))
+          if (RolePolicy.isAborted(b.status))
+            Padding(padding: const EdgeInsets.only(top: 14), child: LegendText(RolePolicy.runNote(b.status, 'readings')!, tag: 'batch_detail_reading_not_started_text'))
+          else
+            _ReadingForm(vals: _vals, onAdd: _addReading, onImport: _importCsv, ctrl: c, note: RolePolicy.runNote(b.status, 'readings')),
       ];
 
   /// Process tab: upstream preparation, then the readings of the run, then the lab samples.
@@ -465,7 +469,8 @@ class _ReadingForm extends StatelessWidget {
   final Map<String, TextEditingController> vals;
   final VoidCallback onAdd, onImport;
   final BatchDetailController ctrl;
-  const _ReadingForm({required this.vals, required this.onAdd, required this.onImport, required this.ctrl});
+  final String? note;   // set (batch not started): the form is shown disabled, with this line
+  const _ReadingForm({required this.vals, required this.onAdd, required this.onImport, required this.ctrl, this.note});
 
   @override
   Widget build(BuildContext context) {
@@ -477,6 +482,9 @@ class _ReadingForm extends StatelessWidget {
         label: 'Add a reading',
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('Add a reading', style: Theme.of(context).textTheme.titleMedium),
+          if (note != null) ...[const SizedBox(height: 6), LegendText(note!, tag: 'batch_detail_reading_not_started_text')],
+          // not started: the inputs and buttons are shown but cannot be used
+          IgnorePointer(ignoring: note != null, child: Opacity(opacity: note != null ? 0.55 : 1, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const SizedBox(height: 10),
           if (ctrl.readingError != null) ...[ErrorBanner(ctrl.readingError!, tag: 'batch_detail_reading_error_banner'), const SizedBox(height: 10)],
           for (final e in labels.entries) ...[
@@ -493,6 +501,7 @@ class _ReadingForm extends StatelessWidget {
           SecondaryButton(text: 'Import CSV', tag: 'batch_detail_reading_import_btn', icon: Icons.upload_file, onPressed: ctrl.busy ? null : onImport),
           const SizedBox(height: 6),
           const LegendText('CSV columns: time_h, temperature_c, ph, do_pct (all rows are checked first; one bad row rejects the file).', tag: 'batch_detail_reading_csv_hint'),
+          ]))),
         ]),
       ),
     );

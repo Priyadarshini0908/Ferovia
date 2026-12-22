@@ -36,6 +36,13 @@ def _api_create(role="engineer", **kw):
     return r.json()
 
 
+def _running_batch(role="engineer", **kw):
+    """A batch that has been started the proper way (upstream checklist, then Running): readings and lab samples can only be added to a running batch."""
+    b = _api_create(role, **kw)
+    start_batch(b["id"])
+    return b
+
+
 @pytest.mark.critical
 @pytest.mark.parametrize("role", ["admin", "engineer"])
 def test_create_batch_via_ui(fresh, role):

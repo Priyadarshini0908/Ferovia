@@ -123,6 +123,6 @@ def test_viewer_cannot_edit_or_delete_and_anonymous_is_401(api_client, users, ba
 
 def test_sample_of_another_batch_is_404(api_client, users, batch):  # noqa: F811
     api_client.force_authenticate(users["operator"])
-    other = Batch.objects.create(batch_code="SE-2", name="o", organism="x", created_by=users["operator"])
+    other = Batch.objects.create(batch_code="SE-2", name="o", organism="x", status=BatchStatus.ACTIVE, created_by=users["operator"])
     s = _add(api_client, other, time_h=1, biomass_g_l=1)
     assert api_client.delete(reverse("batch-sample-detail", args=[batch.id, s["id"]])).status_code == 404

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:ferovia_flutter/policy/role_policy.dart';
 import 'package:ferovia_flutter/screens/batch/stepper_card.dart';
 import 'package:ferovia_flutter/state/samples_logic.dart';
 import 'package:ferovia_flutter/theme.dart';
@@ -7,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'brand_test.dart' show engineerPerms;
+import 'phase2_test.dart' show openTab;
 import 'phase3_test.dart' show boot, byTag, close, scrollTo, openFirstBatch;
 import 'test_helpers.dart';
 
@@ -153,5 +155,51 @@ void main() {
       expect(find.text('Not started'), findsNothing);
       await close(t);
     });
+  });
+  group('readings and samples: shown disabled with a reason before the start, gone after an abort', () {
+    final operator = [...engineerPerms, 'reading.add', 'sample.manage'];
+    for (final st in ['planned', 'prepared']) {
+      testWidgets('$st: the reading and sample forms say the batch has not started and cannot be used', (t) async {
+        await boot(t, FakeBackend()..batch1Status = st, perms: operator);
+        await openFirstBatch(t);
+        await openTab(t, 'batch_tab_process');
+        await scrollTo(t, 'batch_detail_reading_not_started_text');
+        expect(find.textContaining('has not started yet: readings can only be recorded once it is Running'), findsOneWidget);
+        expect(t.widget<IgnorePointer>(find.ancestor(of: byTag('batch_detail_reading_add_btn'), matching: find.byType(IgnorePointer)).first).ignoring, isTrue);
+        await scrollTo(t, 'batch_detail_sample_not_started_text');
+        expect(find.textContaining('has not started yet: lab samples can only be recorded once it is Running'), findsOneWidget);
+        expect(t.widget<IgnorePointer>(find.ancestor(of: byTag('batch_detail_sample_add_btn'), matching: find.byType(IgnorePointer)).first).ignoring, isTrue);
+        await close(t);
+      });
+    }
+
+    testWidgets('a running batch: both forms are usable and carry no "not started" line', (t) async {
+      await boot(t, FakeBackend()..batch1Status = 'active', perms: operator);
+      await openFirstBatch(t);
+      await openTab(t, 'batch_tab_process');
+      await scrollTo(t, 'batch_detail_reading_add_btn');
+      expect(byTag('batch_detail_reading_not_started_text'), findsNothing);
+      expect(byTag('batch_detail_sample_not_started_text'), findsNothing);
+      expect(t.widget<IgnorePointer>(find.ancestor(of: byTag('batch_detail_reading_add_btn'), matching: find.byType(IgnorePointer)).first).ignoring, isFalse);
+      await close(t);
+    });
+
+    testWidgets('an aborted batch: no reading form, no sample form, only the reason', (t) async {
+      await boot(t, FakeBackend()..batch1Status = 'aborted', perms: operator);
+      await openFirstBatch(t);
+      await openTab(t, 'batch_tab_process');
+      await scrollTo(t, 'batch_detail_reading_not_started_text');
+      expect(find.textContaining('The batch was aborted: readings can no longer be added'), findsOneWidget);
+      expect(byTag('batch_detail_reading_form'), findsNothing);
+      expect(byTag('batch_detail_sample_form'), findsNothing);
+      await close(t);
+    });
+  });
+
+  test('the batch form locks the measured fields of a batch that has not started', () {
+    final p = {...engineerPerms, 'reading.add', 'sample.manage'}.toSet();
+    expect(RolePolicy.lockedFields(p, 'active'), isEmpty);
+    expect(RolePolicy.lockedFields(p, 'planned'), {'current_temp', 'current_ph', 'do', 'substrate', 'biomass'});
+    expect(RolePolicy.lockedFields(p, 'prepared'), {'current_temp', 'current_ph', 'do', 'substrate', 'biomass'});
   });
 }

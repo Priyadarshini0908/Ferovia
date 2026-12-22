@@ -20,7 +20,7 @@ from rest_framework.views import APIView
 from core.permissions import check_code, has_code, requires
 
 from . import lifecycle, science
-from .models import Batch, BatchStatus, Organism, Reading, ReadingSource, Sample
+from .models import LOCKED_STATUSES, Batch, BatchStatus, Organism, Reading, ReadingSource, Sample
 from .serializers import (
     BatchSerializer, OrganismSerializer, ReadingSerializer, SampleSerializer,
 )
@@ -145,6 +145,9 @@ class BatchViewSet(viewsets.ModelViewSet):
             check_code(self.request.user, "sample.manage")
         if changed - MEASURED_BY_READING - MEASURED_BY_SAMPLE:
             check_code(self.request.user, "batch.edit_setpoints")
+        if changed & (MEASURED_BY_READING | MEASURED_BY_SAMPLE) and batch.status in (BatchStatus.PLANNED, BatchStatus.PREPARED):
+            raise ValidationError({"detail": "This batch has not started yet: measured values (current temperature, pH, DO, substrate, biomass) "
+                                             "can only change once it is Running. Edit the setpoints instead."})
         serializer.save()
         if new != old and new == BatchStatus.RELEASED:      # the QC sign-off that releases the batch is recorded with name and time
             who = self.request.user
@@ -260,11 +263,15 @@ class BatchCsvImportView(APIView):
                 if serializer.is_valid():
                     batch = serializer.save(created_by=request.user)
                     records_samples = has_code(request.user, "sample.manage")
-                    if records_samples:
+                    finished = batch.status in (BatchStatus.COMPLETED, BatchStatus.ABORTED)
+                    if records_samples and finished:
                         batch.product_yield = imported_product
                         batch.save(update_fields=["product_yield"])
                     created_batches.append(batch)
-                    # the row's current values become the first reading / sample only for someone allowed to record those
+                    # Imported FINISHED history (Completed / Aborted) carries its first reading and sample. A Planned batch has not started:
+                    # nothing was measured, so nothing is recorded (the row's values are just its starting state).
+                    if not finished:
+                        continue
                     if has_code(request.user, "reading.add"):
                         Reading.objects.create(
                             batch=batch, time_h=0.0, temperature_c=batch.current_temperature, ph=batch.current_ph,
@@ -331,6 +338,24 @@ def _require_open_batch(batch: Batch) -> None:
         raise ValidationError({"detail": SAMPLES_LOCKED_MESSAGE})
 
 
+NOT_STARTED_MESSAGE = "This batch has not started yet: {what} can only be recorded while it is Running (or Paused). Start the batch first."
+RUN_OVER_MESSAGE = {"completed": "The run is over: {what} are locked. Reopen the batch to change them.",
+                    "downstream": "The run is over: {what} are locked. Reopen the batch to change them.",
+                    "released": "The batch is released: {what} are final.",
+                    "aborted": "The batch was aborted: {what} can no longer be added."}
+
+
+def _require_running(batch: Batch, what: str) -> None:
+    """New readings and lab samples exist only while the culture is in the fermenter: Running or Paused.
+    Before the start there is nothing to measure; after the end the data is locked. Enforced here, whatever the client shows."""
+    if batch.status in (BatchStatus.PLANNED, BatchStatus.PREPARED):
+        raise ValidationError({"detail": NOT_STARTED_MESSAGE.format(what=what)})
+    if batch.status in RUN_OVER_MESSAGE:
+        if what == "lab samples" and batch.status in LOCKED_STATUSES:
+            raise ValidationError({"detail": SAMPLES_LOCKED_MESSAGE})
+        raise ValidationError({"detail": RUN_OVER_MESSAGE[batch.status].format(what=what)})
+
+
 def _after_sample_change(batch: Batch) -> None:
     """Phase and the card values follow the samples (open batches only; completed ones are locked)."""
     batch.refresh_current()
@@ -358,8 +383,7 @@ class _SeriesView(APIView):
 
     def post(self, request, pk: int):
         batch = get_object_or_404(Batch, pk=pk)
-        if self.related == "samples":
-            _require_open_batch(batch)
+        _require_running(batch, "lab samples" if self.related == "samples" else "readings")
         many = isinstance(request.data, list)
         if many and len(request.data) > MAX_BULK_READINGS:
             raise ValidationError({"detail": f"At most {MAX_BULK_READINGS} rows per request."})
@@ -456,8 +480,7 @@ class _SeriesCsvView(APIView):
 
     def post(self, request, pk: int):
         batch = get_object_or_404(Batch, pk=pk)
-        if self.model is Sample:
-            _require_open_batch(batch)
+        _require_running(batch, "lab samples" if self.model is Sample else "readings")
         rows = parse_and_validate_csv(request.FILES.get("file"), required_cols=self.required, max_rows=MAX_BULK_READINGS)
         errors, objs = [], []
         for idx, row in enumerate(rows, start=2):

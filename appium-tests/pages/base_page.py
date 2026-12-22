@@ -137,7 +137,7 @@ class BasePage:
             return True
         if not self._scrollable():
             return False
-        for direction, limit in (("down", 12), ("up", 18)):
+        for direction, limit in (("down", 24), ("up", 30)):   # a long batch page (13 sample rows) needs more than 12 swipes to reach its last button
             for _ in range(limit):
                 before = self._layout()
                 self._swipe(direction)
