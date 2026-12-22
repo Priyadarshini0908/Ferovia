@@ -78,7 +78,7 @@ Written at the end of the night's work. Everything below comes from runs I actua
 ### Demo data: six batches, one per lifecycle stage
 | Stage | Batch | Name | Organism |
 |---|---|---|---|
-| Planned | FERM-2026-005 | Monoclonal Antibody Pre-Culture | Pichia pastoris |
+| Planned | FERM-2026-005 | Recombinant Protein Pre-Culture | Pichia pastoris |
 | Prepared | FERM-2026-008 | Yeast Seed Train, Stage 2 | Saccharomyces cerevisiae |
 | Running | FERM-2026-001 | Ethanol Pilot Run A | Saccharomyces cerevisiae |
 | Completed | FERM-2026-003 | Citric Acid Bioreactor 03 | Aspergillus niger |

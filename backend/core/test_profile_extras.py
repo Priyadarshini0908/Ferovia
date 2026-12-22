@@ -234,3 +234,63 @@ def test_the_existing_permission_codes_are_unchanged_by_the_new_endpoints():
     plain = _user("plain")
     assert plain.permission_codes == ["batch.view"]
     assert _client(plain).get(reverse("auth-profile")).data["permissions"] == ["batch.view"]
+
+
+# ---- test data never shows up in what a person sees about themselves (core/test_data.py) ----
+
+def _log(user, action, text):
+    return ActivityLog.objects.create(user=user, action=action, text=text)
+
+
+@pytest.mark.django_db
+def test_recent_activity_and_counters_leave_out_test_and_reference_batches():
+    u = _user("operator")
+    for code in ("FERM-2026-001", "SELTEST-gw3-25edba57", "SEL-RBAC-ab12cd34", "GOLD-SCE-A"):
+        Batch.objects.create(batch_code=code, name="n", organism="Yeast", created_by=u, is_golden=code.startswith("GOLD"))
+    _log(u, "sample_added", "Added a sample to FERM-2026-001")
+    _log(u, "sample_added", "Added a sample to SELTEST-gw3-25edba57")
+    _log(u, "downstream_recorded", "Recorded a downstream step for SELTEST-gw3-3eaf15f4")
+    _log(u, "report_generated", "Generated the report of SEL-RBAC-ab12cd34")
+    _log(u, "batch_updated", "Updated batch FERM-2026-001")
+    c = _client(u)
+    texts = [r["text"] for r in c.get("/api/auth/activity/?limit=50").json()["results"]]
+    assert texts == ["Updated batch FERM-2026-001", "Added a sample to FERM-2026-001"]
+    st = c.get("/api/auth/stats/").json()
+    assert (st["batches"], st["samples"], st["reports"]) == (1, 1, 0)
+    assert c.get("/api/auth/profile/").json()["batches_created"] == 1            # the profile's own counter agrees with the card
+
+
+@pytest.mark.django_db
+def test_actions_on_test_batches_are_not_logged_even_when_the_batch_is_deleted():
+    admin = _user("admin")
+    c = _client(admin)
+    body = {"batch_code": "SELTEST-gw0-aaaa1111", "name": "t", "organism": "Saccharomyces cerevisiae", "volume_liters": 10}
+    r = c.post("/api/batches/", body, format="json"); assert r.status_code == 201
+    bid = r.json()["id"]
+    assert c.patch(f"/api/batches/{bid}/", {"name": "t2"}, format="json").status_code == 200
+    assert c.delete(f"/api/batches/{bid}/").status_code == 204
+    assert ActivityLog.objects.filter(user=admin).count() == 0                   # not created, updated or deleted lines
+    r = c.post("/api/batches/", {**body, "batch_code": "REAL-1"}, format="json"); assert r.status_code == 201
+    assert list(ActivityLog.objects.filter(user=admin).values_list("action", flat=True)) == ["batch_created"]
+
+
+@pytest.mark.django_db
+def test_seed_removes_old_log_lines_about_test_batches_and_keeps_the_rest(monkeypatch):
+    for k in ("SEED_ADMIN_PASSWORD", "SEED_OPERATOR_PASSWORD", "SEED_VIEWER_PASSWORD"):
+        monkeypatch.setenv(k, "Scratch-Pw-1!")
+    from io import StringIO
+
+    from django.core.management import call_command
+
+    call_command("seed_demo", stdout=StringIO())
+    op = User.objects.get(email="operator@ferovia.local")
+    _log(op, "batch_updated", "Updated batch SELTEST-gw3-25edba57")
+    _log(op, "downstream_recorded", "Recorded a downstream step for SELTEST-gw3-3eaf15f4")
+    _log(op, "reading_added", "Added a reading to FERM-2026-001")
+    call_command("seed_demo", stdout=StringIO())
+    assert list(ActivityLog.objects.filter(user=op).values_list("text", flat=True)) == ["Added a reading to FERM-2026-001"]
+    # the seeded reference runs (created by the operator account) are not "batches created" by the operator: six demo batches, not twenty
+    assert Batch.objects.filter(created_by=op).count() == 20
+    assert _client(op).get("/api/auth/stats/").json()["batches"] == 6
+    assert _client(op).get("/api/auth/profile/").json()["batches_created"] == 6
+

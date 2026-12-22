@@ -58,6 +58,8 @@ class Batch {
       );
 
   bool get isCompleted => status.toLowerCase() == 'completed';
+  /// Planned or Prepared: nothing has been measured yet, so screens show setpoints instead of "current" values.
+  bool get notStarted => const ['planned', 'prepared'].contains(status.toLowerCase());
 }
 
 class BatchPage {

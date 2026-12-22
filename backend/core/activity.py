@@ -9,6 +9,7 @@ import logging
 import re
 
 from .models import ActivityLog
+from .test_data import is_test_code
 
 log = logging.getLogger(__name__)
 
@@ -59,18 +60,52 @@ def describe(method: str, path: str):
     return None
 
 
+_BATCH_PATH = re.compile(r"^/api/batches/(?P<pk>\d+)/")
+
+
+def _batch_code_before(request) -> str:
+    """Code of the batch a write request is about (read before the view runs, so it is known even if the view deletes it)."""
+    try:
+        if request.method not in ("POST", "PUT", "PATCH", "DELETE") and not request.path_info.endswith("/report.pdf"):
+            return ""
+        m = _BATCH_PATH.match(request.path_info)
+        if not m:
+            return ""
+        from batches.models import Batch
+
+        return Batch.objects.filter(pk=m.group("pk")).values_list("batch_code", flat=True).first() or ""
+    except Exception:  # noqa: BLE001 - logging must never break the request
+        return ""
+
+
+def _batch_code_after(request, response) -> str:
+    """Batch code for requests that name no batch in the path: a created batch (in the reply) or an acknowledged alert (its batch)."""
+    try:
+        if request.method == "POST" and request.path_info == "/api/batches/":
+            return str((getattr(response, "data", None) or {}).get("batch_code", ""))
+        m = re.match(r"^/api/alerts/(?P<pk>\d+)/mark-read/$", request.path_info)
+        if m:
+            from intelligence.models import Alert
+
+            return Alert.objects.filter(pk=m.group("pk")).values_list("batch__batch_code", flat=True).first() or ""
+    except Exception:  # noqa: BLE001
+        pass
+    return ""
+
+
 class ActivityLogMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
+        before = _batch_code_before(request)      # looked up first: a DELETE removes the batch before the log line is written
         response = self.get_response(request)
         try:
             if request.path_info.startswith("/api/") and 200 <= response.status_code < 300:
                 user = getattr(request, "user", None)
                 if user is not None and user.is_authenticated:
                     hit = describe(request.method, request.path_info)
-                    if hit:
+                    if hit and not is_test_code(before or _batch_code_after(request, response)):    # the test suite's batches are never logged
                         ActivityLog.objects.create(user=user, action=hit[0], text=hit[1])
         except Exception:  # noqa: BLE001 - logging must never break the request
             log.exception("activity log failed")

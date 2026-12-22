@@ -37,6 +37,17 @@ def _downstream_batch():
     return b
 
 
+def test_a_planned_batch_shows_setpoints_not_current_values(fresh):
+    b = _api_create()                                    # created Planned
+    _open(fresh, b["id"], "operator")
+    for tid in ("batch_detail_temp_text", "batch_detail_ph_text", "batch_detail_do_text", "batch_detail_metrics_text", "batch_detail_product_text"):
+        assert "Not started" in find(fresh, tid).text, (tid, find(fresh, tid).text)
+    assert "target" in find(fresh, "batch_detail_temp_text").text and "target" in find(fresh, "batch_detail_ph_text").text
+    start_batch(b["id"])                                 # once it runs, the current values are back
+    _open(fresh, b["id"], "operator")
+    assert "Not started" not in find(fresh, "batch_detail_temp_text").text and "°C" in find(fresh, "batch_detail_temp_text").text
+
+
 def test_overview_shows_the_stepper_at_the_current_step(fresh):
     b = _api_create()
     _open(fresh, b["id"], "operator")

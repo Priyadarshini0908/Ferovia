@@ -750,15 +750,18 @@
       has_(b.notes) ? h("div", { class: "muted", ...T("batch_detail_notes_text") }, b.notes) : null);
   }
   function overviewTiles(b) {
+    // A planned or prepared batch has no readings yet: show its setpoints, not current values that nobody measured.
+    const notStarted = ["planned", "prepared"].includes(String(b.status).toLowerCase());
+    const NS = "Not started";
     const dT = Math.abs(Number(b.current_temperature) - Number(b.target_temperature)), dP = Math.abs(Number(b.current_ph) - Number(b.target_ph)), doV = Number(b.dissolved_oxygen);
     const tone = (ok, warn) => (ok ? TONE.ok : warn ? TONE.warn : TONE.bad);
     return h("div", { class: "tiles", ...T("batch_detail_tiles") },
-      tile("batch_detail_temp_text", "Temperature", numOr(b.current_temperature, 1, "°C"), `target ${numOr(b.target_temperature, 1)}`, Number.isNaN(dT) ? TONE.info : tone(dT <= 1, dT <= 2), "temp"),
-      tile("batch_detail_ph_text", "pH", numOr(b.current_ph, 2), `target ${numOr(b.target_ph, 2)}`, Number.isNaN(dP) ? TONE.info : tone(dP <= 0.2, dP <= 0.5), "ph"),
-      tile("batch_detail_do_text", "Dissolved oxygen", numOr(b.dissolved_oxygen, 0, "%"), "oxygen", Number.isNaN(doV) ? TONE.info : tone(doV >= 30, doV >= 15), "oxygen"),
+      tile("batch_detail_temp_text", "Temperature", notStarted ? NS : numOr(b.current_temperature, 1, "°C"), `target ${numOr(b.target_temperature, 1)}`, notStarted || Number.isNaN(dT) ? TONE.info : tone(dT <= 1, dT <= 2), "temp"),
+      tile("batch_detail_ph_text", "pH", notStarted ? NS : numOr(b.current_ph, 2), `target ${numOr(b.target_ph, 2)}`, notStarted || Number.isNaN(dP) ? TONE.info : tone(dP <= 0.2, dP <= 0.5), "ph"),
+      tile("batch_detail_do_text", "Dissolved oxygen", notStarted ? NS : numOr(b.dissolved_oxygen, 0, "%"), notStarted ? `target ${numOr(b.setpoint_do, 0, "%")}` : "oxygen", notStarted || Number.isNaN(doV) ? TONE.info : tone(doV >= 30, doV >= 15), "oxygen"),
       tile("batch_detail_volume_text", "Volume", numOr(b.volume_liters, 0, "L"), "working volume", TONE.info, "volume"),
-      tile("batch_detail_metrics_text", "Biomass", numOr(b.biomass_concentration, 1, "g/L"), `substrate ${numOr(b.substrate_concentration, 1)}`, TONE.violet, "biomass"),
-      tile("batch_detail_product_text", "Product", numOr(b.product_yield, 1, "g/L"), "yield", TONE.amber, "product"));
+      tile("batch_detail_metrics_text", "Biomass", notStarted ? NS : numOr(b.biomass_concentration, 1, "g/L"), notStarted ? "after inoculation" : `substrate ${numOr(b.substrate_concentration, 1)}`, TONE.violet, "biomass"),
+      tile("batch_detail_product_text", "Product", notStarted ? NS : numOr(b.product_yield, 1, "g/L"), "yield", TONE.amber, "product"));
   }
   function overviewYield(b, k) {
     const kpiGrid = h("div", { class: "grid", ...T("batch_detail_kpi_panel") }, KPI_ROWS.map(([key, label, unit, nd]) =>
@@ -1568,7 +1571,7 @@
       const extras = h("div", { class: "extras", ...T("profile_extras") });
       el.append(profileHero(u), extras, h("div", { class: "card", ...T("profile_summary_card") },
         h("div", { class: "muted", ...T("profile_status_text") }, u.is_active ? "Active" : "Inactive"),
-        row("Employee ID (set by an Admin)", u.employee_id, "profile_employee_id_text"), row("Joined", fmtDate(u.date_joined), "profile_joined_text"), row("Last login", fmtDate(u.last_login), "profile_last_login_text"),
+        row("Joined", fmtDate(u.date_joined), "profile_joined_text"), row("Last login", fmtDate(u.last_login), "profile_last_login_text"),
         row("Phone", u.phone, "profile_phone_text"), row("Designation (set by an Admin)", u.designation, "profile_designation_text"), row("Department", u.department, "profile_department_text"),
         row("Batches created", String(u.batches_created), "profile_batches_created_text")),
         h("div", { class: "row", style: "margin-top:12px" }, h("button", { class: "btn ghost", ...T("profile_edit_toggle_btn"), onclick: () => { const f = document.getElementById("pf_form"); f.style.display = f.style.display === "none" ? "" : "none"; } }, "Edit profile"),

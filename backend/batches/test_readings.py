@@ -418,3 +418,35 @@ def test_seeded_alerts_come_from_afie_layer1_one_open_alert_per_variable(seeded)
     assert sorted((a.batch.batch_code, a.variable) for a in rows) == [("FERM-2026-001", "ph"), ("FERM-2026-001", "temperature")]
     assert all(a.severity == "critical" and a.state == "open" and a.occurrences > 1 for a in rows)
     assert not Alert.objects.filter(batch__is_golden=True).exists()
+
+
+@pytest.mark.django_db
+def test_seeded_starting_values_are_consistent_and_physical(seeded):
+    """S0 / X0 (the header) agree with the tiles' starting state and with the first lab sample; a pre-culture does not start at 50 g/L biomass."""
+    for b in Batch.objects.filter(batch_code__startswith="FERM-"):
+        assert b.s0_g_l is not None and b.x0_g_l is not None, b.batch_code
+        assert 0.1 <= b.x0_g_l <= 1.0, (b.batch_code, "X0 of a starting culture is 0.1-1 g/L")
+        assert b.s0_g_l >= b.substrate_concentration - 1e-9 or b.status not in ("planned", "prepared"), b.batch_code
+        if b.status in ("planned", "prepared"):      # nothing measured yet: the stored starting state IS S0 / X0, and no product
+            assert (b.substrate_concentration, b.biomass_concentration, b.product_yield) == (b.s0_g_l, b.x0_g_l, 0.0), b.batch_code
+        else:
+            first = b.samples.order_by("time_h", "id").first()
+            assert abs(first.substrate_g_l - b.s0_g_l) <= 0.05 * b.s0_g_l, (b.batch_code, first.substrate_g_l, b.s0_g_l)
+            assert abs(first.biomass_value - b.x0_g_l) <= 0.1, (b.batch_code, first.biomass_value, b.x0_g_l)
+    for g in Batch.objects.filter(is_golden=True):
+        assert 0.1 <= g.x0_g_l <= 1.0 and g.s0_g_l > 0, g.batch_code
+
+
+@pytest.mark.django_db
+def test_seeded_names_and_products_match_the_organism(seeded):
+    """No product the organism is not used for (full monoclonal antibodies are made in CHO cells, not Pichia)."""
+    planned = Batch.objects.get(batch_code="FERM-2026-005")
+    assert planned.organism == "Pichia pastoris" and planned.name == "Recombinant Protein Pre-Culture"
+    assert "antibod" not in " ".join(Batch.objects.values_list("name", flat=True)).lower()
+    pre = {"Saccharomyces cerevisiae": "ethanol", "Aspergillus niger": "citric"}     # demo batches: name says what the organism makes
+    for b in Batch.objects.filter(batch_code__startswith="FERM-"):
+        for org, word in pre.items():
+            if word in b.name.lower():
+                assert b.organism == org, b.batch_code
+    from batches.seed_series import PROFILES
+    assert PROFILES["Corynebacterium glutamicum"]["product"] == "L-glutamate" and PROFILES["Bacillus subtilis"]["product"] == "riboflavin"

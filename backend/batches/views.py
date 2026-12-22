@@ -170,7 +170,8 @@ class DashboardSummaryView(APIView):
 
 
         recent = list(batches.order_by("-created_at", "-id")[:10])
-        recent_chronological = list(reversed(recent))
+        # the trend charts plot measured values: a Planned or Prepared batch has none yet, so it is left out of them
+        recent_chronological = [b for b in reversed(recent) if b.status not in (BatchStatus.PLANNED, BatchStatus.PREPARED)]
 
         return Response(
             {

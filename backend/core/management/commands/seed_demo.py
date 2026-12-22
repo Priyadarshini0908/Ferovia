@@ -36,6 +36,8 @@ SAMPLE_BATCHES = [
         "substrate_concentration": 45.0,
         "biomass_concentration": 6.4,
         "product_yield": 18.2,
+        "s0_g_l": 47.5,   # S0 and X0 are the starting values of the seeded run (see seed_series.generate): P/Yp/s + residual, and 0.3 g/L
+        "x0_g_l": 0.3,
         "hours_ago": 18,
         "notes": "Pilot run with online readings every 30 minutes and lab samples every 2 hours.",
     },
@@ -53,23 +55,30 @@ SAMPLE_BATCHES = [
         "substrate_concentration": 5.0,
         "biomass_concentration": 14.5,
         "product_yield": 42.6,
+        "s0_g_l": 65.9,
+        "x0_g_l": 0.3,
         "hours_ago": 96,
         "notes": "Completed at peak citric acid titer.",
     },
     {
         "batch_code": "FERM-2026-005",
-        "name": "Monoclonal Antibody Pre-Culture",
+        "name": "Recombinant Protein Pre-Culture",
         "organism": "Pichia pastoris",
         "status": BatchStatus.PLANNED,
+        "substrate_name": "Glycerol",   # BMGY pre-culture medium (see the upstream record): 10 g/L glycerol
         "volume_liters": 750.0,
         "target_temperature": 29.0,
-        "current_temperature": 25.0,
+        # Planned: nothing is measured yet. The stored "current" values are the starting state (sterile medium at the setpoints, inoculum X0), and
+        # the apps show setpoints only until the batch is started.
+        "current_temperature": 29.0,
         "target_ph": 6.0,
         "current_ph": 6.0,
-        "dissolved_oxygen": 60.0,
-        "substrate_concentration": 60.0,
-        "biomass_concentration": 0.8,
+        "dissolved_oxygen": 100.0,
+        "substrate_concentration": 10.0,
+        "biomass_concentration": 0.5,
         "product_yield": 0.0,
+        "s0_g_l": 10.0,
+        "x0_g_l": 0.5,
         "hours_ago": 2,
         "notes": "Media sterilized; awaiting inoculation.",
     },
@@ -80,13 +89,15 @@ SAMPLE_BATCHES = [
         "status": BatchStatus.PREPARED,
         "volume_liters": 250.0,
         "target_temperature": 30.0,
-        "current_temperature": 29.9,
+        "current_temperature": 30.0,
         "target_ph": 5.2,
         "current_ph": 5.2,
-        "dissolved_oxygen": 48.0,
-        "substrate_concentration": 52.0,
-        "biomass_concentration": 4.9,
-        "product_yield": 14.0,
+        "dissolved_oxygen": 100.0,
+        "substrate_concentration": 20.0,   # YPD seed medium (20 g/L glucose, see the upstream record); X0 is the stage-1 inoculum
+        "biomass_concentration": 0.5,
+        "product_yield": 0.0,
+        "s0_g_l": 20.0,
+        "x0_g_l": 0.5,
         "hours_ago": 10,
         "notes": "Upstream checklist complete (media, sterilisation, seed train, probe calibration, strain). Ready to start.",
     },
@@ -104,6 +115,8 @@ SAMPLE_BATCHES = [
         "substrate_concentration": 5.0,
         "biomass_concentration": 14.0,
         "product_yield": 42.0,
+        "s0_g_l": 65.9,
+        "x0_g_l": 0.3,
         "hours_ago": 70,
         "notes": "Fermentation complete; harvest and separation done, purification next.",
     },
@@ -121,6 +134,8 @@ SAMPLE_BATCHES = [
         "substrate_concentration": 2.0,
         "biomass_concentration": 7.0,
         "product_yield": 19.0,
+        "s0_g_l": 47.5,
+        "x0_g_l": 0.3,
         "hours_ago": 140,
         "notes": "Fully processed, QC verified and released: use it to follow the traceability chain end to end.",
     },
@@ -226,6 +241,15 @@ class Command(BaseCommand):
             )
         )
 
+        # The live test suite signs in as the demo accounts. Its batches are removed when it ends; the log lines about them are removed here,
+        # so a demo account's Recent activity only shows real work. (Only lines that NAME a test / reference batch: see core/test_data.py.)
+        from core.models import ActivityLog
+        from core.test_data import activity_about_tests
+
+        cleaned, _ = ActivityLog.objects.filter(activity_about_tests()).delete()
+        if cleaned:
+            self.stdout.write(self.style.WARNING(f"Removed {cleaned} activity-log lines about test batches."))
+
         self._seed_time_series(operator_user, now)
         self._seed_upstream(operator_user, now)
         self._seed_downstream(operator_user, seeded_users["qc"], now)
@@ -266,6 +290,7 @@ class Command(BaseCommand):
                         name=f"Golden reference {label} - {organism}",
                         organism=organism, status=BatchStatus.COMPLETED, is_golden=True,
                         volume_liters=prof["V"], target_temperature=prof["T"], target_ph=prof["pH"],
+                        s0_g_l=round(prof["P"] / prof["Yps"] + prof["S_res"], 1), x0_g_l=0.3,   # what seed_series.generate starts from
                         started_at=started, ended_at=started + timedelta(hours=prof["dur"]),
                         notes=f"Reference run for {prof['product']}; met specification.", created_by=operator_user,
                     ),

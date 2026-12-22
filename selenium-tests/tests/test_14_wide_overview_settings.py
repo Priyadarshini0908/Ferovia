@@ -68,6 +68,10 @@ def test_no_digital_id_badge_but_the_employee_id_is_shown(fresh):
     assert absent(fresh, "profile_id_badge", 0.5) and absent(fresh, "profile_qr_code", 0.5)
     assert "FRV-0001" in find(fresh, "profile_employee_id_text").text
     assert "DIGITAL ID" not in fresh.find_element(By.CSS_SELECTOR, "main.shell").text.upper()
+    # shown once (in the card at the top), not repeated in the details block below it
+    page = fresh.find_element(By.CSS_SELECTOR, "main.shell").text
+    assert len(fresh.find_elements(By.CSS_SELECTOR, '[data-testid="profile_employee_id_text"]')) == 1
+    assert page.count("FRV-0001") == 1 and page.upper().count("EMPLOYEE ID") == 1, page
 
 
 def test_signature_box_fits_the_dark_theme_and_has_a_hint(fresh):

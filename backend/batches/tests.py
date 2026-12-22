@@ -223,6 +223,11 @@ def test_dashboard_summary_endpoint(api_client, role_users, sample_batches):
     assert len(resp.data["temperature_trend"]) == 2
     assert len(resp.data["ph_trend"]) == 2
     assert len(resp.data["yield_trend"]) == 2
+    # a Planned / Prepared batch has no measured values: it counts in the totals but is not plotted in the trends
+    Batch.objects.create(batch_code="TREND-PLANNED", name="Not started", organism="Yeast", status="planned", created_by=role_users["viewer"])
+    resp = api_client.get(reverse("dashboard-summary"))
+    assert resp.data["total_batches"] == 3 and len(resp.data["temperature_trend"]) == 2
+    assert "TREND-PLANNED" not in [p["batch_code"] for p in resp.data["temperature_trend"] + resp.data["ph_trend"] + resp.data["yield_trend"]]
 
 
 def _make_png_bytes() -> bytes:

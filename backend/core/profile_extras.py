@@ -20,6 +20,7 @@ from rest_framework.views import APIView
 
 from .models import ActivityLog, Certification, User, UserSignature
 from .permissions import has_code, requires
+from .test_data import activity_about_tests, exclude_test_batches, own_batches
 
 MAX_SIGNATURE_BYTES = 200_000
 MAX_SIGNATURE_PIXELS = (1200, 600)
@@ -176,7 +177,7 @@ class ActivityView(APIView):
             limit = max(1, min(int(request.query_params.get("limit", 20)), 50))
         except ValueError:
             raise ValidationError({"limit": "Must be a number."})
-        rows = ActivityLog.objects.filter(user=user)[:limit]
+        rows = ActivityLog.objects.filter(user=user).exclude(activity_about_tests())[:limit]
         return Response({"count": len(rows), "results": [{"id": r.id, "action": r.action, "text": r.text, "at": r.created_at} for r in rows]})
 
 
@@ -190,12 +191,13 @@ class StatsView(APIView):
         from batches.models import Batch, Sample
 
         user = _target_user(request)
-        counts = dict(ActivityLog.objects.filter(user=user).values_list("action").annotate(n=Count("id")))
-        first = ActivityLog.objects.filter(user=user).order_by("created_at").values_list("created_at", flat=True).first()
+        mine = ActivityLog.objects.filter(user=user).exclude(activity_about_tests())    # what the person did, not what the test suite did
+        counts = dict(mine.values_list("action").annotate(n=Count("id")))
+        first = mine.order_by("created_at").values_list("created_at", flat=True).first()
         return Response({
-            "batches": Batch.objects.filter(created_by=user).count(),
+            "batches": own_batches(user).count(),
             "samples": counts.get("sample_added", 0) + counts.get("samples_imported", 0),
-            "samples_verified": Sample.objects.filter(qc_verified_by=user).count(),
+            "samples_verified": exclude_test_batches(Sample.objects.filter(qc_verified_by=user)).count(),
             "alerts_handled": counts.get("alert_acknowledged", 0),
             "reports": counts.get("report_generated", 0),
             "since": first,

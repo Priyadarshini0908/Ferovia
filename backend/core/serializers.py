@@ -53,8 +53,10 @@ class UserSerializer(serializers.ModelSerializer):
         return [PERMISSIONS[c] for c in obj.permission_codes] + ["Edit your own name, phone and department"]
 
     def get_batches_created(self, obj) -> int:
-        # Only counts that exist in the data are shown. Samples/alerts carry no author, so they are NOT counted (needs the AuditLog).
-        return obj.batches.count() if hasattr(obj, "batches") else 0
+        # Only counts that exist in the data are shown; test rows and the seeded reference runs are not anyone's work (core/test_data.py).
+        from .test_data import own_batches
+
+        return own_batches(obj).count() if hasattr(obj, "batches") else 0
 
 
 class AdminUserSerializer(serializers.ModelSerializer):

@@ -313,6 +313,8 @@ class _ParamGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final b = batch;
+    final ns = b.notStarted;   // setpoints only: nobody has measured anything yet
+    const notStartedText = 'Not started';
     final t = _tone((b.currentTemperature - b.targetTemperature).abs(), 0.5, 1.5);
     final p = _tone((b.currentPh - b.targetPh).abs(), 0.2, 0.5);
     final doTone = b.dissolvedOxygen >= 30 ? statusSuccess : b.dissolvedOxygen >= 15 ? statusWarning : statusCritical;
@@ -341,12 +343,12 @@ class _ParamGrid extends StatelessWidget {
             container: true,
           );
     final tiles = <Widget>[
-        tile('batch_detail_temp_text', 'Temperature', '${b.currentTemperature.toStringAsFixed(1)} °C', 'target ${b.targetTemperature.toStringAsFixed(1)}', t, Icons.thermostat),
-        tile('batch_detail_ph_text', 'pH', b.currentPh.toStringAsFixed(2), 'target ${b.targetPh.toStringAsFixed(2)}', p, Icons.water_drop_outlined),
-        tile('batch_detail_do_text', 'Dissolved oxygen', '${b.dissolvedOxygen.toStringAsFixed(0)} %', 'oxygen', doTone, Icons.bubble_chart_outlined),
+        tile('batch_detail_temp_text', 'Temperature', ns ? notStartedText : '${b.currentTemperature.toStringAsFixed(1)} °C', 'target ${b.targetTemperature.toStringAsFixed(1)}', ns ? skySecondary : t, Icons.thermostat),
+        tile('batch_detail_ph_text', 'pH', ns ? notStartedText : b.currentPh.toStringAsFixed(2), 'target ${b.targetPh.toStringAsFixed(2)}', ns ? skySecondary : p, Icons.water_drop_outlined),
+        tile('batch_detail_do_text', 'Dissolved oxygen', ns ? notStartedText : '${b.dissolvedOxygen.toStringAsFixed(0)} %', 'oxygen', ns ? skySecondary : doTone, Icons.bubble_chart_outlined),
         tile('batch_detail_volume_text', 'Volume', '${b.volumeLiters.toStringAsFixed(0)} L', 'working volume', skySecondary, Icons.science_outlined),
-        tile('batch_detail_metrics_text', 'Biomass', '${b.biomassConcentration.toStringAsFixed(1)} g/L', 'substrate ${b.substrateConcentration.toStringAsFixed(1)}', violetAccent, Icons.grass),
-        tile('batch_detail_science_text', 'Product', '${b.productYield.toStringAsFixed(1)} g/L', 'yield', amberAccent, Icons.local_drink_outlined),
+        tile('batch_detail_metrics_text', 'Biomass', ns ? notStartedText : '${b.biomassConcentration.toStringAsFixed(1)} g/L', ns ? 'after inoculation' : 'substrate ${b.substrateConcentration.toStringAsFixed(1)}', violetAccent, Icons.grass),
+        tile('batch_detail_science_text', 'Product', ns ? notStartedText : '${b.productYield.toStringAsFixed(1)} g/L', 'yield', amberAccent, Icons.local_drink_outlined),
     ];
     // Narrow (phone portrait): 2 per row so a tile is wide enough for its text. Wide (landscape/tablet): 3 per row.
     return LayoutBuilder(builder: (context, box) {

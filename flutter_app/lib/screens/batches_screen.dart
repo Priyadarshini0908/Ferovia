@@ -169,8 +169,9 @@ class _BatchCard extends StatelessWidget {
               Text(b.organism, style: TextStyle(fontSize: 12, color: fx.textMuted)),
               const SizedBox(height: 8),
               Wrap(spacing: 14, children: [
-                _mini(context, Icons.thermostat, '${b.currentTemperature.toStringAsFixed(1)} °C'),
-                _mini(context, Icons.water_drop_outlined, 'pH ${b.currentPh.toStringAsFixed(2)}'),
+                // not started: the setpoints, not values nobody measured
+                _mini(context, Icons.thermostat, b.notStarted ? 'target ${b.targetTemperature.toStringAsFixed(1)} °C' : '${b.currentTemperature.toStringAsFixed(1)} °C'),
+                _mini(context, Icons.water_drop_outlined, b.notStarted ? 'target pH ${b.targetPh.toStringAsFixed(2)}' : 'pH ${b.currentPh.toStringAsFixed(2)}'),
                 _mini(context, Icons.science_outlined, '${b.volumeLiters.toStringAsFixed(0)} L'),
               ]),
             ]),

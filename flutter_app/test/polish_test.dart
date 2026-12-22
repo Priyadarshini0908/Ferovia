@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'brand_test.dart' show engineerPerms;
-import 'phase3_test.dart' show boot, byTag, close, scrollTo;
+import 'phase3_test.dart' show boot, byTag, close, scrollTo, openFirstBatch;
 import 'test_helpers.dart';
 
 const adminPerms = ['batch.view', 'user.manage', 'role.manage', 'report.generate', 'organism.manage', 'alert.thresholds'];
@@ -130,5 +130,28 @@ void main() {
         expect(t.widget<Text>(find.text('Downstream')).style!.fontSize, greaterThanOrEqualTo(11));
       });
     }
+  });
+  group('a batch that has not started shows setpoints, not "current" values', () {
+    for (final st in ['planned', 'prepared']) {
+      testWidgets('$st: the tiles say Not started and keep the targets', (t) async {
+        await boot(t, FakeBackend()..batch1Status = st, perms: engineerPerms);
+        await openFirstBatch(t);
+        for (final tag in ['batch_detail_temp_text', 'batch_detail_ph_text', 'batch_detail_do_text', 'batch_detail_metrics_text']) {
+          expect(find.descendant(of: byTag(tag), matching: find.text('Not started')), findsOneWidget, reason: tag);
+        }
+        expect(find.descendant(of: byTag('batch_detail_temp_text'), matching: find.text('target 30.0')), findsOneWidget);
+        expect(find.descendant(of: byTag('batch_detail_temp_text'), matching: find.textContaining('30.4')), findsNothing);
+        expect(find.descendant(of: byTag('batch_detail_metrics_text'), matching: find.textContaining('8.2')), findsNothing);
+        await close(t);
+      });
+    }
+
+    testWidgets('a running batch still shows its current values', (t) async {
+      await boot(t, FakeBackend()..batch1Status = 'active', perms: engineerPerms);
+      await openFirstBatch(t);
+      expect(find.descendant(of: byTag('batch_detail_temp_text'), matching: find.text('30.4 °C')), findsOneWidget);
+      expect(find.text('Not started'), findsNothing);
+      await close(t);
+    });
   });
 }

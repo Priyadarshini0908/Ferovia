@@ -21,7 +21,7 @@ PROFILES = {
     "Aspergillus niger": dict(code="ANI", T=28.0, pH=4.2, dur=24, P=44.0, X=15.0, Yps=0.70, S_res=3.0, DO=50.0, V=2500.0, product="citric acid"),
     "Lactobacillus plantarum": dict(code="LPL", T=35.0, pH=5.8, dur=24, P=30.0, X=9.5, Yps=0.88, S_res=2.0, DO=12.0, V=300.0, product="lactic acid"),
     "Pichia pastoris": dict(code="PPA", T=29.0, pH=6.0, dur=24, P=12.0, X=18.0, Yps=0.15, S_res=4.0, DO=40.0, V=750.0, product="secreted protein"),
-    "Corynebacterium glutamicum": dict(code="CGL", T=32.0, pH=6.8, dur=36, P=14.0, X=6.0, Yps=0.55, S_res=2.0, DO=30.0, V=400.0, product="succinate"),
+    "Corynebacterium glutamicum": dict(code="CGL", T=32.0, pH=6.8, dur=36, P=14.0, X=6.0, Yps=0.55, S_res=2.0, DO=30.0, V=400.0, product="L-glutamate"),
     "Bacillus subtilis": dict(code="BSU", T=37.0, pH=7.2, dur=24, P=2.4, X=4.0, Yps=0.10, S_res=2.0, DO=25.0, V=1000.0, product="riboflavin"),
 }
 
