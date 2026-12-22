@@ -2,19 +2,19 @@
 
 | Field | Value |
 |---|---|
-| Build Number | 78 |
-| Execution Date | 2026-12-22 16:27 UTC |
+| Build Number | 79 |
+| Execution Date | 2026-12-22 17:04 UTC |
 | Git Commit | b6673b71fefc83eb1a86cad248a6414ebcfef663 |
-| Branch | demo-data-fixes |
+| Branch | main |
 | APK Version | 1.0.0 |
 | Device | sdk_gphone64_x86_64 |
 | Android Version | 14 |
 | Total / Executed | 398 / 395 |
-| Passed / Failed | 394 / 1 |
+| Passed / Failed | 393 / 2 |
 | Skipped / Blocked | 3 / 0 |
-| Pass % / Fail % | 99.75% / 0.25% |
-| Critical failures | 0 of 107 (0.0%) |
-| Duration (sum of shards) | 8045.8s |
+| Pass % / Fail % | 99.49% / 0.51% |
+| Critical failures | 1 of 107 (0.93%) |
+| Duration (sum of shards) | 8540.4s |
 | **Gate** | **PASS**  |
 
 ## PASSED TESTS
@@ -284,7 +284,6 @@
 - ✓ TC_PROF_007 - Change password: too short rejected
 - ✓ TC_PROF_008 - Change password: wrong current password rejected
 - ✓ TC_PROF_009 - Change password: empty fields rejected
-- ✓ TC_PROF_010 - Change password succeeds and new password logs in
 - ✓ TC_PROF_011 - Old password no longer works after change
 - ✓ TC_PROF_012 - Logout returns to the login screen
 - ✓ TC_PROF_013 - Admin sees the user-management list with role buttons
@@ -414,6 +413,7 @@
 - ✓ TC_VAL_041 - Name longer than 150 chars is rejected by server
 
 ## FAILED TESTS
+- ✗ TC_PROF_010 - Change password succeeds and new password logs in - /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/selenium/webdriver/remote/errorhandler.py:234: InvalidElementStateException
 - ✗ TC_UPLD_004 - Upload photo button launches the system picker - /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/selenium/webdriver/support/wait.py:121: TimeoutException
 
 ## SKIPPED / BLOCKED TESTS
@@ -422,6 +422,6 @@
 - TC_UPLD_007 (Skipped) - Blocked: same DocumentsUI limitation as TC_UPLD_006; CSV parsing/validation is covered by backend tests.
 
 ## Top failing modules
-- File Upload: 1 failed
+- File Upload: 1 failed- Profile Management: 1 failed
 
-Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-78/execution-report.html
+Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-79/execution-report.html
