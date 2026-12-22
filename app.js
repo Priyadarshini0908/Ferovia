@@ -595,6 +595,13 @@
   const lockedMeasure = (k) => (["current_temperature", "current_ph", "dissolved_oxygen"].includes(k) && !can("reading.add"))
     || (["substrate_concentration", "biomass_concentration"].includes(k) && !can("sample.manage"));
 
+  /* Readings and lab samples exist only while a batch runs. Before the start the forms are shown but disabled, with the reason; after an abort they are gone. */
+  const NOT_STARTED = ["planned", "prepared"];
+  const notStartedStatus = (s) => NOT_STARTED.includes(String(s).toLowerCase());
+  const runNote = (status, what) => (notStartedStatus(status) ? `This batch has not started yet: ${what} can only be recorded once it is Running.`
+    : String(status).toLowerCase() === "aborted" ? `The batch was aborted: ${what} can no longer be added.` : null);
+  const disableForm = (el) => { el.querySelectorAll("input,select,textarea,button").forEach((x) => { x.disabled = true; }); el.setAttribute("aria-disabled", "true"); el.style.opacity = "0.6"; return el; };
+
   views.batchForm = async (id) => {
     const err = h("div"); let b = { batch_code: "", name: "", organism: "", status: "planned", notes: "", substrate_name: "", mode: "batch" };
     let orgs = [];
@@ -639,7 +646,8 @@
         h("button", { class: "btn ghost", type: "button", ...T("batch_form_cancel_btn"), onclick: () => history.back() }, "Cancel")));
     document.getElementById("bf").replaceChildren(form);
     document.getElementById("bf_product_yield").readOnly = true;
-    if (id) NUMS.filter((n) => lockedMeasure(n[0])).forEach(([k]) => { document.getElementById("bf_" + k).readOnly = true; });
+    if (id) NUMS.filter((n) => lockedMeasure(n[0]) || (notStartedStatus(b.status) && n[0] !== "target_temperature" && n[0] !== "target_ph" && n[0] !== "volume_liters"))
+      .forEach(([k]) => { document.getElementById("bf_" + k).readOnly = true; });
     showRanges(cur);
   };
 
@@ -657,6 +665,7 @@
     const [sm, kp, al] = await Promise.all([api.samples(id), api.kpis(id), api.batchAlerts(id).catch(() => ({ results: [] }))]);
     const k = kp.kpis || {}, rows = sm.results || [], alerts = al.results || al;
     const canEdit = can("sample.manage") && !isLocked(b.status);   // completed batches are locked: reopen to change samples
+    const sampleNote = can("sample.manage") ? runNote(b.status, "lab samples") : null;      // not started: the form is shown disabled; aborted: no add form
     const msg = h("div");
     const mayDelete = can("sample.delete") && !isLocked(b.status), mayReject = can("sample.reject") && String(b.status).toLowerCase() !== "released";
     const mayVerify = can("qc.verify");
@@ -701,7 +710,7 @@
       if (btn.dataset.sure !== "1") { btn.dataset.sure = "1"; btn.textContent = "Really delete?"; setTimeout(() => { if (btn.isConnected) { btn.dataset.sure = ""; btn.textContent = "Delete"; } }, 4000); return; }
       api.deleteSample(id, r.id).then(() => rerun()).catch((x) => msg.replaceChildren(errBox(x.message, "batch_detail_sample_error_banner")));
     };
-    if (canEdit) {
+    if (canEdit && !(sampleNote && !notStartedStatus(b.status))) {
       form = h("form", { class: "card", novalidate: true, ...T("batch_detail_sample_form"), onsubmit: async (e) => {
         e.preventDefault(); msg.replaceChildren();
         const body = {};
@@ -720,10 +729,12 @@
       h("div", { class: "muted" }, "If only OD600 is given, biomass is stored as OD600 × gDCW/OD of the organism and shown as “estimated”."),
       h("div", { style: "margin-top:10px" }, h("button", { class: "btn", type: "submit", ...T("batch_detail_sample_add_btn") }, "Add sample"), " ",
         h("button", { class: "btn ghost", type: "button", style: "display:none", ...T("batch_detail_sample_cancel_btn"), onclick: stopEdit }, "Cancel edit")));
+      if (sampleNote) disableForm(form);
     }
     return h("div", {},
       h("h2", T("batch_detail_samples_title_text"), "Samples"), table,
-      can("sample.manage") && !canEdit ? h("div", { class: "muted", ...T("batch_detail_samples_locked_text") }, "Reopen the batch to change samples.") : null, msg, form);
+      can("sample.manage") && !canEdit ? h("div", { class: "muted", ...T("batch_detail_samples_locked_text") }, "Reopen the batch to change samples.") : null,
+      sampleNote ? h("div", { class: "muted", style: "margin:6px 0", ...T("batch_detail_sample_not_started_text") }, sampleNote) : null, msg, form);
   }
 
   /* Overview: lifecycle stepper, a header card, six value tiles, yield and quality, open alerts. Same structure as the phone app. */
@@ -750,15 +761,18 @@
       has_(b.notes) ? h("div", { class: "muted", ...T("batch_detail_notes_text") }, b.notes) : null);
   }
   function overviewTiles(b) {
+    // A planned or prepared batch has no readings yet: show its setpoints, not current values that nobody measured.
+    const notStarted = ["planned", "prepared"].includes(String(b.status).toLowerCase());
+    const NS = "Not started";
     const dT = Math.abs(Number(b.current_temperature) - Number(b.target_temperature)), dP = Math.abs(Number(b.current_ph) - Number(b.target_ph)), doV = Number(b.dissolved_oxygen);
     const tone = (ok, warn) => (ok ? TONE.ok : warn ? TONE.warn : TONE.bad);
     return h("div", { class: "tiles", ...T("batch_detail_tiles") },
-      tile("batch_detail_temp_text", "Temperature", numOr(b.current_temperature, 1, "°C"), `target ${numOr(b.target_temperature, 1)}`, Number.isNaN(dT) ? TONE.info : tone(dT <= 1, dT <= 2), "temp"),
-      tile("batch_detail_ph_text", "pH", numOr(b.current_ph, 2), `target ${numOr(b.target_ph, 2)}`, Number.isNaN(dP) ? TONE.info : tone(dP <= 0.2, dP <= 0.5), "ph"),
-      tile("batch_detail_do_text", "Dissolved oxygen", numOr(b.dissolved_oxygen, 0, "%"), "oxygen", Number.isNaN(doV) ? TONE.info : tone(doV >= 30, doV >= 15), "oxygen"),
+      tile("batch_detail_temp_text", "Temperature", notStarted ? NS : numOr(b.current_temperature, 1, "°C"), `target ${numOr(b.target_temperature, 1)}`, notStarted || Number.isNaN(dT) ? TONE.info : tone(dT <= 1, dT <= 2), "temp"),
+      tile("batch_detail_ph_text", "pH", notStarted ? NS : numOr(b.current_ph, 2), `target ${numOr(b.target_ph, 2)}`, notStarted || Number.isNaN(dP) ? TONE.info : tone(dP <= 0.2, dP <= 0.5), "ph"),
+      tile("batch_detail_do_text", "Dissolved oxygen", notStarted ? NS : numOr(b.dissolved_oxygen, 0, "%"), notStarted ? `target ${numOr(b.setpoint_do, 0, "%")}` : "oxygen", notStarted || Number.isNaN(doV) ? TONE.info : tone(doV >= 30, doV >= 15), "oxygen"),
       tile("batch_detail_volume_text", "Volume", numOr(b.volume_liters, 0, "L"), "working volume", TONE.info, "volume"),
-      tile("batch_detail_metrics_text", "Biomass", numOr(b.biomass_concentration, 1, "g/L"), `substrate ${numOr(b.substrate_concentration, 1)}`, TONE.violet, "biomass"),
-      tile("batch_detail_product_text", "Product", numOr(b.product_yield, 1, "g/L"), "yield", TONE.amber, "product"));
+      tile("batch_detail_metrics_text", "Biomass", notStarted ? NS : numOr(b.biomass_concentration, 1, "g/L"), notStarted ? "after inoculation" : `substrate ${numOr(b.substrate_concentration, 1)}`, TONE.violet, "biomass"),
+      tile("batch_detail_product_text", "Product", notStarted ? NS : numOr(b.product_yield, 1, "g/L"), "yield", TONE.amber, "product"));
   }
   function overviewYield(b, k) {
     const kpiGrid = h("div", { class: "grid", ...T("batch_detail_kpi_panel") }, KPI_ROWS.map(([key, label, unit, nd]) =>
@@ -783,15 +797,18 @@
   const READING_FIELDS = [["time_h", "Time (h)", 0, 5000], ["temperature_c", "Temperature (°C)", -10, 120], ["ph", "pH", 0, 14], ["do_pct", "Dissolved oxygen (%)", 0, 100]];
   async function readingsSection(id, b, rerun) {
     if (!can("reading.add") || isLocked(b.status)) return null;
+    const note = runNote(b.status, "readings");
+    if (note && !notStartedStatus(b.status)) return h("div", {}, h("h2", T("batch_detail_readings_title_text"), "Readings"), h("div", { class: "muted", ...T("batch_detail_reading_not_started_text") }, note));
     const data = await api.readings(id), msg = h("div");
     const fail = (x) => msg.replaceChildren(errBox(x.message || x, "batch_detail_reading_error_banner"));
     const csvIn = h("input", { type: "file", accept: ".csv,text/csv", style: "display:none", ...T("batch_detail_reading_csv_input"), onchange: async (e) => {
       const f = e.target.files[0]; if (!f) return;
       try { await api.readingsCsv(id, f); rerun(); } catch (x) { fail(x); }
     } });
-    return h("div", {},
+    const readingsBox = h("div", {},
       h("h2", T("batch_detail_readings_title_text"), "Readings"),
-      h("div", { class: "muted", ...T("batch_detail_readings_count_text") }, `${data.count} reading(s) recorded`), msg, csvIn,
+      h("div", { class: "muted", ...T("batch_detail_readings_count_text") }, `${data.count} reading(s) recorded`),
+      note ? h("div", { class: "muted", style: "margin:6px 0", ...T("batch_detail_reading_not_started_text") }, note) : null, msg, csvIn,
       h("form", { class: "card", novalidate: true, ...T("batch_detail_reading_form"), onsubmit: async (e) => {
         e.preventDefault(); msg.replaceChildren();
         const body = {};
@@ -804,6 +821,8 @@
       } }, READING_FIELDS.map(([k, label]) => field(label, "rd_" + k, "", { num: true, t: `batch_detail_reading_${k}_input` })),
       h("div", { class: "row", style: "margin-top:10px" }, h("button", { class: "btn", type: "submit", ...T("batch_detail_reading_add_btn") }, "Add reading"),
         h("button", { class: "btn ghost", type: "button", ...T("batch_detail_reading_import_btn"), onclick: () => csvIn.click() }, "Import CSV"))));
+    if (note) disableForm(readingsBox.querySelector("form"));     // not started: shown, but nothing can be entered
+    return readingsBox;
   }
 
   let twinPreBatch = null;
@@ -1568,7 +1587,7 @@
       const extras = h("div", { class: "extras", ...T("profile_extras") });
       el.append(profileHero(u), extras, h("div", { class: "card", ...T("profile_summary_card") },
         h("div", { class: "muted", ...T("profile_status_text") }, u.is_active ? "Active" : "Inactive"),
-        row("Employee ID (set by an Admin)", u.employee_id, "profile_employee_id_text"), row("Joined", fmtDate(u.date_joined), "profile_joined_text"), row("Last login", fmtDate(u.last_login), "profile_last_login_text"),
+        row("Joined", fmtDate(u.date_joined), "profile_joined_text"), row("Last login", fmtDate(u.last_login), "profile_last_login_text"),
         row("Phone", u.phone, "profile_phone_text"), row("Designation (set by an Admin)", u.designation, "profile_designation_text"), row("Department", u.department, "profile_department_text"),
         row("Batches created", String(u.batches_created), "profile_batches_created_text")),
         h("div", { class: "row", style: "margin-top:12px" }, h("button", { class: "btn ghost", ...T("profile_edit_toggle_btn"), onclick: () => { const f = document.getElementById("pf_form"); f.style.display = f.style.display === "none" ? "" : "none"; } }, "Edit profile"),
