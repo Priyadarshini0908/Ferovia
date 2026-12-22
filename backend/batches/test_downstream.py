@@ -173,7 +173,7 @@ def test_released_is_final_and_nothing_downstream_changes_afterwards():
 def test_admin_can_send_a_downstream_batch_back_to_completed_and_the_steps_survive():
     b = _in_downstream()
     _step(_client("operator"), b, "harvest", 60, 57)
-    assert _client("admin").patch(reverse("batch-detail", args=[b.id]), {"status": "completed"}, format="json").status_code == 200
+    assert _client("admin").patch(reverse("batch-detail", args=[b.id]), {"status": "completed", "reason": "reopened for a test"}, format="json").status_code == 200
     assert b.downstream_steps.count() == 1
 
 

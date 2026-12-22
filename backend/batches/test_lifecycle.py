@@ -34,7 +34,7 @@ def _ready(status=S.PLANNED):
 
 
 def _move(client, batch, to):
-    return client.patch(reverse("batch-detail", args=[batch.id]), {"status": to}, format="json")
+    return client.patch(reverse("batch-detail", args=[batch.id]), {"status": to, "reason": "test: reopened on purpose"}, format="json")   # the reason is only read when a finished batch is reopened
 
 
 # ---- the table itself --------------------------------------------------------------------------------------------

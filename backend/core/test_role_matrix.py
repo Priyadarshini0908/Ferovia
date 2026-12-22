@@ -89,7 +89,7 @@ def test_engineer_plans_and_completes_but_does_not_run_or_record():
     assert eng.patch(_detail(batch), {"status": "completed"}, format="json").status_code == 200
     assert eng.patch(_detail(batch), {"status": "active"}, format="json").status_code == 403   # reopen: Admin only
     assert eng.delete(_detail(batch)).status_code == 403
-    assert _client("admin").patch(_detail(batch), {"status": "active"}, format="json").status_code == 200
+    assert _client("admin").patch(_detail(batch), {"status": "active", "reason": "reopened for a test"}, format="json").status_code == 200
 
 
 @pytest.mark.django_db

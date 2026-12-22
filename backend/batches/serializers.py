@@ -11,11 +11,22 @@ class BatchSerializer(serializers.ModelSerializer):
     created_by_email = serializers.EmailField(source="created_by.email", read_only=True)
     phase = serializers.CharField(read_only=True)
     organism = serializers.CharField(max_length=120, required=False)
+    reopened = serializers.SerializerMethodField()
+
+    def get_reopened(self, batch):
+        """Who reopened this batch last, when, and why (from the activity record written at the moment of the reopen), or null."""
+        from core.models import ActivityLog
+        row = ActivityLog.objects.filter(action="batch_reopened", text__startswith=f"Reopened {batch.batch_code} ").select_related("user").first()
+        if row is None:
+            return None
+        who = row.user.full_name or row.user.email if row.user else "a deleted user"
+        return {"by": who, "at": row.created_at, "reason": row.text.split(": ", 1)[1] if ": " in row.text else ""}
 
     class Meta:
         model = Batch
         fields = [
             "id",
+            "reopened",
             "batch_code",
             "name",
             "organism",

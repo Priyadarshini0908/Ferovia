@@ -294,11 +294,18 @@ class BatchDetailController extends ChangeNotifier {
     }
   }
 
-  Future<String?> setStatus(String status) async {
+  /// Sample times a "check data" warning points at: the Process tab highlights those samples and scrolls to the first one.
+  List<double> focusTimes = const [];
+  void focusSamples(List<double> times) {
+    focusTimes = times;
+    notifyListeners();
+  }
+
+  Future<String?> setStatus(String status, {String? reason}) async {
     busy = true;
     notifyListeners();
     try {
-      await api.patch('api/batches/$batchId/', body: {'status': status}, fallback: 'Could not change the status.');
+      await api.patch('api/batches/$batchId/', body: {'status': status, if (reason != null) 'reason': reason}, fallback: 'Could not change the status.');
       await load();
       return null;
     } on ApiException catch (e) {

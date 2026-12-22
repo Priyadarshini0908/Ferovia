@@ -138,6 +138,10 @@ class BatchViewSet(viewsets.ModelViewSet):
         old, new = batch.status, data.get("status", batch.status)
         if new != old:
             lifecycle.check_transition(self.request.user, batch, new)   # allowed step? permission? gates met?
+        reopening = new != old and lifecycle.TRANSITIONS.get((old, new)) == "batch.reopen"
+        reason = " ".join(str(self.request.data.get("reason", "")).split())
+        if reopening and len(reason) < 3:          # permission and state were checked first (403/400); then the reason
+            raise ValidationError({"reason": ["Say why the batch is being reopened (a few words): it is stored with the activity record."]})
         changed = {k for k, v in data.items() if k != "status" and getattr(batch, k) != v}
         if changed & MEASURED_BY_READING:
             check_code(self.request.user, "reading.add")
@@ -149,6 +153,10 @@ class BatchViewSet(viewsets.ModelViewSet):
             raise ValidationError({"detail": "This batch has not started yet: measured values (current temperature, pH, DO, substrate, biomass) "
                                              "can only change once it is Running. Edit the setpoints instead."})
         serializer.save()
+        if reopening:
+            from core.models import ActivityLog
+            ActivityLog.objects.create(user=self.request.user, action="batch_reopened",
+                                       text=f"Reopened {batch.batch_code} ({lifecycle.LABELS.get(old, old)} to {lifecycle.LABELS.get(new, new)}): {reason}"[:200])
         if new != old and new == BatchStatus.RELEASED:      # the QC sign-off that releases the batch is recorded with name and time
             who = self.request.user
             Batch.objects.filter(pk=batch.pk).update(released_by=who, released_by_name=who.full_name or who.email, released_at=timezone.now())

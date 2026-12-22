@@ -204,7 +204,28 @@
     btn.setAttribute("aria-label", theme() === "light" ? "Switch to dark theme" : "Switch to light theme"); btn.title = btn.getAttribute("aria-label");
     return btn;
   };
+  /* The top bar holds the logo, the theme toggle and the sync chip. On a wide screen the SAME elements move into the side navigation
+     (logo at the top, sync and theme above the signed-in user) and the empty top bar is hidden; on a phone nothing moves. */
+  const WEB_VERSION = "Ferovia 1.0.0 (build 1)";   // the product version, the same as the phone app shows
   const topbar = () => h("div", { class: "topbar" }, wordmark(), h("div", { class: "topbar-right" }, themeButton(), syncChip()));
+  const WIDE = window.matchMedia("(min-width:900px)");
+  function placeChrome() {
+    const nav = document.querySelector("nav.nav"), tb = document.querySelector(".topbar"); if (!nav || !tb) return;
+    const brand = nav.querySelector(".side-brand"), tools = nav.querySelector(".side-tools"), right = tb.querySelector(".topbar-right");
+    const wm = document.querySelector('[data-testid="app_wordmark"]'), th = document.querySelector('[data-testid="theme_toggle_btn"]'), sy = document.querySelector('[data-testid="sync_status_text"]');
+    if (!brand || !tools || !right || !wm || !th || !sy) return;
+    if (WIDE.matches) { brand.append(wm); tools.append(sy, th); } else { tb.prepend(wm); right.append(th, sy); }
+  }
+  WIDE.addEventListener("change", placeChrome);
+  const sideFooter = () => {
+    const u = store.user || {}, name = u.full_name || u.email || "";
+    return h("div", { class: "side-foot" },
+      h("div", { class: "side-tools" }),
+      h("div", { class: "side-user", ...T("side_user_card") }, h("div", { class: "side-avatar", "aria-hidden": "true" }, initialsOf(name)),
+        h("div", { class: "side-id" }, h("div", { class: "side-name", ...T("side_user_name_text") }, name), roleBadge(u, "side_role_badge"))),
+      h("button", { class: "btn ghost side-out", ...T("side_logout_btn"), onclick: async () => { await api.logout(); store.clear(); unread = 0; location.hash = "#/login"; } }, "Sign out"),
+      h("div", { class: "side-version", ...T("side_version_text") }, WEB_VERSION));
+  };
   function renderSync() {
     const secs = Math.max(0, Math.floor((Date.now() - sync.at) / 1000));
     let txt, cls;
@@ -330,7 +351,10 @@
     const nav = h("nav", { class: "nav", "aria-label": "Main" }, tabs.map(([r, label, id]) =>
       h("button", { class: r === active ? "active" : "", "aria-label": label, ...T(id), onclick: () => { location.hash = "#/" + r; } }, svgIcon(ICONS[r]), h("span", { class: "lbl" }, label),
         r === "alerts" && unread > 0 ? h("span", { class: "badge", ...T("nav_alerts_badge_text") }, unread > 99 ? "99+" : unread) : null)));
+    nav.prepend(h("div", { class: "side-brand" }));
+    nav.append(sideFooter());
     root.replaceChildren(nav, h("main", { class: "shell" }, topbar(), viewOnly() ? h("div", { class: "readonly", ...T("readonly_banner_text") }, "View-only access: you can view data but not change anything. An Admin assigns your designation.") : null, ...content));
+    placeChrome();
     renderSync();
   }
   // quiet=true (live refresh): keep the current content on screen, swap it only when fresh data arrived.
@@ -555,12 +579,19 @@
       can("batch.create") ? h("button", { class: "btn", ...T("batches_add_btn"), onclick: () => { location.hash = "#/batches/new"; } }, "+ Add") : null));
     const filters = bstate.filters ? h("div", { class: "card" },
       select("Status", "f_status", [["", "All"], ...STATUSES.map((s) => [s, cap(s)])], bstate.status, "batches_status_dropdown"),
-      field("Organism", "f_org", bstate.organism, { t: "batches_organism_input" }),
+      select("Organism", "f_org", [["", "All organisms"], ...(bstate.organism ? [[bstate.organism, bstate.organism]] : [])], bstate.organism, "batches_organism_dropdown"),
       field("Created from (YYYY-MM-DD)", "f_from", bstate.date_from, { t: "batches_date_from_input" }),
       field("Created to (YYYY-MM-DD)", "f_to", bstate.date_to, { t: "batches_date_to_input" }),
       h("div", { class: "row", style: "margin-top:10px" },
         h("button", { class: "btn", onclick: () => { Object.assign(bstate, { status: val("f_status"), organism: val("f_org").trim(), date_from: val("f_from").trim(), date_to: val("f_to").trim(), page: 1 }); load(); } }, "Apply"),
         h("button", { class: "btn ghost", ...T("batches_clear_filters_btn"), onclick: () => { Object.assign(bstate, { status: "", organism: "", date_from: "", date_to: "", search: "", page: 1 }); views.batches(); } }, "Clear"))) : null;
+    // the choices are the organisms that exist (the presets), not free text: a typo cannot return "nothing"
+    if (bstate.filters) api.organisms().then((od) => {
+      const sel = document.getElementById("f_org"); if (!sel) return;
+      const names = [...new Set((od.results || od).map((o) => o.name).filter(Boolean))].sort();
+      if (bstate.organism && !names.includes(bstate.organism)) names.push(bstate.organism);
+      sel.replaceChildren(h("option", { value: "" }, "All organisms"), ...names.map((n) => h("option", { value: n }, n))); sel.value = bstate.organism;
+    }).catch(() => { /* the list stays on "All organisms" */ });
     const search = h("input", { type: "search", placeholder: "Search code, name, organism", value: bstate.search, ...T("batches_search_input"),
       onkeydown: (e) => { if (e.key === "Enter") { bstate.search = e.target.value.trim(); bstate.page = 1; load(); } } });
     shell("batches", top, csvIn, bstate.msg ? h("div", { class: "ok", ...T("batches_message_text") }, bstate.msg) : null, h("div", { style: "margin:10px 0" }, search), filters, list);
@@ -569,7 +600,14 @@
       loadInto(list, "batches_loading_indicator", "batches_error_banner", async (el) => {
         const d = await api.batches({ page: bstate.page, search: bstate.search, status: bstate.status, organism: bstate.organism, date_from: bstate.date_from, date_to: bstate.date_to });
         el.append(h("div", { class: "muted", ...T("batches_count_text") }, `${d.count} batches`));
-        if (!d.results.length) el.append(emptyState("No batches match.", "batches_empty_text", "bioreactor"));
+        if (!d.results.length) {
+          // say which filters are active and give a way out
+          const active = [bstate.search && `search "${bstate.search}"`, bstate.status && `status ${cap(bstate.status)}`, bstate.organism && `organism ${bstate.organism}`,
+            bstate.date_from && `created from ${bstate.date_from}`, bstate.date_to && `created to ${bstate.date_to}`].filter(Boolean);
+          el.append(emptyState(active.length ? `No batches match: ${active.join(", ")}.` : "No batches yet.", "batches_empty_text", "bioreactor"));
+          if (active.length) el.append(h("div", { class: "row", style: "justify-content:center" }, h("button", { class: "btn ghost", ...T("batches_empty_clear_btn"),
+            onclick: () => { Object.assign(bstate, { status: "", organism: "", date_from: "", date_to: "", search: "", page: 1 }); views.batches(); } }, "Clear all filters")));
+        }
         const box = h("div", { ...T("batches_list") });
         d.results.forEach((b, i) => box.append(h("div", { class: "card item", ...T(`batches_item_${i}_card`), onclick: () => { location.hash = "#/batches/" + b.id; } },
           h("div", { style: "color:#2A9D8F;font-weight:600", ...T(`batches_item_${i}_code_text`) }, b.batch_code), h("div", T(`batches_item_${i}_name_text`), b.name),
@@ -682,7 +720,7 @@
     const table = rows.length
       ? h("div", { style: "overflow-x:auto" }, h("table", { class: "tbl", ...T("batch_detail_samples_table") },
         h("thead", {}, h("tr", {}, ["Time (h)", "Biomass (g/L)", "Substrate (g/L)", "Product (g/L)", "OD600 (AU)", "QC"].concat(anyActions ? ["Actions"] : []).map((c) => h("th", {}, c)))),
-        h("tbody", {}, rows.map((r, i) => h("tr", T(`batch_detail_sample_${i}_row`),
+        h("tbody", {}, rows.map((r, i) => h("tr", { ...T(`batch_detail_sample_${i}_row`), ...(sampleFocus.times.some((t) => Math.abs(t - Number(r.time_h)) < 1e-6) ? { class: "hl", "data-focus": "1" } : {}) },
           h("td", {}, f3(r.time_h, 2)), h("td", {}, f3(r.biomass_value) + (r.biomass_estimated ? " (estimated)" : "")), h("td", {}, f3(r.substrate_g_l)), h("td", {}, f3(r.product_g_l)), h("td", {}, f3(r.od600)),
           h("td", {}, badge(r, i)),
           anyActions ? h("td", {},
@@ -774,12 +812,15 @@
       tile("batch_detail_metrics_text", "Biomass", notStarted ? NS : numOr(b.biomass_concentration, 1, "g/L"), notStarted ? "after inoculation" : `substrate ${numOr(b.substrate_concentration, 1)}`, TONE.violet, "biomass"),
       tile("batch_detail_product_text", "Product", notStarted ? NS : numOr(b.product_yield, 1, "g/L"), "yield", TONE.amber, "product"));
   }
-  function overviewYield(b, k) {
+  const sampleFocus = { times: [] };   // the samples a "check data" warning points at, highlighted in Process
+  function overviewYield(b, k, showSamples) {
     const kpiGrid = h("div", { class: "grid", ...T("batch_detail_kpi_panel") }, KPI_ROWS.map(([key, label, unit, nd]) =>
       kpi(`${label} (${unit})`, f3(k[key], nd) + (key === "yx_s" && k.biomass_estimated ? " est." : ""), `batch_detail_kpi_${key}_card`, "#2A9D8F")));
     return h("div", {},
       h("h2", T("batch_detail_kpi_title_text"), "Yield and quality" + (k.frozen ? " (frozen at completion)" : "")),
-      k.check_data ? h("div", { class: "err", ...T("batch_detail_check_data_text") }, "Check data: " + ((k.check_data_reasons || []).join("; ") || "Yp/s exceeds the theoretical maximum, so the data are suspect.")) : null,
+      k.check_data ? h("div", { class: "err", ...T("batch_detail_check_data_text") }, "Check data: " + ((k.check_data_reasons || []).join("; ") || "Yp/s exceeds the theoretical maximum, so the data are suspect."),
+        (k.check_data_samples || []).length ? h("div", { style: "margin-top:6px" }, h("button", { class: "btn ghost", type: "button", ...T("batch_detail_check_data_link_btn"), onclick: () => showSamples(k.check_data_samples.map((s) => s.time_h)) },
+          `Open the samples at t = ${k.check_data_samples.map((s) => s.time_h).join(" h and t = ")} h`)) : null) : null,
       kpiGrid,
       h("div", { class: "muted", ...T("batch_detail_kpi_note_text") }, `${k.samples || 0} complete sample(s)` + (k.theoretical_yps ? `; theoretical Yp/s ${k.theoretical_yps} g/g` : "; no simple theoretical yield for this organism") + (k.biomass_estimated ? "; Yx/s uses biomass estimated from OD600" : "")));
   }
@@ -830,6 +871,11 @@
      The server decides what is allowed and what blocks a step (GET lifecycle/); this page only draws it. */
   const LOCKED = ["completed", "downstream", "released"];
   const isLocked = (s) => LOCKED.includes(String(s).toLowerCase());
+  /* A Completed, Downstream or Released batch is a frozen record: say so, and say why nothing can be added. */
+  const FROZEN_WORDS = { completed: "Completed", downstream: "in Downstream", released: "Released" };
+  const frozenBanner = (b, tid) => !isLocked(b.status) ? null : h("div", { class: "card", style: "border-color:#94A3B8", ...T(tid) },
+    h("b", {}, "Frozen batch record"), h("div", { class: "muted" }, `This batch is ${FROZEN_WORDS[String(b.status).toLowerCase()]}. Its readings, samples and KPIs are read-only${String(b.status).toLowerCase() === "released" ? " and final." : (can("batch.reopen") ? "; reopen the batch to change them." : "; an Admin can reopen it to change them.")}`));
+  const reopenedLine = (b) => !b.reopened ? null : h("div", { class: "muted", ...T("batch_reopened_text") }, `Reopened by ${b.reopened.by} on ${fmtDate(b.reopened.at)}: ${b.reopened.reason}`);
   const gn = (v) => (v == null || v === "" ? "–" : Number.isInteger(+v) ? String(+v) : (+v).toFixed(2));
   const pn = (s) => { const n = Number(s); return s === "" || Number.isNaN(n) ? null : n; };
   let detailTab = { id: null, tab: "overview" };
@@ -1147,7 +1193,10 @@
       stages.map((s, i) => h("button", { class: "btn ghost", type: "button", ...T(`process_jump_${s.key}`), onclick: () => {
         const el = document.getElementById(`process_${s.key}`); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
       } }, `${i + 1}  ${s.short}`)));
-    return h("div", {}, jump, ...sections);
+    if (sampleFocus.times.length) setTimeout(() => {      // coming from a "check data" warning: scroll to the samples it names
+      const row = document.querySelector("tr[data-focus]"); if (row) row.scrollIntoView({ behavior: "smooth", block: "center" }); sampleFocus.times = [];
+    }, 400);
+    return h("div", {}, frozenBanner(b, "process_frozen_record_text"), jump, ...sections);
   }
 
   views.batchDetail = (id) => {
@@ -1176,6 +1225,21 @@
           h("button", { class: "btn ghost", ...T("batch_detail_abort_cancel_btn"), onclick: () => dlg.remove() }, "Cancel"))));
         document.body.append(dlg);
       };
+      const confirmReopen = (to) => {
+        const reason = h("input", { type: "text", maxlength: "120", placeholder: "Why is it being reopened? (required)", style: "width:100%", ...T("batch_detail_reopen_reason_input") });
+        const err = h("div", { class: "err", role: "alert", ...T("batch_detail_reopen_error_text") });
+        const what = to === "completed" ? "The batch goes back to Completed; the downstream work for it stops until it is started again." : "The batch returns to Running and its frozen KPIs unfreeze (they are recalculated from the live data). New readings and samples can be added again.";
+        const dlg = h("div", { class: "dialog", ...T("batch_detail_reopen_dialog") }, h("div", { class: "card" }, h("p", {}, h("b", {}, `Reopen ${b.batch_code}?`)),
+          h("p", { class: "muted", ...T("batch_detail_reopen_text") }, `${what} The reopening is recorded with your name, the time and the reason.`), reason, err,
+          h("div", { class: "row", style: "margin-top:10px" },
+            h("button", { class: "btn", ...T("batch_detail_reopen_confirm_btn"), onclick: async () => {
+              const why = reason.value.trim();
+              if (why.length < 3) { err.textContent = "Say why the batch is being reopened (a few words)."; reason.focus(); return; }
+              try { await api.patchBatch(id, { status: to, reason: why }); dlg.remove(); run(); } catch (x) { err.textContent = x.message; }
+            } }, "Reopen batch"),
+            h("button", { class: "btn ghost", ...T("batch_detail_reopen_cancel_btn"), onclick: () => dlg.remove() }, "Cancel"))));
+        document.body.append(dlg); reason.focus();
+      };
       const nx = (to) => (lc ? lc.next.find((n) => n.to === to) : null);
       const stepBtn = (to, label, tid, cls = "btn") => { const n = nx(to); return n && n.permitted ? h("button", { class: cls, disabled: n.blocked_by.length > 0, ...T(tid), onclick: () => setStatus(to) }, label) : null; };
       const reopen = lc ? lc.next.find((n) => n.reopen && n.permitted) : null;
@@ -1183,7 +1247,7 @@
       const blockedStep = [prepTo, startTo].find((n) => n && n.permitted && n.blocked_by.length);
       // Four tabs in the order the batch record is made. Nothing was removed: upstream, readings and samples are sections of Process; the
       // report and traceability are a section of Downstream (still only for roles that may generate reports).
-      const present = [["overview", "Overview"], ["process", "Process"],
+      const present = [["overview", "Overview"], ["process", isLocked(status) ? "Process record" : "Process"],
         ...(can("simulator.run") || can("ai.recommend") ? [["analysis", "Analysis"]] : []), ["downstream", "Downstream"]];
       if (!present.some(([k]) => k === detailTab.tab)) detailTab.tab = "overview";
       const tab = detailTab.tab;
@@ -1191,8 +1255,10 @@
       const overview = (k, alerts) => h("div", {},
         lc ? stepper(lc) : null,
         overviewHeader(b, lc),
+        frozenBanner(b, "overview_frozen_record_text"),
+        reopenedLine(b),
         overviewTiles(b),
-        overviewYield(b, k),
+        overviewYield(b, k, (times) => { sampleFocus.times = times; detailTab.tab = "process"; run(); }),
         overviewAlerts(alerts),
         blockedStep ? h("div", { class: "card", style: "border-color:#FBBF24", ...T("batch_detail_start_blocked_card") }, h("b", {}, "This step is blocked:"), ...blockedStep.blocked_by.map((x, i) => h("div", { class: "muted", ...T(`batch_detail_blocker_${i}_text`) }, "• " + x))) : null,
         h("div", { class: "row", style: "margin-top:12px" },
@@ -1201,7 +1267,7 @@
           status === "active" ? stepBtn("paused", "Pause", "batch_detail_pause_btn", "btn ghost") : null,
           stepBtn("completed", "Mark completed", "batch_detail_complete_btn", "btn ghost"),
           stepBtn("downstream", "Start downstream", "batch_detail_downstream_btn"),
-          reopen ? h("button", { class: "btn ghost", ...T("batch_detail_reopen_btn"), onclick: () => setStatus(reopen.to) }, status === "downstream" ? "Back to completed" : "Reopen batch") : null,
+          reopen ? h("button", { class: "btn ghost", ...T("batch_detail_reopen_btn"), onclick: () => confirmReopen(reopen.to) }, status === "downstream" ? "Back to completed" : "Reopen batch") : null,
           nx("aborted") && nx("aborted").permitted ? h("button", { class: "btn danger", ...T("batch_detail_abort_btn"), onclick: confirmAbort }, "Abort") : null,
           can("batch.edit_setpoints") && !isLocked(status) ? h("button", { class: "btn", ...T("batch_detail_edit_btn"), onclick: () => { location.hash = `#/batches/${id}/edit`; } }, "Edit") : null,
           can("batch.delete") ? h("button", { class: "btn danger", ...T("batch_detail_delete_btn"), onclick: del }, "Delete") : null));
@@ -1548,14 +1614,16 @@
         h("div", { class: "pro-name", ...T("profile_name_text") }, name),
         h("div", { class: "pro-meta", ...T("profile_email_text") }, u.email),
         h("div", { class: "pro-meta", ...T("profile_employee_id_text") }, u.employee_id ? `Employee ID ${u.employee_id}` : "No employee ID yet"),
-        h("div", { class: "row", style: "gap:6px;margin-top:6px" }, roleBadge(u, "profile_role_badge")),
-        h("div", { class: "pro-meta", ...T("profile_role_text") }, `${u.role === "admin" ? "Admin" : "Employee"} account · ${designationOf(u)}`)));
+        h("div", { class: "row", style: "gap:6px;margin-top:6px;flex-wrap:wrap", ...T("profile_role_text") }, roleBadge(u, "profile_role_badge"),
+          has_(u.department) ? h("span", { class: "chip", style: "--c:#38BDF8", ...T("profile_department_text") }, u.department) : null)));
   }
   function fillExtras(host, u) {
     const render = (px) => {
       const st = px.stats, parts = [];
+      // a counter this account can never produce shows a dash, not a 0 that looks like a measurement
+      const STAT_NEEDS = { batches: "batch.create", samples: "sample.manage", verified: "qc.verify", alerts: "alert.acknowledge", reports: "report.generate" };
       parts.push(st ? h("div", { class: "stats", ...T("profile_stats_row") }, [["Batches", st.batches, "batches"], ["Samples", st.samples, "samples"], ["QC verified", st.samples_verified, "verified"], ["Alerts handled", st.alerts_handled, "alerts"], ["Reports", st.reports, "reports"]]
-        .map(([l, v, k]) => h("div", { class: "stat" }, h("div", { class: "stat-v", ...T(`profile_stat_${k}_text`) }, String(v ?? 0)), h("div", { class: "stat-l" }, l)))) : null);
+        .map(([l, v, k]) => h("div", { class: "stat" }, h("div", { class: "stat-v", ...T(`profile_stat_${k}_text`) }, can(STAT_NEEDS[k]) && v != null ? String(v) : "–"), h("div", { class: "stat-l" }, l)))) : null);
       const certs = (px.certs && px.certs.results) || [];
       const warn = certs.filter((c) => c.state === "expired" || c.state === "expiring").length;
       parts.push(section("Training and certifications", "profile_certs_title_text",
@@ -1588,8 +1656,7 @@
       el.append(profileHero(u), extras, h("div", { class: "card", ...T("profile_summary_card") },
         h("div", { class: "muted", ...T("profile_status_text") }, u.is_active ? "Active" : "Inactive"),
         row("Joined", fmtDate(u.date_joined), "profile_joined_text"), row("Last login", fmtDate(u.last_login), "profile_last_login_text"),
-        row("Phone", u.phone, "profile_phone_text"), row("Designation (set by an Admin)", u.designation, "profile_designation_text"), row("Department", u.department, "profile_department_text"),
-        row("Batches created", String(u.batches_created), "profile_batches_created_text")),
+        row("Phone", u.phone, "profile_phone_text")),
         h("div", { class: "row", style: "margin-top:12px" }, h("button", { class: "btn ghost", ...T("profile_edit_toggle_btn"), onclick: () => { const f = document.getElementById("pf_form"); f.style.display = f.style.display === "none" ? "" : "none"; } }, "Edit profile"),
           h("button", { class: "btn ghost", ...T("profile_password_toggle_btn"), onclick: () => { const f = document.getElementById("pw_form"); f.style.display = f.style.display === "none" ? "" : "none"; } }, "Change password")),
         h("div", { class: "card", id: "pf_form", style: "display:none", ...T("profile_edit_form") }, h("h2", { style: "margin-top:0" }, "Edit profile"), field("Full name", "pf_name", u.full_name, { t: "profile_fullname_input" }),

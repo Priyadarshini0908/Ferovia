@@ -104,7 +104,7 @@ def test_kpis_freeze_when_completed_and_unfreeze_when_reopened(admin):
     d = admin.get(f"/api/batches/{b.id}/kpis/").json()
     assert d["kpis"]["titre"] == 38.0 and d["kpis"]["frozen"] is True and d["kpis"]["frozen_at"]
     # re-open -> live again; the sample can now be added and is included
-    admin.patch(f"/api/batches/{b.id}/", {"status": "active"}, format="json")
+    assert admin.patch(f"/api/batches/{b.id}/", {"status": "active", "reason": "Late sample to add"}, format="json").status_code == 200
     assert admin.post(f"/api/batches/{b.id}/samples/", {"time_h": 12, "substrate_g_l": 10, "product_g_l": 50, "od600": 20}, format="json").status_code == 201
     d = admin.get(f"/api/batches/{b.id}/kpis/").json()
     assert d["kpis"]["frozen"] is False and d["kpis"]["titre"] == 50.0
@@ -162,3 +162,15 @@ def test_best_past_batch_comparison(admin):
     samples(lone, [(0, 1.0, 100, 0), (6, 2.0, 60, 5)])
     d = admin.get(f"/api/batches/{lone.id}/golden-compare/").json()
     assert d["best_batch"] is None and d["best"] is None and d["current"][0] == 1.0
+
+
+def test_check_data_names_the_samples_and_the_values_it_came_from():
+    """The warning says which measurements gave the impossible yield (first and last sample with substrate and product) and which sample is the suspect."""
+    from batches.science import Point, compute_kpis
+    pts = [Point(t=0, temperature=None, ph=None, dissolved_oxygen=None, od600=None, glucose_g_l=100, product_g_l=0, biomass_g_l=1),
+           Point(t=24, temperature=None, ph=None, dissolved_oxygen=None, od600=None, glucose_g_l=20, product_g_l=95, biomass_g_l=8)]
+    k = compute_kpis(pts, 0.511)
+    assert k["check_data"] and k["check_data_samples"] == [{"time_h": 0, "role": "first"}, {"time_h": 24, "role": "last"}]
+    why = k["check_data_reasons"][0]
+    assert "t = 0 h" in why and "t = 24 h" in why and "product rose 95.0 g/L" in why and "check the data" in why
+    assert compute_kpis(pts[:1], 0.511)["check_data_samples"] == []

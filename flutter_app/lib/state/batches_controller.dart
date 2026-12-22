@@ -15,6 +15,8 @@ class BatchesController extends ChangeNotifier {
   String? error;
   String search = '';
   String status = ''; // '' = all
+  String organism = ''; // '' = all organisms
+  List<String> organisms = const []; // the organisms that exist (presets), for the dropdown
   int page = 1;
   bool hasNext = false;
   int count = 0;
@@ -32,7 +34,7 @@ class BatchesController extends ChangeNotifier {
     notifyListeners();
     try {
       final j = await api.get('api/batches/',
-          query: {'page': '1', 'page_size': '20', 'search': search.trim(), 'status': status},
+          query: {'page': '1', 'page_size': '20', 'search': search.trim(), 'status': status, 'organism': organism},
           fallback: 'Failed to load batches.');
       if (gen != _generation) return; // a newer search replaced this one
       final p = BatchPage.fromJson(j as Map<String, dynamic>);
@@ -58,7 +60,7 @@ class BatchesController extends ChangeNotifier {
     notifyListeners();
     try {
       final j = await api.get('api/batches/',
-          query: {'page': '${page + 1}', 'page_size': '20', 'search': search.trim(), 'status': status});
+          query: {'page': '${page + 1}', 'page_size': '20', 'search': search.trim(), 'status': status, 'organism': organism});
       final p = BatchPage.fromJson(j as Map<String, dynamic>);
       items.addAll(p.items);
       page += 1;
@@ -76,6 +78,38 @@ class BatchesController extends ChangeNotifier {
     _debounce?.cancel();
     _debounce = Timer(delay, load);
     notifyListeners();
+  }
+
+  /// The organism dropdown is built from the organisms that exist, not typed.
+  Future<void> loadOrganisms() async {
+    try {
+      final j = await api.get('api/organisms/') as Map<String, dynamic>;
+      organisms = {for (final e in ((j['results'] as List?) ?? const []).whereType<Map>()) (e['name'] as String? ?? '')}.where((n) => n.isNotEmpty).toList()..sort();
+      notifyListeners();
+    } on ApiException {
+      // the dropdown stays on "All organisms"
+    }
+  }
+
+  void setOrganism(String v) {
+    organism = v;
+    load();
+  }
+
+  bool get filtered => search.trim().isNotEmpty || status.isNotEmpty || organism.isNotEmpty;
+
+  /// Which filters are on, in words (for the "nothing matches" message).
+  String get activeFilters => [
+        if (search.trim().isNotEmpty) 'search "${search.trim()}"',
+        if (status.isNotEmpty) 'status ${status[0].toUpperCase()}${status.substring(1)}',
+        if (organism.isNotEmpty) 'organism $organism',
+      ].join(', ');
+
+  void clearFilters() {
+    search = '';
+    status = '';
+    organism = '';
+    load();
   }
 
   void setStatus(String v) {

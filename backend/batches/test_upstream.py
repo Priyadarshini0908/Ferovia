@@ -153,7 +153,7 @@ def test_pausing_and_resuming_or_reopening_needs_no_new_records():
     assert op.patch(reverse("batch-detail", args=[batch.id]), {"status": "paused"}, format="json").status_code == 200
     assert op.patch(reverse("batch-detail", args=[batch.id]), {"status": "active"}, format="json").status_code == 200
     done = _batch(S.COMPLETED)
-    assert _client("admin").patch(reverse("batch-detail", args=[done.id]), {"status": "active"}, format="json").status_code == 200
+    assert _client("admin").patch(reverse("batch-detail", args=[done.id]), {"status": "active", "reason": "reopened for a test"}, format="json").status_code == 200
 
 
 def test_no_new_batch_can_be_created_already_running_but_finished_history_can_be_imported():

@@ -128,6 +128,80 @@ void main() {
     });
   });
 
+  group('a finished batch is a frozen record; reopening asks for a reason', () {
+    const roles = {
+      'Engineer': ['batch.view', 'batch.create', 'batch.edit_setpoints', 'batch.complete'],
+      'Operator': operatorPerms,
+      'QC Analyst': qcPerms,
+      'Admin': ['batch.view', 'batch.create', 'batch.reopen', 'batch.edit_setpoints'],
+    };
+    for (final e in roles.entries) {
+      testWidgets('${e.key}: the Overview and the Process record say the batch is frozen; Reopen only for the role that may', (t) async {
+        final be = FakeBackend()..batch1Status = 'completed';
+        await boot(t, be, perms: e.value);
+        await openFirstBatch(t);
+        expect(byTag('overview_frozen_record_text'), findsOneWidget);
+        expect(t.getSemantics(byTag('overview_frozen_record_text')).label, contains('read-only'));
+        expect(find.text('Process record'), findsOneWidget);
+        if (e.value.contains('batch.reopen')) {
+          await scrollTo(t, 'batch_detail_reopen_btn');
+          expect(byTag('batch_detail_reopen_btn'), findsOneWidget);
+        } else {
+          expect(byTag('batch_detail_reopen_btn'), findsNothing);
+        }
+        await t.tap(find.byKey(const Key('batch_tab_process')));
+        await t.pumpAndSettle();
+        expect(byTag('process_frozen_record_text'), findsOneWidget);
+        await close(t);
+      });
+    }
+
+    testWidgets('Reopen: a confirmation says what happens, a reason is required, and it is sent with the status change', (t) async {
+      final be = FakeBackend()..batch1Status = 'completed';
+      await boot(t, be, perms: const ['batch.view', 'batch.reopen']);
+      await openFirstBatch(t);
+      await scrollTo(t, 'batch_detail_reopen_btn');
+      await t.tap(byTag('batch_detail_reopen_btn'));
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('batch_detail_reopen_dialog')), findsOneWidget);
+      expect(find.textContaining('unfreeze'), findsOneWidget);
+      expect(find.textContaining('recorded with your name'), findsOneWidget);
+      await t.tap(find.byKey(const Key('batch_detail_reopen_confirm_btn')));            // no reason yet
+      await t.pumpAndSettle();
+      expect(byTag('batch_detail_reopen_error_text'), findsOneWidget);
+      expect(be.where((r) => r.method == 'PATCH' && r.body.contains('"status":"active"')), isEmpty);
+      await t.enterText(byTag('batch_detail_reopen_reason_input'), 'Wrong end time was entered');
+      await t.tap(find.byKey(const Key('batch_detail_reopen_confirm_btn')));
+      await t.pumpAndSettle();
+      final sent = be.where((r) => r.method == 'PATCH' && r.body.contains('"status":"active"'));
+      expect(sent, hasLength(1));
+      expect(sent.single.body, contains('Wrong end time was entered'));
+      await close(t);
+    });
+  });
+
+  group('the "check data" warning says where to check', () {
+    testWidgets('it names the samples and a button opens them in Process, highlighted', (t) async {
+      final be = FakeBackend()
+        ..kpisBody = {
+          'kpis': {'titre': 95, 'yp_s': 1.19, 'check_data': true, 'frozen': false,
+                   'check_data_reasons': ['Yp/s 1.19 g/g is above the theoretical maximum 0.511 g/g. It is calculated from the samples at t = 0 h and t = 24 h: check the data in those two samples.'],
+                   'check_data_samples': [{'time_h': 0, 'role': 'first'}, {'time_h': 24, 'role': 'last'}]},
+          'spec': {'pct_in_spec_overall': 96.4},
+        };
+      await boot(t, be, perms: viewerPerms);
+      await openFirstBatch(t);
+      await scrollTo(t, 'batch_detail_check_data_banner');
+      expect(find.textContaining('t = 24 h'), findsWidgets);
+      await scrollTo(t, 'batch_detail_check_data_link_btn');
+      expect(find.text('Open the samples at t = 0 h and t = 24 h'), findsOneWidget);
+      await t.tap(byTag('batch_detail_check_data_link_btn'));
+      await t.pumpAndSettle();
+      expect(byTag('process_jump_samples'), findsOneWidget);                 // now in the Process tab
+      await close(t);
+    });
+  });
+
   group('upstream tab', () {
     testWidgets('shows the checklist and the recorded values with their lot numbers', (t) async {
       final be = FakeBackend();

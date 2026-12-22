@@ -46,7 +46,7 @@ def test_wide_screen_has_a_side_navigation_and_uses_the_width(fresh, name, w, h)
     nav = fresh.execute_script("const r=document.querySelector('nav.nav').getBoundingClientRect(); return {l:r.left,t:r.top,w:r.width,h:r.height,vh:window.innerHeight}")
     assert nav["l"] <= 1 and nav["t"] <= 1 and 150 <= nav["w"] <= 280, f"not a side navigation: {nav}"
     assert nav["h"] >= nav["vh"] - 2, f"the side navigation does not run the full height: {nav}"
-    items = fresh.execute_script("return [...document.querySelectorAll('nav.nav button')].map(b=>{const r=b.getBoundingClientRect();return [r.left,r.top,r.width]})")
+    items = fresh.execute_script("return [...document.querySelectorAll('nav.nav button[data-testid^=nav_]')].map(b=>{const r=b.getBoundingClientRect();return [r.left,r.top,r.width]})")
     assert len(items) == 4 and all(i[0] >= 0 and i[2] > 120 for i in items) and items == sorted(items, key=lambda i: i[1]), items   # stacked, not in a row
     main = fresh.execute_script("const r=document.querySelector('main.shell > *:nth-child(2)').getBoundingClientRect(); return {l:r.left,w:r.width}")
     assert main["l"] >= nav["w"] - 2, f"content sits under the navigation: {main}"
@@ -63,6 +63,40 @@ def test_narrow_screens_keep_the_bottom_navigation(fresh, name, w, h):
     assert nav["t"] > nav["vh"] / 2 and nav["w"] >= nav["vw"] - 20, nav
 
 
+@pytest.mark.parametrize("role", ["engineer", "operator", "qc", "admin"])
+@pytest.mark.parametrize("name,w,h", [("1280", 1280, 800), ("1440", 1440, 900)])
+def test_wide_sidebar_holds_logo_user_sync_theme_and_version_and_the_top_bar_is_gone(fresh, role, name, w, h):
+    go(fresh, "dashboard", role); assert has(fresh, "nav_dashboard_tab", 40)
+    fresh.set_window_size(w, h + 120); time.sleep(0.8)
+    nav = fresh.execute_script("const r=document.querySelector('nav.nav').getBoundingClientRect(); return {l:r.left,t:r.top,r:r.right,b:r.bottom,vh:window.innerHeight}")
+    for tid in ("app_wordmark", "side_user_name_text", "side_role_badge", "side_logout_btn", "sync_status_text", "theme_toggle_btn", "side_version_text"):
+        box = fresh.execute_script("const e=document.querySelector(`[data-testid=${arguments[0]}]`); if(!e) return null; const r=e.getBoundingClientRect(); return {l:r.left,t:r.top,r:r.right,b:r.bottom,w:r.width,h:r.height}", tid)
+        assert box and box["w"] > 0 and box["h"] > 0, f"{tid} is not shown in the sidebar"
+        assert box["l"] >= nav["l"] - 1 and box["r"] <= nav["r"] + 1 and box["t"] >= nav["t"] - 1 and box["b"] <= nav["vh"] + 1, (tid, box, nav)
+    assert fresh.execute_script("return getComputedStyle(document.querySelector('.topbar')).display") == "none"      # nothing useful is left in the top bar
+    me = api("GET", "api/auth/profile/", role).json()
+    assert (me["full_name"] or me["email"]) in find(fresh, "side_user_name_text").text and find(fresh, "side_role_badge").text.strip()
+    assert fresh.execute_script("return document.documentElement.scrollWidth - window.innerWidth") <= 1
+
+
+@pytest.mark.parametrize("name,w,h", [("320", 320, 568), ("360", 360, 740), ("landscape", 740, 360)])
+def test_phone_layout_keeps_the_top_bar_and_has_no_sidebar_footer(fresh, name, w, h):
+    go(fresh, "dashboard", "operator"); assert has(fresh, "nav_dashboard_tab", 40)
+    fresh.set_window_size(w, h + 120); time.sleep(0.8)
+    assert fresh.execute_script("return getComputedStyle(document.querySelector('.topbar')).display") != "none"
+    assert fresh.execute_script("return !!document.querySelector('.topbar [data-testid=app_wordmark]') && !!document.querySelector('.topbar [data-testid=theme_toggle_btn]') && !!document.querySelector('.topbar [data-testid=sync_status_text]')")
+    assert fresh.execute_script("return getComputedStyle(document.querySelector('.side-foot')).display") == "none"
+    assert fresh.execute_script("return document.documentElement.scrollWidth - window.innerWidth") <= 1
+
+
+def test_the_sidebar_chrome_moves_back_to_the_top_bar_when_the_window_gets_narrow(fresh):
+    go(fresh, "dashboard", "admin"); assert has(fresh, "nav_dashboard_tab", 40)
+    fresh.set_window_size(1280, 920); time.sleep(0.8)
+    assert fresh.execute_script("return !!document.querySelector('nav .side-brand [data-testid=app_wordmark]')")
+    fresh.set_window_size(500, 920); time.sleep(0.8)
+    assert fresh.execute_script("return !!document.querySelector('.topbar [data-testid=app_wordmark]') && !!document.querySelector('.topbar [data-testid=theme_toggle_btn]')")
+
+
 def test_no_digital_id_badge_but_the_employee_id_is_shown(fresh):
     go(fresh, "profile", "admin"); assert has(fresh, "profile_header_card", 40)
     assert absent(fresh, "profile_id_badge", 0.5) and absent(fresh, "profile_qr_code", 0.5)
@@ -72,6 +106,28 @@ def test_no_digital_id_badge_but_the_employee_id_is_shown(fresh):
     page = fresh.find_element(By.CSS_SELECTOR, "main.shell").text
     assert len(fresh.find_elements(By.CSS_SELECTOR, '[data-testid="profile_employee_id_text"]')) == 1
     assert page.count("FRV-0001") == 1 and page.upper().count("EMPLOYEE ID") == 1, page
+
+
+STAT_NEEDS = {"batches": "batch.create", "samples": "sample.manage", "verified": "qc.verify", "alerts": "alert.acknowledge", "reports": "report.generate"}
+STAT_KEY = {"batches": "batches", "samples": "samples", "verified": "samples_verified", "alerts": "alerts_handled", "reports": "reports"}
+
+
+@pytest.mark.parametrize("role", ["engineer", "operator", "qc", "admin"])
+def test_profile_for_every_role_says_the_role_once_and_shows_real_counters(fresh, role):
+    go(fresh, "profile", role); assert has(fresh, "profile_header_card", 40)
+    head = find(fresh, "profile_header_card").text.lower()
+    assert [l.strip() for l in head.splitlines()].count(TITLE[role]) == 1, head                          # the role is said once in the card (badge), not as badge + sentence + designation
+    page = fresh.find_element(By.CSS_SELECTOR, "main.shell").text
+    assert page.count("FRV-") == 1                                      # Employee ID once
+    perms = api("GET", "api/auth/profile/", role).json()["permissions"]
+    stats = api("GET", "api/auth/stats/", role).json()
+    assert has(fresh, "profile_stat_batches_text", 40)
+    for k, need in STAT_NEEDS.items():
+        shown = find(fresh, f"profile_stat_{k}_text").text
+        assert shown == (str(stats[STAT_KEY[k]]) if need in perms else "–"), (role, k, shown, stats)
+    summary = find(fresh, "profile_summary_card").text
+    for label in ("Designation", "Department", "Employee ID", "Batches created"):
+        assert label not in summary, (label, summary)                   # these live in the card at the top, not repeated below
 
 
 def test_signature_box_fits_the_dark_theme_and_has_a_hint(fresh):

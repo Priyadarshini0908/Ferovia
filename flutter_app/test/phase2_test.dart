@@ -80,7 +80,33 @@ void main() {
       await t.pump(const Duration(milliseconds: 600));
       await t.pumpAndSettle();
       expect(byTag('batches_empty'), findsOneWidget);
-      expect(find.text('No batches match your search.'), findsOneWidget);
+      expect(find.text('No batches match: search "zzzz".'), findsOneWidget);   // says which filter is on
+      expect(byTag('batches_empty_clear_btn'), findsOneWidget);
+      await t.tap(byTag('batches_empty_clear_btn'));                          // and offers a way out
+      await t.pumpAndSettle();
+      expect(find.text('B-100'), findsOneWidget);
+      await close(t);
+    });
+
+    testWidgets('the organism filter is a dropdown of the organisms that exist; with a status on top, "nothing" names both filters', (t) async {
+      final be = FakeBackend();
+      await boot(t, be);
+      await openTab(t, 'nav_batches_tab');
+      expect(find.byKey(const Key('batches_organism_dropdown')), findsOneWidget);
+      await t.tap(find.byKey(const Key('batches_organism_dropdown')));
+      await t.pumpAndSettle();
+      expect(find.text('All organisms'), findsWidgets);
+      await t.tap(find.text('Escherichia coli').last);
+      await t.pumpAndSettle();
+      expect(be.where((r) => r.url.queryParameters['organism'] == 'Escherichia coli'), isNotEmpty);
+      expect(find.text('B-100'), findsNothing);
+      expect(find.text('B-200'), findsOneWidget);
+      await t.tap(byTag('batches_filter_prepared'));
+      await t.pumpAndSettle();
+      expect(find.text('No batches match: status Prepared, organism Escherichia coli.'), findsOneWidget);
+      await t.tap(byTag('batches_empty_clear_btn'));
+      await t.pumpAndSettle();
+      expect(find.text('B-100'), findsOneWidget);
       await close(t);
     });
 

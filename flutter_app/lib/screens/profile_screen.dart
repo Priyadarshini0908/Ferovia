@@ -48,7 +48,7 @@ class ProfileScreen extends StatelessWidget {
         _Header(me: me, title: title),
         const SizedBox(height: 14),
         const SectionTitle('Activity in numbers', 'profile_stats_title'),
-        _Stats(stats: pc.stats),
+        _Stats(stats: pc.stats, perms: perms),
         const SectionTitle('Training and certifications', 'profile_certs_title'),
         _Certs(pc: pc),
         const SectionTitle('Digital signature', 'profile_signature_title'),
@@ -160,14 +160,17 @@ class _Header extends StatelessWidget {
 
 class _Stats extends StatelessWidget {
   final ProfileStats stats;
-  const _Stats({required this.stats});
+  final Set<String> perms;
+  const _Stats({required this.stats, required this.perms});
   @override
   Widget build(BuildContext context) {
+    // A counter this account can never produce shows a dash, not a 0 that looks like a measurement (same rule as the web app).
     final items = [
-      ('profile_stat_batches', 'Batches', stats.batches, Icons.science_outlined, 'created by me'),
-      ('profile_stat_samples', 'Samples', stats.samples, Icons.biotech_outlined, 'added by me'),
-      ('profile_stat_alerts', 'Alerts handled', stats.alertsHandled, Icons.notifications_active_outlined, 'acknowledged'),
-      ('profile_stat_reports', 'Reports', stats.reports, Icons.picture_as_pdf_outlined, 'downloaded'),
+      ('profile_stat_batches', 'Batches', perms.contains('batch.create') ? '${stats.batches}' : '–', Icons.science_outlined, 'created by me'),
+      ('profile_stat_samples', 'Samples', perms.contains('sample.manage') ? '${stats.samples}' : '–', Icons.biotech_outlined, 'added by me'),
+      ('profile_stat_verified', 'QC verified', perms.contains('qc.verify') ? '${stats.samplesVerified}' : '–', Icons.verified_outlined, 'verified by me'),
+      ('profile_stat_alerts', 'Alerts handled', perms.contains('alert.acknowledge') ? '${stats.alertsHandled}' : '–', Icons.notifications_active_outlined, 'acknowledged'),
+      ('profile_stat_reports', 'Reports', perms.contains('report.generate') ? '${stats.reports}' : '–', Icons.picture_as_pdf_outlined, 'downloaded'),
     ];
     final fx = context.fx;
     return Column(children: [
@@ -189,7 +192,7 @@ class _Stats extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('$n', style: Theme.of(context).textTheme.titleLarge),
+                    Text(n, style: Theme.of(context).textTheme.titleLarge),
                     Text(label, style: TextStyle(color: fx.textSecondary, fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
                   ]),
                 ),

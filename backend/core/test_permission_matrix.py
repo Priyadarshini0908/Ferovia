@@ -60,7 +60,7 @@ ACTIONS = {
     "edit setpoints": ("batch.edit_setpoints", lambda c: c.patch(_url("batch-detail", _batch().id), {"target_ph": 6.0}, format="json")),
     "pause batch": ("batch.operate", lambda c: c.patch(_url("batch-detail", _batch().id), {"status": "paused"}, format="json")),
     "complete batch": ("batch.complete", lambda c: c.patch(_url("batch-detail", _batch().id), {"status": "completed"}, format="json")),
-    "reopen batch": ("batch.reopen", lambda c: c.patch(_url("batch-detail", _batch(status=BatchStatus.COMPLETED).id), {"status": "active"}, format="json")),
+    "reopen batch": ("batch.reopen", lambda c: c.patch(_url("batch-detail", _batch(status=BatchStatus.COMPLETED).id), {"status": "active", "reason": "reopened for a test"}, format="json")),
     "delete batch": ("batch.delete", lambda c: c.delete(_url("batch-detail", _batch().id))),
     "add reading": ("reading.add", lambda c: c.post(_url("batch-readings", _batch().id), {"time_h": 1, "temperature_c": 30, "ph": 5, "do_pct": 40}, format="json")),
     "import readings csv": ("reading.add", lambda c: c.post(_url("batch-readings-import", _batch().id), _csv("time_h,temperature_c,ph,do_pct\n2,30,5,40\n"), format="multipart")),

@@ -141,7 +141,7 @@ def compute_kpis(points: list[Point], theoretical_yps: float | None = None) -> d
     out = {
         **base, "samples": len(sp), "pct_of_theoretical": None, "substrate_conversion_pct": None,
         "max_mu_obs": None, "doubling_time_h": None, "theoretical_yps": theoretical_yps,
-        "biomass_estimated": any(p.biomass_estimated for p in points), "check_data": False, "check_data_reasons": [],
+        "biomass_estimated": any(p.biomass_estimated for p in points), "check_data": False, "check_data_reasons": [], "check_data_samples": [],
     }
     if len(sp) >= 2:
         first, last = sp[0], sp[-1]
@@ -154,7 +154,14 @@ def compute_kpis(points: list[Point], theoretical_yps: float | None = None) -> d
         out["pct_of_theoretical"] = _r(100 * out["yp_s"] / theoretical_yps, 1)
         if out["yp_s"] > theoretical_yps:
             out["check_data"] = True
-            out["check_data_reasons"].append(f"Yp/s {out['yp_s']} g/g is above the theoretical maximum {theoretical_yps} g/g: check the data.")
+            # Yp/s = (P_end - P_0) / (S_0 - S_end): it comes from the first and the last sample that have both substrate and product.
+            first, last = sp[0], sp[-1]
+            out["check_data_samples"] = [{"time_h": first.t, "role": "first"}, {"time_h": last.t, "role": "last"}]
+            out["check_data_reasons"].append(
+                f"Yp/s {out['yp_s']} g/g is above the theoretical maximum {theoretical_yps} g/g. It is calculated from the product and substrate of the samples at "
+                f"t = {first.t:g} h (product {first.product_g_l:g}, substrate {first.glucose_g_l:g} g/L) and t = {last.t:g} h (product {last.product_g_l:g}, "
+                f"substrate {last.glucose_g_l:g} g/L): product rose {last.product_g_l - first.product_g_l:.1f} g/L while substrate fell {first.glucose_g_l - last.glucose_g_l:.1f} g/L. "
+                f"Most likely the product value of the t = {last.t:g} h sample is too high: check the data in those two samples.")
     xs = [(p.t, p.biomass_g_l) for p in points if p.biomass_g_l]
     mus = [m for _, m in observed_mu([t for t, _ in xs], [x for _, x in xs])]
     if mus:

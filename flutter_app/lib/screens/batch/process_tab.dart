@@ -20,7 +20,9 @@ class ProcessStage {
 class ProcessTab extends StatefulWidget {
   final List<ProcessStage> stages;
   final Future<void> Function() onRefresh;
-  const ProcessTab({super.key, required this.stages, required this.onRefresh});
+  /// Shown above the stages (the frozen-record note of a finished batch).
+  final Widget? banner;
+  const ProcessTab({super.key, required this.stages, required this.onRefresh, this.banner});
   @override
   State<ProcessTab> createState() => _ProcessTabState();
 }
@@ -41,6 +43,7 @@ class _ProcessTabState extends State<ProcessTab> {
     final stages = widget.stages;
     // The jump bar stays at the top while the sections scroll under it, so you can always hop to another stage.
     return Column(children: [
+      if (widget.banner != null) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 0), child: widget.banner),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
         child: Row(children: [

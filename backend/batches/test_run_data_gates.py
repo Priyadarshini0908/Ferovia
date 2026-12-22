@@ -112,3 +112,38 @@ def test_the_lifecycle_still_works_end_to_end_with_the_gates():
     assert op.patch(reverse("batch-detail", args=[b.id]), {"status": "active"}, format="json").status_code == 200
     assert eng.patch(reverse("batch-detail", args=[b.id]), {"status": "completed"}, format="json").status_code == 200
     assert op.post(reverse("batch-readings", args=[b.id]), {**READING, "time_h": 4}, format="json").status_code == 400  # run over: locked
+
+
+# ---- Reopening a finished batch: a reason is required, only the role with batch.reopen may do it, and the record is shown on the batch ----
+@pytest.mark.parametrize("role,allowed", [("admin", True), ("engineer", False), ("operator", False), ("qc", False)])
+def test_reopen_needs_the_permission_and_a_reason_and_is_recorded(role, allowed):
+    from core.models import ActivityLog
+    b = _batch(S.COMPLETED)
+    c = _client(role)
+    url = reverse("batch-detail", args=[b.id])
+    r = c.patch(url, {"status": "active"}, format="json")
+    assert r.status_code == (400 if allowed else 403), (role, r.content)           # allowed role: the missing reason is refused; others: no permission
+    if allowed:
+        assert "reason" in r.json()
+        assert c.patch(url, {"status": "active", "reason": "  "}, format="json").status_code == 400
+        assert c.patch(url, {"status": "active", "reason": "ab"}, format="json").status_code == 400
+    b.refresh_from_db(); assert b.status == S.COMPLETED                              # nothing changed so far
+    r = c.patch(url, {"status": "active", "reason": "Wrong end time was entered"}, format="json")
+    if not allowed:
+        assert r.status_code == 403
+        assert not ActivityLog.objects.filter(action="batch_reopened").exists()
+        return
+    assert r.status_code == 200, r.content
+    b.refresh_from_db(); assert b.status == S.ACTIVE
+    row = ActivityLog.objects.get(action="batch_reopened")
+    assert b.batch_code in row.text and "Wrong end time was entered" in row.text
+    shown = c.get(url).json()["reopened"]                                            # who, when and why, on the batch itself
+    assert shown["reason"] == "Wrong end time was entered" and shown["by"] and shown["at"]
+
+
+def test_a_batch_that_was_never_reopened_says_so_and_other_steps_need_no_reason():
+    b = _batch(S.PLANNED)
+    c = _client("admin")
+    assert c.get(reverse("batch-detail", args=[b.id])).json()["reopened"] is None
+    done = _batch(S.ACTIVE)
+    assert c.patch(reverse("batch-detail", args=[done.id]), {"status": "completed"}, format="json").status_code == 200   # completing needs no reason

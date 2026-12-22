@@ -179,3 +179,24 @@ def test_api_rejects_out_of_range_values(field, value):
             "current_ph": 5, "target_ph": 5, "dissolved_oxygen": 40, "substrate_concentration": 1, "biomass_concentration": 1, "product_yield": 0}
     body[field] = value
     assert api("POST", "api/batches/", "engineer", json=body).status_code == 400
+
+
+# ---- the organism filter is a dropdown of the organisms that exist; an empty result names the filters and offers a way out ----
+@pytest.mark.parametrize("role", ["engineer", "operator", "qc", "admin"])
+def test_organism_filter_is_a_dropdown_and_an_empty_result_names_the_filters(fresh, role):
+    from selenium.webdriver.support.ui import Select
+    go(fresh, "batches", role); click(fresh, "batches_filter_toggle_btn"); assert has(fresh, "batches_organism_dropdown", 10)
+    def options(d):
+        return [o.text for o in Select(find(d, "batches_organism_dropdown")).options]
+    assert wait(fresh, 20).until(lambda d: len(options(d)) > 1)           # filled from the organisms that exist
+    opts = options(fresh); assert opts[0] == "All organisms" and "Saccharomyces cerevisiae" in opts
+    Select(find(fresh, "batches_organism_dropdown")).select_by_visible_text("Saccharomyces cerevisiae")
+    fresh.execute_script("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Apply').click()")
+    assert has(fresh, "batches_count_text", 20)
+    # a status that no such batch has: the message says which filters are on
+    type_into(fresh, "batches_search_input", "zzzz-no-such-batch"); fresh.find_element(*by_tid("batches_search_input")).send_keys("\n")
+    assert has(fresh, "batches_empty_text", 20)
+    text = find(fresh, "batches_empty_text").text
+    assert "zzzz-no-such-batch" in text and "organism Saccharomyces cerevisiae" in text, text
+    click(fresh, "batches_empty_clear_btn")
+    assert has(fresh, "batches_count_text", 20) and absent(fresh, "batches_empty_text", 3)

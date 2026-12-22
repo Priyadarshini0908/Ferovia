@@ -287,6 +287,7 @@ class FakeBackend {
             list = list.where((b) => '${b['batch_code']} ${b['name']} ${b['organism']}'.toLowerCase().contains(search)).toList();
           }
           if ((q['status'] ?? '').isNotEmpty) list = list.where((b) => b['status'] == q['status']).toList();
+          if ((q['organism'] ?? '').isNotEmpty) list = list.where((b) => '${b['organism']}'.toLowerCase().contains(q['organism']!.toLowerCase())).toList();
           if (q['mine'] == 'true') list = list.take(1).toList();
           return jsonResponse({'count': list.length, 'next': null, 'previous': null, 'results': list});
         }

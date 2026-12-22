@@ -132,3 +132,22 @@ h2{display:flex;align-items:center;gap:8px;margin:22px 0 10px}h2::before{content
   .shell>*{max-width:1180px;margin-left:auto;margin-right:auto}
 }
 @media(min-width:1400px){.shell{padding-right:64px}.shell>*{max-width:1240px}}
+.side-brand,.side-foot{display:none}
+@media(min-width:900px){
+  .topbar{display:none}
+  .nav{padding-top:20px}
+  .side-brand{display:block;padding:4px 14px 18px}
+  .side-brand .wordmark{font-size:21px}
+  .side-foot{display:flex;flex-direction:column;gap:10px;margin-top:auto;padding:12px 2px 0;border-top:1px solid var(--border)}
+  .side-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 6px}
+  .side-user{display:flex;align-items:center;gap:10px;padding:6px}
+  .side-avatar{width:38px;height:38px;border-radius:50%;background:rgba(42,157,143,.2);color:var(--tealtx);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex:0 0 auto}
+  .side-id{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+  .side-id .chip{white-space:nowrap;font-size:9.5px;padding:2px 8px}
+  .side-name{font-weight:600;font-size:14px;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .nav{overflow-y:auto}
+  .nav .side-tools button{width:auto;min-height:36px;min-width:36px;padding:6px 8px}
+  .nav .side-out{width:100%;justify-content:center;min-height:40px;font-size:13px}
+  .side-version{font-size:11px;color:var(--muted);text-align:center;opacity:.8}
+}
+.hl td{background:rgba(251,191,36,.22)} .hl{outline:2px solid #FBBF24}

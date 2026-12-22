@@ -8,6 +8,8 @@ class Batch {
   final int? organismRef;
   final double volumeLiters, targetTemperature, currentTemperature, targetPh, currentPh;
   final double dissolvedOxygen, substrateConcentration, biomassConcentration, productYield;
+  /// Who reopened this batch last, when and why (null if it never was).
+  final Reopened? reopened;
 
   const Batch({
     this.id = 0,
@@ -31,6 +33,7 @@ class Batch {
     this.substrateConcentration = 0,
     this.biomassConcentration = 0,
     this.productYield = 0,
+    this.reopened,
   });
 
   factory Batch.fromJson(Map<String, dynamic> j) => Batch(
@@ -55,8 +58,11 @@ class Batch {
         substrateConcentration: _d0(j['substrate_concentration']),
         biomassConcentration: _d0(j['biomass_concentration']),
         productYield: _d0(j['product_yield']),
+        reopened: j['reopened'] is Map<String, dynamic> ? Reopened.fromJson(j['reopened'] as Map<String, dynamic>) : null,
       );
 
+  /// Completed, Downstream or Released: a frozen batch record.
+  bool get isFrozen => const ['completed', 'downstream', 'released'].contains(status.toLowerCase());
   bool get isCompleted => status.toLowerCase() == 'completed';
   /// Planned or Prepared: nothing has been measured yet, so screens show setpoints instead of "current" values.
   bool get notStarted => const ['planned', 'prepared'].contains(status.toLowerCase());
@@ -87,6 +93,8 @@ class BatchKpis {
   final double? ypS, yxS, titre, productivity, durationH, pctOfTheoretical, conversionPct, maxMu, doublingTimeH;
   final bool checkData, frozen;
   final List<String> checkDataReasons;
+  /// The sample times the "check data" warning comes from (first and last sample with substrate and product).
+  final List<double> checkDataTimes;
   final double? pctInSpec, meanDevTemperature, meanDevPh;
   const BatchKpis({
     this.ypS,
@@ -101,6 +109,7 @@ class BatchKpis {
     this.checkData = false,
     this.frozen = false,
     this.checkDataReasons = const [],
+    this.checkDataTimes = const [],
     this.pctInSpec,
     this.meanDevTemperature,
     this.meanDevPh,
@@ -122,6 +131,7 @@ class BatchKpis {
       checkData: k['check_data'] as bool? ?? false,
       frozen: k['frozen'] as bool? ?? false,
       checkDataReasons: ((k['check_data_reasons'] as List?) ?? const []).map((e) => e.toString()).toList(),
+      checkDataTimes: [for (final s in ((k['check_data_samples'] as List?) ?? const []).whereType<Map>()) if (s['time_h'] is num) (s['time_h'] as num).toDouble()],
       pctInSpec: _d(spec['pct_in_spec_overall']),
       meanDevTemperature: _d(spec['mean_abs_dev_temperature']),
       meanDevPh: _d(spec['mean_abs_dev_ph']),
@@ -181,4 +191,11 @@ class AlertItem {
         lastSeenAt: lastSeenAt,
         lastTimeH: lastTimeH,
       );
+}
+
+class Reopened {
+  final String by, reason;
+  final DateTime? at;
+  const Reopened({this.by = '', this.reason = '', this.at});
+  factory Reopened.fromJson(Map<String, dynamic> j) => Reopened(by: j['by'] as String? ?? '', reason: j['reason'] as String? ?? '', at: DateTime.tryParse(j['at'] as String? ?? '')?.toLocal());
 }

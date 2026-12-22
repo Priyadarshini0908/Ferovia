@@ -31,7 +31,11 @@ class _BatchesScreenState extends State<BatchesScreen> {
         context.read<BatchesController>().loadMore();
       }
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) => context.read<BatchesController>().load());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final c = context.read<BatchesController>();
+      c.load();
+      c.loadOrganisms();
+    });
   }
 
   void _onSync() {
@@ -85,6 +89,18 @@ class _BatchesScreenState extends State<BatchesScreen> {
             onChanged: c.setSearch,
           ),
           const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            key: const Key('batches_organism_dropdown'),
+            initialValue: c.organisms.contains(c.organism) ? c.organism : '',
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Organism', prefixIcon: Icon(Icons.biotech_outlined)),
+            items: [
+              const DropdownMenuItem(value: '', child: Text('All organisms')),
+              for (final n in c.organisms) DropdownMenuItem(value: n, child: Text(n, overflow: TextOverflow.ellipsis)),
+            ],
+            onChanged: (v) => c.setOrganism(v ?? ''),
+          ),
+          const SizedBox(height: 10),
           SizedBox(
             height: 40,
             child: ListView(scrollDirection: Axis.horizontal, children: [
@@ -110,16 +126,16 @@ class _BatchesScreenState extends State<BatchesScreen> {
             LoadState(loading: false, error: c.error, prefix: 'batches', onRetry: c.load)
           else if (c.loading && !c.loadedOnce)
             const SkeletonList(count: 5, tag: 'batches_loading')
-          else if (c.items.isEmpty)
+          else if (c.items.isEmpty) ...[
+            if (c.filtered) Center(child: SecondaryButton(text: 'Clear all filters', tag: 'batches_empty_clear_btn', icon: Icons.filter_alt_off_outlined, onPressed: c.clearFilters)),
             EmptyState(
               icon: Icons.science_outlined,
-              message: c.search.isNotEmpty || c.status.isNotEmpty ? 'No batches match your search.' : 'No batches yet.',
-              hint: c.search.isNotEmpty || c.status.isNotEmpty
-                  ? 'Try a different word or clear the filter.'
-                  : 'When a batch is created it will show up here.',
+              message: c.filtered ? 'No batches match: ${c.activeFilters}.' : 'No batches yet.',
+              hint: c.filtered ? 'Try a different word or clear the filters.' : 'When a batch is created it will show up here.',
               tag: 'batches_empty',
               illustration: 'bioreactor',
-            )
+            ),
+          ]
           else ...[
             LegendText('${c.count} batch${c.count == 1 ? '' : 'es'}', tag: 'batches_count_text'),
             const SizedBox(height: 8),

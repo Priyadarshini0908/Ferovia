@@ -95,6 +95,49 @@ class _DetailBodyState extends State<_DetailBody> {
     }
   }
 
+  /// Reopening a finished batch: say what will happen, ask for a short reason, then send it (the server stores it with the activity record).
+  Future<void> _reopen(String to) async {
+    final c = context.read<BatchDetailController>();
+    final reason = TextEditingController();
+    String? err;
+    final what = to == 'completed'
+        ? 'The batch goes back to Completed; the downstream work for it stops until it is started again.'
+        : 'The batch returns to Running and its frozen KPIs unfreeze (they are recalculated from the live data). New readings and samples can be added again.';
+    final why = await showDialog<String>(
+      context: context,
+      builder: (d) => StatefulBuilder(
+        builder: (d, setS) => AlertDialog(
+          key: const Key('batch_detail_reopen_dialog'),
+          title: Text('Reopen ${c.batch?.batchCode ?? 'this batch'}?'),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            tagged('batch_detail_reopen_text', Text('$what The reopening is recorded with your name, the time and the reason.'), label: what),
+            const SizedBox(height: 12),
+            FeroviaTextField(controller: reason, label: 'Why is it being reopened? (required)', tag: 'batch_detail_reopen_reason_input'),
+            if (err != null) Padding(padding: const EdgeInsets.only(top: 6), child: tagged('batch_detail_reopen_error_text', Text(err!, style: const TextStyle(color: statusCritical, fontSize: 12.5)), label: err)),
+          ]),
+          actions: [
+            TextButton(key: const Key('batch_detail_reopen_cancel_btn'), onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
+            TextButton(
+              key: const Key('batch_detail_reopen_confirm_btn'),
+              onPressed: () {
+                final t = reason.text.trim();
+                if (t.length < 3) {
+                  setS(() => err = 'Say why the batch is being reopened (a few words).');
+                  return;
+                }
+                Navigator.pop(d, t);
+              },
+              child: const Text('Reopen batch'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (why == null || !mounted) return;
+    final e = await c.setStatus(to, reason: why);
+    if (mounted) showMessage(context, e ?? 'Status is now $to.', error: e != null);
+  }
+
   Future<void> _setStatus(String status, {bool confirm = false}) async {
     final c = context.read<BatchDetailController>();
     if (confirm) {
@@ -166,7 +209,7 @@ class _DetailBodyState extends State<_DetailBody> {
     // QC and release, report, traceability). Nothing was removed; the Report and Traceability section keeps its permission.
     final tabs = <(String, String, Widget)>[
       ('overview', 'Overview', _page(c, _overview(c, b, perms))),
-      ('process', 'Process', _process(c, b, perms)),
+      ('process', b.isFrozen ? 'Process record' : 'Process', _process(c, b, perms)),
       if (RolePolicy.canSimulate(perms) || RolePolicy.canUseAfieAndAi(perms)) ('analysis', 'Analysis', const AnalysisTab()),
       ('downstream', 'Downstream', DownstreamTab(perms: perms)),
     ];
@@ -197,9 +240,16 @@ class _DetailBodyState extends State<_DetailBody> {
       LifecycleStepper(lifecycle: c.lifecycle, status: b.status),
       const SizedBox(height: 12),
       _Header(batch: b),
+      if (b.isFrozen) _FrozenBanner(batch: b, perms: perms, tag: 'overview_frozen_record_text'),
+      if (b.reopened != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: tagged('batch_reopened_text', Text('Reopened by ${b.reopened!.by}${b.reopened!.at == null ? '' : ' on ${b.reopened!.at!.toString().substring(0, 16)}'}: ${b.reopened!.reason}', style: TextStyle(color: fx.textMuted, fontSize: 12.5)),
+              label: 'Reopened by ${b.reopened!.by}: ${b.reopened!.reason}'),
+        ),
       const SizedBox(height: 14),
       _ParamGrid(batch: b),
-      if (c.kpis != null) ...[const SectionTitle('Yield and quality', 'batch_detail_kpi_title_text'), _KpiPanel(k: c.kpis!, note: yieldDataNote(c.samples, c.kpis!))],
+      if (c.kpis != null) ...[const SectionTitle('Yield and quality', 'batch_detail_kpi_title_text'), _KpiPanel(k: c.kpis!, note: yieldDataNote(c.samples, c.kpis!), onShowSamples: c.focusSamples)],
       const SectionTitle('Open alerts', 'batch_detail_alerts_title_text'),
       if (c.alerts.isEmpty)
         const EmptyState(icon: Icons.verified_outlined, message: 'No open alerts for this batch.', tag: 'batch_detail_alerts_empty')
@@ -221,7 +271,7 @@ class _DetailBodyState extends State<_DetailBody> {
               ]),
             ),
           ),
-      _Actions(batch: b, perms: perms, lifecycle: c.lifecycle, busy: c.busy, onStatus: _setStatus, onEdit: _edit),
+      _Actions(batch: b, perms: perms, lifecycle: c.lifecycle, busy: c.busy, onStatus: _setStatus, onReopen: _reopen, onEdit: _edit),
     ];
   }
 
@@ -240,6 +290,7 @@ class _DetailBodyState extends State<_DetailBody> {
     final nr = c.readings.length, ns = c.samples.length;
     return ProcessTab(
       onRefresh: c.load,
+      banner: b.isFrozen ? _FrozenBanner(batch: b, perms: perms, tag: 'process_frozen_record_text') : null,
       stages: [
         ProcessStage(
           key: 'upstream',
@@ -267,6 +318,36 @@ class _DetailBodyState extends State<_DetailBody> {
           children: [SamplesSection(ctrl: c, perms: perms, status: b.status)],
         ),
       ],
+    );
+  }
+}
+
+/// A Completed, Downstream or Released batch is a frozen record: say so, and say why nothing can be added.
+class _FrozenBanner extends StatelessWidget {
+  final Batch batch;
+  final Set<String> perms;
+  final String tag;
+  const _FrozenBanner({required this.batch, required this.perms, required this.tag});
+  @override
+  Widget build(BuildContext context) {
+    final s = batch.status.toLowerCase();
+    final word = s == 'completed' ? 'Completed' : s == 'downstream' ? 'in Downstream' : 'Released';
+    final tail = s == 'released' ? ' and final.' : (perms.contains('batch.reopen') ? '; reopen the batch to change them.' : '; an Admin can reopen it to change them.');
+    final text = 'This batch is $word. Its readings, samples and KPIs are read-only$tail';
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: AppCard(
+        tag: tag,
+        label: 'Frozen batch record. $text',
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(Icons.lock_outline, size: 18, color: context.fx.textMuted),
+          const SizedBox(width: 8),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Frozen batch record', style: TextStyle(fontWeight: FontWeight.w700)),
+            Text(text, style: TextStyle(color: context.fx.textMuted, fontSize: 12.5)),
+          ])),
+        ]),
+      ),
     );
   }
 }
@@ -367,7 +448,8 @@ class _ParamGrid extends StatelessWidget {
 class _KpiPanel extends StatelessWidget {
   final BatchKpis k;
   final String? note;
-  const _KpiPanel({required this.k, this.note});
+  final void Function(List<double> times) onShowSamples;
+  const _KpiPanel({required this.k, this.note, required this.onShowSamples});
   @override
   Widget build(BuildContext context) {
     final fx = context.fx;
@@ -395,10 +477,22 @@ class _KpiPanel extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(color: statusWarning.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12), border: Border.all(color: statusWarning)),
-                child: Row(children: [
-                  const Icon(Icons.warning_amber_rounded, color: statusWarning, size: 18),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(k.checkDataReasons.isEmpty ? 'Check the data: some values look inconsistent.' : k.checkDataReasons.first, style: const TextStyle(fontSize: 12, color: statusWarning))),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Icon(Icons.warning_amber_rounded, color: statusWarning, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(k.checkDataReasons.isEmpty ? 'Check the data: some values look inconsistent.' : k.checkDataReasons.first, style: const TextStyle(fontSize: 12, color: statusWarning))),
+                  ]),
+                  if (k.checkDataTimes.isNotEmpty)
+                    SecondaryButton(
+                      text: 'Open the samples at t = ${k.checkDataTimes.map((t) => t.toStringAsFixed(t == t.roundToDouble() ? 0 : 1)).join(' h and t = ')} h',
+                      tag: 'batch_detail_check_data_link_btn',
+                      icon: Icons.open_in_new,
+                      onPressed: () {
+                        onShowSamples(k.checkDataTimes);
+                        DefaultTabController.of(context).animateTo(1);   // Process, where the samples are
+                      },
+                    ),
                 ]),
               ),
             ),
@@ -514,8 +608,9 @@ class _Actions extends StatelessWidget {
   final Lifecycle? lifecycle;
   final bool busy;
   final Future<void> Function(String status, {bool confirm}) onStatus;
+  final Future<void> Function(String to) onReopen;
   final VoidCallback onEdit;
-  const _Actions({required this.batch, required this.perms, required this.lifecycle, required this.busy, required this.onStatus, required this.onEdit});
+  const _Actions({required this.batch, required this.perms, required this.lifecycle, required this.busy, required this.onStatus, required this.onReopen, required this.onEdit});
 
   @override
   Widget build(BuildContext context) {
@@ -542,7 +637,7 @@ class _Actions extends StatelessWidget {
             text: s == 'downstream' ? 'Back to completed' : 'Reopen',
             tag: 'batch_detail_reopen_btn',
             icon: Icons.lock_open,
-            onPressed: busy ? null : () => onStatus(s == 'downstream' ? 'completed' : 'active')),
+            onPressed: busy ? null : () => onReopen(s == 'downstream' ? 'completed' : 'active')),
       if (RolePolicy.canAbort(perms, s))
         SecondaryButton(text: 'Abort', tag: 'batch_detail_abort_btn', icon: Icons.cancel_outlined, color: statusCritical, onPressed: busy ? null : () => onStatus('aborted', confirm: true)),
     ];

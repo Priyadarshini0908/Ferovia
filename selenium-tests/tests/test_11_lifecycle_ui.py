@@ -252,3 +252,51 @@ def test_home_lists_the_operators_tasks(fresh):
     go(fresh, "tasks", "operator"); assert has(fresh, "tasks_title_text", 40)
     assert wait(fresh, 30).until(lambda d: any(b["batch_code"] in e.text for e in d.find_elements(By.CSS_SELECTOR, '[data-testid^="tasks_item_"]')))
 
+
+
+# ---- a finished batch is a frozen record; reopening asks for a reason and is recorded ----------------------------
+def _completed_batch():
+    b = _api_create(); start_batch(b["id"])
+    _patch(b["id"], "engineer", "completed")
+    return b
+
+
+@pytest.mark.parametrize("role", ["engineer", "operator", "qc", "admin"])
+def test_a_completed_batch_is_shown_as_a_frozen_record_for_every_role(fresh, role):
+    b = _completed_batch()
+    go(fresh, f"batches/{b['id']}", role); assert has(fresh, "batch_detail_code_text", 40)
+    assert has(fresh, "overview_frozen_record_text", 30) and "read-only" in find(fresh, "overview_frozen_record_text").text
+    assert "Process record" in find(fresh, "batch_tab_process").text
+    click(fresh, "batch_tab_process"); assert has(fresh, "process_frozen_record_text", 30)
+    click(fresh, "batch_tab_overview"); assert has(fresh, "overview_frozen_record_text", 30)
+    # only the role with the reopen permission is offered the button (the server enforces it as well)
+    assert (has(fresh, "batch_detail_reopen_btn", 10) if role == "admin" else absent(fresh, "batch_detail_reopen_btn", 1.5)), role
+
+
+def test_reopening_asks_what_will_happen_and_for_a_reason_then_shows_who_when_and_why(fresh):
+    b = _completed_batch()
+    go(fresh, f"batches/{b['id']}", "admin"); assert has(fresh, "batch_detail_reopen_btn", 40)
+    click(fresh, "batch_detail_reopen_btn"); assert has(fresh, "batch_detail_reopen_dialog", 10)
+    text = find(fresh, "batch_detail_reopen_text").text
+    assert "Running" in text and "unfreeze" in text and "recorded" in text
+    click(fresh, "batch_detail_reopen_confirm_btn")                       # no reason: refused, still Completed
+    assert has(fresh, "batch_detail_reopen_error_text", 5) and find(fresh, "batch_detail_reopen_error_text").text
+    assert api("GET", f"api/batches/{b['id']}/", "admin").json()["status"] == "completed"
+    find(fresh, "batch_detail_reopen_reason_input").send_keys("Wrong end time was entered")
+    click(fresh, "batch_detail_reopen_confirm_btn")
+    assert wait(fresh, 30).until(lambda d: "running" in find(d, "batch_detail_status_text").text.lower())
+    assert has(fresh, "batch_reopened_text", 20)
+    line = find(fresh, "batch_reopened_text").text
+    assert "Wrong end time was entered" in line and "Reopened by" in line
+
+
+@pytest.mark.parametrize("role", ["engineer", "operator", "qc", "admin"])
+def test_the_check_data_warning_names_the_samples_and_links_to_them(fresh, role):
+    r = api("GET", "api/batches/?search=FERM-2026-003", "admin").json()["results"]
+    flagged = next(b for b in r if b["batch_code"] == "FERM-2026-003")
+    go(fresh, f"batches/{flagged['id']}", role); assert has(fresh, "batch_detail_check_data_text", 40)
+    text = find(fresh, "batch_detail_check_data_text").text
+    assert "t = " in text and "product" in text and "substrate" in text and "check the data in those two samples" in text, text
+    click(fresh, "batch_detail_check_data_link_btn")                       # straight to the samples it names, in Process
+    assert has(fresh, "batch_tab_process_panel", 30)
+    assert wait(fresh, 20).until(lambda d: len(d.find_elements(By.CSS_SELECTOR, "tr[data-focus]")) >= 1)

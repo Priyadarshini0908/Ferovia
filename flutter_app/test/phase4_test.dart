@@ -73,9 +73,9 @@ void main() {
       await close(t);
     });
 
-    testWidgets('stat cards show the four counts from the server', (t) async {
+    testWidgets('stat cards show the counts from the server (an account that may produce all of them)', (t) async {
       final be = FakeBackend();
-      await openProfile(t, be);
+      await openProfile(t, be, perms: ['batch.view', 'batch.create', 'sample.manage', 'qc.verify', 'alert.acknowledge', 'report.generate']);
       await scrollTo(t, 'profile_stat_reports');
       expect(label(t, 'profile_stat_batches'), contains('Batches: 3'));
       expect(label(t, 'profile_stat_samples'), contains('Samples: 5'));
@@ -83,6 +83,28 @@ void main() {
       expect(label(t, 'profile_stat_reports'), contains('Reports: 6'));
       await close(t);
     });
+
+    // One account per role: the counter is a number only where the role can produce it, otherwise a dash.
+    final byRole = {
+      'Engineer': ['batch.create', 'report.generate'],
+      'Operator': ['alert.acknowledge', 'reading.add'],
+      'QC Analyst': ['sample.manage', 'qc.verify', 'report.generate'],
+      'Admin': ['batch.create', 'sample.manage', 'alert.acknowledge', 'report.generate'],
+    };
+    for (final e in byRole.entries) {
+      testWidgets('stat cards for ${e.key}: a number where the role can produce it, a dash where it cannot', (t) async {
+        final be = FakeBackend();
+        await openProfile(t, be, perms: ['batch.view', ...e.value]);
+        await scrollTo(t, 'profile_stat_reports');
+        const need = {'batches': 'batch.create', 'samples': 'sample.manage', 'verified': 'qc.verify', 'alerts': 'alert.acknowledge', 'reports': 'report.generate'};
+        for (final k in need.entries) {
+          final shown = e.value.contains(k.value);
+          final lab = label(t, 'profile_stat_${k.key}');
+          expect(lab.contains(': –'), !shown, reason: '${e.key} ${k.key}: $lab');
+        }
+        await close(t);
+      });
+    }
 
     testWidgets('certifications: valid one is green, expired one is red with a warning banner', (t) async {
       final be = FakeBackend();

@@ -19,6 +19,8 @@ class SamplesSection extends StatefulWidget {
 }
 
 class _SamplesSectionState extends State<SamplesSection> {
+  final _focusKey = GlobalKey();
+  bool _isFocus(Sample s, BatchDetailController c) => c.focusTimes.any((t) => (t - s.timeH).abs() < 1e-6);
   final _vals = {for (final f in sampleFields) f.key: TextEditingController()};
   int? _editing;
   int? _confirmDelete;
@@ -95,6 +97,13 @@ class _SamplesSectionState extends State<SamplesSection> {
   Widget build(BuildContext context) {
     final c = widget.ctrl;
     final p = widget.perms;
+    if (c.focusTimes.isNotEmpty) {
+      // arrived from a "check data" warning: scroll to the first sample it names (the highlight stays until the batch is left)
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final ctx = _focusKey.currentContext;
+        if (ctx != null && ctx.mounted) Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 300), alignment: 0.3);
+      });
+    }
     final canChange = RolePolicy.canChangeSamples(p, widget.status);
     final canDelete = RolePolicy.canDeleteSamples(p, widget.status);
     final canVerify = RolePolicy.canVerifySamples(p);
@@ -114,9 +123,10 @@ class _SamplesSectionState extends State<SamplesSection> {
         Column(key: const Key('batch_detail_samples_table'), children: [
           for (var i = 0; i < c.samples.length; i++)
             Padding(
+              key: _isFocus(c.samples[i], c) && !c.samples.take(i).any((o) => _isFocus(o, c)) ? _focusKey : null,
               padding: const EdgeInsets.only(bottom: 10),
               child: AppCard(
-                accent: _editing == c.samples[i].id ? tealPrimary : (c.samples[i].qcVerified ? statusSuccess : (c.samples[i].qcRejected ? statusCritical : null)),
+                accent: _isFocus(c.samples[i], c) ? statusWarning : _editing == c.samples[i].id ? tealPrimary : (c.samples[i].qcVerified ? statusSuccess : (c.samples[i].qcRejected ? statusCritical : null)),
                 tag: 'batch_detail_sample_${i}_row',
                 label: 'Sample at ${c.samples[i].timeH} hours',
                 padding: const EdgeInsets.all(14),
