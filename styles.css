@@ -150,4 +150,6 @@ h2{display:flex;align-items:center;gap:8px;margin:22px 0 10px}h2::before{content
   .nav .side-out{width:100%;justify-content:center;min-height:40px;font-size:13px}
   .side-version{font-size:11px;color:var(--muted);text-align:center;opacity:.8}
 }
+.card.row.sp>span:first-child,.row>.bd-name{flex:1 1 0;min-width:0;overflow-wrap:anywhere}
+.row>.muted:first-child{min-width:0;overflow-wrap:anywhere}
 .hl td{background:rgba(251,191,36,.22)} .hl{outline:2px solid #FBBF24}

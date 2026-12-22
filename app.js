@@ -52,14 +52,21 @@
   const rememberUser = (u) => { if (u && !(store.user && store.user.id !== u.id)) store.set(store.access, null, Object.assign({}, store.user, { full_name: u.full_name, role: u.role, designation: u.designation, permissions: u.permissions, must_change_password: u.must_change_password })); };
   const fmtDate = (v) => (v ? new Date(v).toLocaleString() : "Never");
 
+  /* An error says what is wrong, which record it is about and what to do next. Messages from the server are kept; the generic ones are completed. */
+  const errText = (v) => Array.isArray(v) ? v.map(errText).join(" ") : (v && typeof v === "object")
+    ? (v.row != null ? `Row ${v.row}: ${errText(v.errors)}` : Object.entries(v).map(([k, x]) => `${k}: ${errText(x)}`).join("; ")) : String(v);
   function errMsg(data, status) {
     if (data && typeof data === "object") {
       if (data.detail) return String(data.detail);
-      const parts = Object.entries(data).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(" ") : v}`);
+      if (Array.isArray(data.rows)) return `Nothing was imported or saved. Fix these rows in the file and upload it again. ${data.rows.map(errText).join(" ")}`;
+      const parts = Object.entries(data).map(([k, v]) => `${k}: ${errText(v)}`);
       if (parts.length) return parts.join(" | ");
     }
-    if (status === 429) return "Too many requests. Please wait a moment.";
-    return `Request failed (${status}).`;
+    if (status === 429) return "Too many requests. Wait a minute, then try again.";
+    if (status === 403) return "You do not have permission to do this. Ask an Admin to give your role the permission if you need it.";
+    if (status === 404) return "This record was not found: it may have been deleted by someone else. Go back and refresh the list.";
+    if (status >= 500) return `The server had a problem (status ${status}) and did not finish; nothing was changed. Try again in a minute, and tell an Admin if it keeps happening.`;
+    return `The request was not accepted (status ${status}). Check what you entered and try again.`;
   }
   /* The refresh token works once (the server rotates it), so parallel requests that find the access token expired
      must all wait for the same renewal: a second attempt with the old token is refused and would sign the user out. */
@@ -82,7 +89,7 @@
     if (sent && !opt.anon) headers.Authorization = "Bearer " + sent;
     let res;
     try { res = await fetch(API + path, { method: opt.method || "GET", headers, body }); }
-    catch (e) { sync.online = false; throw new Error("Cannot reach the server. The free Render instance may be waking up (30-60 s) - retry shortly."); }
+    catch (e) { sync.online = false; throw new Error("Cannot reach the server, so nothing was saved. Check your internet connection and press Retry; the free Render instance may be waking up (30-60 s)."); }
     sync.online = true; if (res.ok) sync.at = Date.now();
     if (res.status === 401 && retry && store.refresh && !opt.anon) {
       // already renewed while this request was on its way: just send it again
@@ -138,7 +145,7 @@
     reportPdf: async (id) => {
       const get = () => fetch(`${API}api/batches/${id}/report.pdf`, { headers: { Authorization: "Bearer " + store.access } });
       let res;
-      try { res = await get(); } catch (e) { throw new Error("Cannot reach the server. The free Render instance may be waking up (30-60 s) - retry shortly."); }
+      try { res = await get(); } catch (e) { throw new Error("Cannot reach the server, so nothing was saved. Check your internet connection and press Retry; the free Render instance may be waking up (30-60 s)."); }
       if (res.status === 401) { await raw("api/auth/profile/"); res = await get(); }   // raw() refreshes an expired token
       if (!res.ok) { let d = null; try { d = await res.json(); } catch (e) { /* not JSON */ } throw new Error(errMsg(d, res.status)); }
       return res.blob();
@@ -530,7 +537,7 @@
       : h("div", { class: "muted", ...T("home_tasks_empty_text") }, "Nothing is waiting for you right now."));
     api.batches({ page: 1, page_size: 100 }).then((d) => drawTasks(homeTasks(d.results || [], unread))).catch(() => tasksBox.replaceChildren());
     shell("dashboard", h("h1", T("dashboard_title_text"), "Home"),
-      h("div", { class: "row", style: "margin-bottom:8px", ...T("dashboard_signed_in_row") }, h("span", { class: "muted", ...T("dashboard_signed_in_text") }, `Signed in as ${me.full_name || me.email} · ${designationOf(me)}`), roleBadge(me, "dashboard_role_badge")),
+      h("div", { class: "row", style: "margin-bottom:8px", ...T("dashboard_signed_in_row") }, h("span", { class: "muted", ...T("dashboard_signed_in_text") }, `Signed in as ${me.full_name || me.email}`), roleBadge(me, "dashboard_role_badge")),
       tasksBox, can("batch.create") ? mineBox : null, host);
     const run = (q) => loadInto(host, "dashboard_loading_indicator", "dashboard_error_banner", async (el) => {
       if (can("batch.create")) {
@@ -613,9 +620,9 @@
           h("div", { style: "color:#2A9D8F;font-weight:600", ...T(`batches_item_${i}_code_text`) }, b.batch_code), h("div", T(`batches_item_${i}_name_text`), b.name),
           h("div", { class: "row sp" }, h("span", { class: "muted", ...T(`batches_item_${i}_status_text`) }, `${b.organism} • ${b.status}`), chip(b.status, `batches_item_${i}_status_chip`)))));
         el.append(box, h("div", { class: "row sp" },
-          h("button", { class: "btn ghost", disabled: bstate.page <= 1, ...T("batches_prev_btn"), onclick: () => { bstate.page--; load(); } }, "Prev"),
+          h("button", { class: "btn ghost", disabled: bstate.page <= 1, title: bstate.page <= 1 ? "You are on the first page." : "Previous page", ...T("batches_prev_btn"), onclick: () => { bstate.page--; load(); } }, "Prev"),
           h("span", { class: "muted", ...T("batches_page_text") }, "Page " + bstate.page),
-          h("button", { class: "btn ghost", disabled: !d.next, ...T("batches_next_btn"), onclick: () => { bstate.page++; load(); } }, "Next")));
+          h("button", { class: "btn ghost", disabled: !d.next, title: !d.next ? "You are on the last page." : "Next page", ...T("batches_next_btn"), onclick: () => { bstate.page++; load(); } }, "Next")));
       }, () => load(), q === true);
     }
     liveFn = () => load(true);
@@ -638,7 +645,7 @@
   const notStartedStatus = (s) => NOT_STARTED.includes(String(s).toLowerCase());
   const runNote = (status, what) => (notStartedStatus(status) ? `This batch has not started yet: ${what} can only be recorded once it is Running.`
     : String(status).toLowerCase() === "aborted" ? `The batch was aborted: ${what} can no longer be added.` : null);
-  const disableForm = (el) => { el.querySelectorAll("input,select,textarea,button").forEach((x) => { x.disabled = true; }); el.setAttribute("aria-disabled", "true"); el.style.opacity = "0.6"; return el; };
+  const disableForm = (el, why) => { el.querySelectorAll("input,select,textarea,button").forEach((x) => { x.disabled = true; if (why) x.title = why; }); el.setAttribute("aria-disabled", "true"); el.style.opacity = "0.6"; return el; };
 
   views.batchForm = async (id) => {
     const err = h("div"); let b = { batch_code: "", name: "", organism: "", status: "planned", notes: "", substrate_name: "", mode: "batch" };
@@ -767,7 +774,7 @@
       h("div", { class: "muted" }, "If only OD600 is given, biomass is stored as OD600 × gDCW/OD of the organism and shown as “estimated”."),
       h("div", { style: "margin-top:10px" }, h("button", { class: "btn", type: "submit", ...T("batch_detail_sample_add_btn") }, "Add sample"), " ",
         h("button", { class: "btn ghost", type: "button", style: "display:none", ...T("batch_detail_sample_cancel_btn"), onclick: stopEdit }, "Cancel edit")));
-      if (sampleNote) disableForm(form);
+      if (sampleNote) disableForm(form, sampleNote);
     }
     return h("div", {},
       h("h2", T("batch_detail_samples_title_text"), "Samples"), table,
@@ -862,7 +869,7 @@
       } }, READING_FIELDS.map(([k, label]) => field(label, "rd_" + k, "", { num: true, t: `batch_detail_reading_${k}_input` })),
       h("div", { class: "row", style: "margin-top:10px" }, h("button", { class: "btn", type: "submit", ...T("batch_detail_reading_add_btn") }, "Add reading"),
         h("button", { class: "btn ghost", type: "button", ...T("batch_detail_reading_import_btn"), onclick: () => csvIn.click() }, "Import CSV"))));
-    if (note) disableForm(readingsBox.querySelector("form"));     // not started: shown, but nothing can be entered
+    if (note) disableForm(readingsBox.querySelector("form"), note);     // not started: shown, but nothing can be entered
     return readingsBox;
   }
 
