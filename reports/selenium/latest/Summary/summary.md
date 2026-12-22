@@ -1,15 +1,15 @@
-# Selenium test summary (build #27, commit 92fcde6)
+# Selenium test summary (build #28, commit 5735833)
 
 Target: https://priyadarshini0908.github.io/Ferovia/ · Deployment: OK: live app.js matches web/app.js
 
 | Metric | Value |
 |---|---|
-| Total test cases | 735 |
-| Executed | 735 |
-| Passed | 734 |
-| Failed | 1 |
+| Total test cases | 1060 |
+| Executed | 1060 |
+| Passed | 1060 |
+| Failed | 0 |
 | Skipped / Not executed | 0 |
-| Pass rate (of executed) | 99.86% |
+| Pass rate (of executed) | 100.0% |
 | Critical failed | 0 of 152 (0.0%) |
 | Retried once | 0 |
 
@@ -22,16 +22,13 @@ Target: https://priyadarshini0908.github.io/Ferovia/ · Deployment: OK: live app
 | Batch Crud Forms | 40 | 0 | 0 |
 | Batch Tabs | 16 | 0 | 0 |
 | Deploy Smoke | 28 | 0 | 0 |
+| Every Button | 44 | 0 | 0 |
 | Lifecycle Ui | 31 | 0 | 0 |
+| Overflow All Screens | 280 | 0 | 0 |
 | Rbac Ui | 79 | 0 | 0 |
 | Responsive Simulator | 42 | 0 | 0 |
 | Route Guard Nav | 83 | 0 | 0 |
-| Samples Upload | 23 | 0 | 0 |
+| Samples Upload | 24 | 0 | 0 |
 | Session Errors Regression | 41 | 0 | 0 |
 | View Elements | 176 | 0 | 0 |
-| Wide Overview Settings | 40 | 1 | 0 |
-
-## Failed tests
-- `test_phone_layout_keeps_the_top_bar_and_has_no_sidebar_footer[320-320-568]` (Wide Overview Settings): assert 33 <= 1
- +  where 33 = execute_script('return document.documentElement.scrollWidth - window.innerWidth')
- +    where execute_script = <selenium.webdriver.chrome.webdriver.WebDriver (session="d53e93ed68bb007c5028d918c27777ab")>.execute_script
+| Wide Overview Settings | 41 | 0 | 0 |
