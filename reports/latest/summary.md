@@ -2,19 +2,19 @@
 
 | Field | Value |
 |---|---|
-| Build Number | 75 |
-| Execution Date | 2026-12-22 14:28 UTC |
-| Git Commit | 3d37276f374e360a41e88004e913f0a62a3aa914 |
-| Branch | demo-data-fixes |
+| Build Number | 76 |
+| Execution Date | 2026-12-22 14:56 UTC |
+| Git Commit | d125421ce29142b0ae8f307f39bd9ac226d1a231 |
+| Branch | exp-no-seed |
 | APK Version | 1.0.0 |
 | Device | sdk_gphone64_x86_64 |
 | Android Version | 14 |
 | Total / Executed | 398 / 395 |
-| Passed / Failed | 394 / 1 |
+| Passed / Failed | 395 / 0 |
 | Skipped / Blocked | 3 / 0 |
-| Pass % / Fail % | 99.75% / 0.25% |
+| Pass % / Fail % | 100.0% / 0.0% |
 | Critical failures | 0 of 107 (0.0%) |
-| Duration (sum of shards) | 8540.4s |
+| Duration (sum of shards) | 8303.9s |
 | **Gate** | **PASS**  |
 
 ## PASSED TESTS
@@ -370,6 +370,7 @@
 - ✓ TC_UPLD_001 - Admin sees Upload photo on detail
 - ✓ TC_UPLD_002 - Operator cannot see Upload photo
 - ✓ TC_UPLD_003 - QC Analyst cannot see Upload photo
+- ✓ TC_UPLD_004 - Upload photo button launches the system picker
 - ✓ TC_UPLD_005 - CSV import button launches the system picker
 - ✓ TC_VAL_001 - Form rejects: blank code
 - ✓ TC_VAL_002 - Form rejects: whitespace code
@@ -414,7 +415,7 @@
 - ✓ TC_VAL_041 - Name longer than 150 chars is rejected by server
 
 ## FAILED TESTS
-- ✗ TC_UPLD_004 - Upload photo button launches the system picker - /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/selenium/webdriver/support/wait.py:121: TimeoutException
+- None
 
 ## SKIPPED / BLOCKED TESTS
 - TC_A11Y_026 (Skipped) - Not measurable through Appium/UiAutomator2 (no rendered-pixel contrast API); theme colours are fixed in Color.kt and documented in docs/APPLICABILITY.md
@@ -422,6 +423,6 @@
 - TC_UPLD_007 (Skipped) - Blocked: same DocumentsUI limitation as TC_UPLD_006; CSV parsing/validation is covered by backend tests.
 
 ## Top failing modules
-- File Upload: 1 failed
+- No failing modules
 
-Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-75/execution-report.html
+Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-76/execution-report.html
