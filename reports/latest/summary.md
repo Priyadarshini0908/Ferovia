@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Build Number | 74 |
-| Execution Date | 2026-12-22 13:56 UTC |
+| Build Number | 75 |
+| Execution Date | 2026-12-22 14:28 UTC |
 | Git Commit | 3d37276f374e360a41e88004e913f0a62a3aa914 |
 | Branch | demo-data-fixes |
 | APK Version | 1.0.0 |
@@ -14,7 +14,7 @@
 | Skipped / Blocked | 3 / 0 |
 | Pass % / Fail % | 99.75% / 0.25% |
 | Critical failures | 0 of 107 (0.0%) |
-| Duration (sum of shards) | 8066.2s |
+| Duration (sum of shards) | 8540.4s |
 | **Gate** | **PASS**  |
 
 ## PASSED TESTS
@@ -424,4 +424,4 @@
 ## Top failing modules
 - File Upload: 1 failed
 
-Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-74/execution-report.html
+Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-75/execution-report.html

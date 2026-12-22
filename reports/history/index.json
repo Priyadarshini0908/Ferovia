@@ -698,5 +698,19 @@
     "blocked": 0,
     "pass_pct": 99.75,
     "verdict": "PASS"
+  },
+  {
+    "run": "75",
+    "date": "2026-12-22 14:28 UTC",
+    "commit": "3d37276",
+    "branch": "demo-data-fixes",
+    "total": 398,
+    "executed": 395,
+    "passed": 394,
+    "failed": 1,
+    "skipped": 3,
+    "blocked": 0,
+    "pass_pct": 99.75,
+    "verdict": "PASS"
   }
 ]
