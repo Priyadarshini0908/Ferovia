@@ -2,19 +2,19 @@
 
 | Field | Value |
 |---|---|
-| Build Number | 77 |
-| Execution Date | 2026-12-22 15:03 UTC |
-| Git Commit | 689a241c0af1efe4f8bf7bfe7fa7cc1a7e9d49be |
-| Branch | main |
+| Build Number | 78 |
+| Execution Date | 2026-12-22 16:27 UTC |
+| Git Commit | b6673b71fefc83eb1a86cad248a6414ebcfef663 |
+| Branch | demo-data-fixes |
 | APK Version | 1.0.0 |
 | Device | sdk_gphone64_x86_64 |
 | Android Version | 14 |
 | Total / Executed | 398 / 395 |
-| Passed / Failed | 395 / 0 |
+| Passed / Failed | 394 / 1 |
 | Skipped / Blocked | 3 / 0 |
-| Pass % / Fail % | 100.0% / 0.0% |
+| Pass % / Fail % | 99.75% / 0.25% |
 | Critical failures | 0 of 107 (0.0%) |
-| Duration (sum of shards) | 8536.5s |
+| Duration (sum of shards) | 8045.8s |
 | **Gate** | **PASS**  |
 
 ## PASSED TESTS
@@ -370,7 +370,6 @@
 - ✓ TC_UPLD_001 - Admin sees Upload photo on detail
 - ✓ TC_UPLD_002 - Operator cannot see Upload photo
 - ✓ TC_UPLD_003 - QC Analyst cannot see Upload photo
-- ✓ TC_UPLD_004 - Upload photo button launches the system picker
 - ✓ TC_UPLD_005 - CSV import button launches the system picker
 - ✓ TC_VAL_001 - Form rejects: blank code
 - ✓ TC_VAL_002 - Form rejects: whitespace code
@@ -415,7 +414,7 @@
 - ✓ TC_VAL_041 - Name longer than 150 chars is rejected by server
 
 ## FAILED TESTS
-- None
+- ✗ TC_UPLD_004 - Upload photo button launches the system picker - /opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/selenium/webdriver/support/wait.py:121: TimeoutException
 
 ## SKIPPED / BLOCKED TESTS
 - TC_A11Y_026 (Skipped) - Not measurable through Appium/UiAutomator2 (no rendered-pixel contrast API); theme colours are fixed in Color.kt and documented in docs/APPLICABILITY.md
@@ -423,6 +422,6 @@
 - TC_UPLD_007 (Skipped) - Blocked: same DocumentsUI limitation as TC_UPLD_006; CSV parsing/validation is covered by backend tests.
 
 ## Top failing modules
-- No failing modules
+- File Upload: 1 failed
 
-Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-77/execution-report.html
+Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-78/execution-report.html
