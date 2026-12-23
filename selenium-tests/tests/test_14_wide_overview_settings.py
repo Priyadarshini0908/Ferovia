@@ -140,10 +140,11 @@ def test_signature_box_fits_the_dark_theme_and_has_a_hint(fresh):
     assert css["bg"] not in ("rgb(255, 255, 255)", "#fff", "white"), f"still a white box: {css}"
     assert css["bs"] != "none" and float(css["bw"].replace("px", "")) >= 1.5, f"no visible border: {css}"
     assert "draw your signature here" in find(fresh, "profile_signature_hint_text").text.lower()
+    assert has(fresh, "profile_stat_batches_text", 40)   # the profile draws, fetches its data, then draws again: draw on the final canvas, not one about to be replaced
+    assert has(fresh, "profile_signature_canvas", 40)
     fresh.execute_script("const c=document.querySelector('[data-testid=profile_signature_canvas]'); const r=c.getBoundingClientRect();"
                          "for (const [t,x] of [['pointerdown',20],['pointermove',60],['pointerup',60]]) c.dispatchEvent(new PointerEvent(t,{clientX:r.left+x,clientY:r.top+40,pointerId:1,bubbles:true}));")
-    time.sleep(0.3)
-    assert not find(fresh, "profile_signature_hint_text").is_displayed(), "the hint should disappear once you draw"
+    wait(fresh, 10).until(lambda d: not find(d, "profile_signature_hint_text").is_displayed(), "the hint should disappear once you draw")
 
 
 @pytest.mark.parametrize("role,thresholds,defaults", [("admin", True, True), ("engineer", True, False), ("operator", False, False), ("qc", False, False)])
