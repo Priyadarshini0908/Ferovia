@@ -5,7 +5,7 @@ name: Selenium UI sweeps (every button, overflow) on a CI-local backend
 # run: that keeps the live run short and keeps a flaky red mark from these long sweeps off the live site's check.
 on:
   push:
-    branches: [main, ui-sweeps-ci]
+    branches: [main]
     paths: ["web/**", "backend/**", "selenium-tests/**", ".github/workflows/ui-sweeps.yml"]
   workflow_dispatch:
   workflow_call:
