@@ -652,7 +652,10 @@
     let orgs = [];
     shell("batches", h("h1", T("batch_form_title_text"), id ? "Edit batch" : "New batch"), err, h("div", { id: "bf" }, spinner("batch_form_loading_indicator")));
     if (id) { try { b = await api.batch(id); } catch (x) { document.getElementById("bf").replaceChildren(errBox(x.message, "batch_form_error_banner")); return; } }
-    try { const od = await api.organisms(); orgs = od.results || od; } catch (x) { /* the form still works with a free-text organism */ }
+    let presetsErr = null;   // the presets are a convenience: if they cannot be loaded the form still works with a typed organism, but it says so
+    for (let i = 0; i < 2 && !orgs.length; i++) {
+      try { const od = await api.organisms(); orgs = od.results || od; presetsErr = null; } catch (x) { presetsErr = x; if (i === 0) await new Promise((r) => setTimeout(r, 1200)); }
+    }
     const ranges = h("div", { class: "muted", ...T("batch_form_ranges_text") }, "Choose an organism to fill the default setpoints and see its ranges.");
     const setv = (k, v) => { const el = document.getElementById("bf_" + k); if (el) el.value = v; };
     const showRanges = (o) => { ranges.textContent = o ? `${o.name} ranges: temperature ${o.t_min}–${o.t_max} °C (optimum ${o.t_opt} °C); pH ${o.ph_min}–${o.ph_max} (optimum ${o.ph_opt}); ` + (o.do_alerts ? `dissolved oxygen ≥ ${o.do_min} %` : "dissolved-oxygen alerts off for this organism") + (o.product_name ? `; product: ${o.product_name}` : "") + ". Typical values, edit for your strain." : "Choose an organism to fill the default setpoints and see its ranges."; };
@@ -679,7 +682,7 @@
       try { const r = await api.saveBatch(id, body); location.hash = "#/batches/" + r.id; } catch (x) { err.replaceChildren(errBox(x.message, "batch_form_error_banner")); }
     } },
       field("Batch code", "bf_code", b.batch_code, { t: "batch_form_code_input" }), field("Name", "bf_name", b.name, { t: "batch_form_name_input" }),
-      h("div", {}, h("label", { for: "bf_org_sel" }, "Organism preset"), orgSel), ranges,
+      h("div", {}, h("label", { for: "bf_org_sel" }, "Organism preset"), orgSel), presetsErr ? h("div", { class: "muted", role: "status", ...T("batch_form_presets_error_text") }, "The organism presets could not be loaded, so only a typed organism is possible. Type the organism below, or reload the page to try again.") : null, ranges,
       field("Organism (name)", "bf_org", b.organism, { t: "batch_form_organism_input" }), select("Status", "bf_status", STATUSES.filter((s) => s === b.status || mayMoveTo(s, id ? b.status : null)).map((s) => [s, cap(s)]), b.status, "batch_form_status_dropdown"),
       field("Substrate (name, e.g. glucose)", "bf_substrate_name", b.substrate_name, { t: "batch_form_substrate_name_input" }),
       select("Mode (only batch is modelled)", "bf_mode", [["batch", "Batch"], ["fed-batch", "Fed-batch (not modelled)"]], b.mode || "batch", "batch_form_mode_dropdown"),

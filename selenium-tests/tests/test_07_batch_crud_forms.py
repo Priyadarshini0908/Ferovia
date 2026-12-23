@@ -200,3 +200,16 @@ def test_organism_filter_is_a_dropdown_and_an_empty_result_names_the_filters(fre
     assert "zzzz-no-such-batch" in text and "organism Saccharomyces cerevisiae" in text, text
     click(fresh, "batches_empty_clear_btn")
     assert has(fresh, "batches_count_text", 20) and absent(fresh, "batches_empty_text", 3)
+
+
+def test_preset_list_failure_is_said_not_hidden(fresh):
+    """If the organism presets cannot be loaded the form must say so (it still works with a typed organism), not show a silent 'Custom' only."""
+    fresh.execute_cdp_cmd("Network.enable", {})
+    fresh.execute_cdp_cmd("Network.setBlockedURLs", {"urls": ["*api/organisms*"]})
+    try:
+        go(fresh, "batches/new", "engineer")
+        assert has(fresh, "batch_form_presets_error_text", 40)
+        assert "typed organism" in find(fresh, "batch_form_presets_error_text").text.lower() or "type the organism" in find(fresh, "batch_form_presets_error_text").text.lower()
+        assert has(fresh, "batch_form_organism_input", 10)   # the typed field is still there
+    finally:
+        fresh.execute_cdp_cmd("Network.setBlockedURLs", {"urls": []})
