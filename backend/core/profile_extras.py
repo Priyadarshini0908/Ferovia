@@ -1,14 +1,9 @@
-"""Profile extras: training / certifications, the digital signature, the activity log and the profile stat cards.
+"""Profile extras: training / certifications, the activity log and the profile stat cards.
 
 Additive endpoints only; the existing permission codes are used as they are:
  - an employee reads their own certifications / activity; reading someone else's needs `user.manage`;
  - adding, editing and deleting certifications needs `user.manage` (an Admin keeps the training records);
- - the signature belongs to its owner (anyone signed in may read the signature of a QC verifier through the sample).
 """
-
-import base64
-import binascii
-import struct
 
 from django.db.models import Count
 from django.shortcuts import get_object_or_404
@@ -18,13 +13,10 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import ActivityLog, Certification, User, UserSignature
+from .models import ActivityLog, Certification, User
 from .permissions import has_code, requires
 from .test_data import activity_about_tests, exclude_test_batches, own_batches
 
-MAX_SIGNATURE_BYTES = 200_000
-MAX_SIGNATURE_PIXELS = (1200, 600)
-PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
 
 class CertificationSerializer(serializers.ModelSerializer):
@@ -96,76 +88,6 @@ class CertificationDetailView(APIView):
     def delete(self, request, pk: int):
         get_object_or_404(Certification, pk=pk).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
-
-
-def _png_size(raw: bytes):
-    if len(raw) < 24 or not raw.startswith(PNG_MAGIC) or raw[12:16] != b"IHDR":
-        return None
-    return struct.unpack(">II", raw[16:24])
-
-
-def decode_signature(value) -> bytes:
-    """A PNG from a data URL or plain base64; raises ValidationError when it is not a small, real PNG."""
-    if not isinstance(value, str) or not value.strip():
-        raise ValidationError({"image": "The signature image is required."})
-    b64 = value.split(",", 1)[1] if value.startswith("data:") else value
-    try:
-        raw = base64.b64decode(b64, validate=True)
-    except (binascii.Error, ValueError):
-        raise ValidationError({"image": "The signature is not valid base64."})
-    if len(raw) > MAX_SIGNATURE_BYTES:
-        raise ValidationError({"image": f"The signature image is too large (limit {MAX_SIGNATURE_BYTES // 1000} KB)."})
-    size = _png_size(raw)
-    if size is None:
-        raise ValidationError({"image": "The signature must be a PNG image."})
-    if size[0] > MAX_SIGNATURE_PIXELS[0] or size[1] > MAX_SIGNATURE_PIXELS[1] or size[0] < 10 or size[1] < 10:
-        raise ValidationError({"image": "The signature image has an unusual size."})
-    return raw
-
-
-def signature_data_url(user) -> str | None:
-    sig = getattr(user, "signature", None) if user is not None else None
-    return f"data:image/png;base64,{sig.image_png_b64}" if sig else None
-
-
-class SignatureView(APIView):
-    """The signed-in user's own signature."""
-
-    permission_classes = [IsAuthenticated]
-
-    def get(self, request):
-        sig = UserSignature.objects.filter(user=request.user).first()
-        return Response({
-            "has_signature": sig is not None,
-            "image": f"data:image/png;base64,{sig.image_png_b64}" if sig else None,
-            "updated_at": sig.updated_at if sig else None,
-        })
-
-    def put(self, request):
-        raw = decode_signature(request.data.get("image"))
-        sig, _ = UserSignature.objects.update_or_create(user=request.user, defaults={"image_png_b64": base64.b64encode(raw).decode()})
-        return Response({"has_signature": True, "image": f"data:image/png;base64,{sig.image_png_b64}", "updated_at": sig.updated_at})
-
-    def delete(self, request):
-        UserSignature.objects.filter(user=request.user).delete()
-        return Response(status=status.HTTP_204_NO_CONTENT)
-
-
-class SampleSignatureView(APIView):
-    """The QC verifier's signature for one verified sample (shown under 'QC verified')."""
-
-    permission_classes = [IsAuthenticated, requires(read="batch.view")]
-
-    def get(self, request, pk: int, sid: int):
-        from batches.models import Sample
-
-        sample = get_object_or_404(Sample, pk=sid, batch_id=pk)
-        verifier = sample.qc_verified_by
-        return Response({
-            "verified": bool(sample.qc_verified_at),
-            "signed_by": sample.qc_verified_by_name,
-            "image": signature_data_url(verifier) if sample.qc_verified_at else None,
-        })
 
 
 class ActivityView(APIView):

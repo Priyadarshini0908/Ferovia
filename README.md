@@ -59,7 +59,7 @@ flutter_app/
 │   ├── state/              # ChangeNotifier controllers (auth, batches, alerts, profile, admin, prefs ...)
 │   ├── policy/             # RolePolicy: what is shown follows permission codes, never role names
 │   ├── screens/            # login, home, batches, batch detail (tabs under screens/batch/), alerts, settings (My account, users, roles)
-│   └── widgets/            # shared widgets (skeleton loaders, cards, signature pad ...)
+│   └── widgets/            # shared widgets (skeleton loaders, cards ...)
 ├── test/                   # widget + logic tests against a fake backend (flutter test)
 ├── assets/                 # brand kit (icon, illustrations) and Poppins fonts
 └── android/                # Android host project (icon, splash, manifest, Gradle)

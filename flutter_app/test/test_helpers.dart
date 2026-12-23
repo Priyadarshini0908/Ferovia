@@ -52,9 +52,6 @@ Map<String, dynamic> analyticsJson() => {
       ],
     };
 
-/// A realistic signature: 160 x 60 px, dark ink on transparent (what the signature pad saves).
-const signaturePng = 'iVBORw0KGgoAAAANSUhEUgAAAKAAAAA8CAYAAADha7EVAAABp0lEQVR4nO2WwXXDMAzFfO+xi2T/5doRYluUQOnjgFtiAaSen6+f388lQoELSDa4gGSDC0g2uIBkgwtINriAZIMLSDa4gGSDC0g2uIBkgwtINriAZIMLSDa4gGSDC0g2uIBkgwtINriAZIMLSDa4gC/8fYH2m913fCMtN7KY3ZdkX9ML+PTy7bakt31HNtKi38Srf0/zxvfoRlq2asg7LGikcZdL+NiRFq4cbucFVbkd10hLVw+144JqnY5q7CLeYhidFpPS2EG83VA2cTii8Rr5c4H0zLOpD/eV51KXsKzxqnhI0+UQ5xGXgjxv+MyVAb6R9j+3fJarAo74Xrn5/NP7Sp+/IqDD5UtpvK7b90Fdlt5SIn+0W22pbz9JWmqTtJ0+1IYRG65LeqTCrHWcttI4ajOO57Xo5XW6SlXSEmoTSM3lgZ+i6itP0mOHOxMqIV71f1lfNnA2YcHT4SvW1eTX8T6wTNGwQeSOFlZtTtkHs04OAXwJ7TZ8fL+K1bY8zyGLhdgAAAAASUVORK5CYII=';
-const tinyPng = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
 http.Response jsonResponse(Object body, [int status = 200]) =>
     http.Response(jsonEncode(body), status, headers: {'content-type': 'application/json'});
@@ -91,8 +88,6 @@ class FakeBackend {
   /// Extra planned batches (ids 100 and up), to check that long lists stay tidy.
   int extraBatches = 0;
 
-  /// Makes the stored QC signature a 1-pixel image (as a broken or blank upload would be).
-  bool tinySignature = false;
   /// Replaces the three built-in batches (used by the screenshot harness to show the six-batch demo set).
   List<Map<String, dynamic>>? batchesOverride;
   List<Map<String, dynamic>> _batches() => batchesOverride ?? [
@@ -120,9 +115,8 @@ class FakeBackend {
   List<Map<String, dynamic>> activityRows = [
     {'id': 1, 'action': 'report_generated', 'text': 'Generated the report of B-100', 'at': '2026-12-18T10:00:00Z'},
   ];
-  Map<String, dynamic>? signature; // {'image': dataUrl}
-  String? lastSignatureBody;
-  int signatureStatus = 200;
+  /// Any request for a signature: the feature was removed, so the app must never make one.
+  final List<String> signatureRequests = [];
   List<Map<String, dynamic>> accounts = [
     {'id': 7, 'email': 'engineer@ferovia.local', 'full_name': 'Tomas Weber', 'role': 'admin', 'designation': '', 'designation_id': null, 'employee_id': 'E-7', 'is_active': true},
     {'id': 8, 'email': 'operator@ferovia.local', 'full_name': 'Daniel Okafor', 'role': 'employee', 'designation': 'Process Operator', 'designation_id': 2, 'employee_id': '', 'is_active': true},
@@ -177,18 +171,9 @@ class FakeBackend {
         if (path.endsWith('/auth/stats/')) {
           return jsonResponse({'batches': 3, 'samples': 5, 'samples_verified': 2, 'alerts_handled': 4, 'reports': 6, 'since': '2026-12-01T00:00:00Z'});
         }
-        if (path.endsWith('/auth/signature/')) {
-          if (req.method == 'PUT') {
-            if (signatureStatus != 200) return jsonResponse({'image': ['The signature must be a PNG image.']}, 400);
-            lastSignatureBody = req.body;
-            signature = {'image': (jsonDecode(req.body) as Map<String, dynamic>)['image']};
-            return jsonResponse({'has_signature': true, ...signature!});
-          }
-          if (req.method == 'DELETE') {
-            signature = null;
-            return http.Response('', 204);
-          }
-          return jsonResponse({'has_signature': signature != null, 'image': signature?['image']});
+        if (path.contains('signature')) {
+          signatureRequests.add('${req.method} $path');
+          return jsonResponse({'detail': 'Not found.'}, 404);
         }
         if (path.endsWith('/auth/permissions/')) {
           return jsonResponse({'results': [
@@ -414,10 +399,6 @@ class FakeBackend {
             }
             return jsonResponse({'count': samples.length, 'results': samples});
           }
-          if (RegExp(r'^samples/22/signature/$').hasMatch(rest)) {
-            return jsonResponse({'verified': true, 'signed_by': 'Q. Analyst', 'image': 'data:image/png;base64,${tinySignature ? tinyPng : signaturePng}'});
-          }
-          if (RegExp(r'^samples/\d+/signature/$').hasMatch(rest)) return jsonResponse({'verified': false, 'signed_by': '', 'image': null});
           final ms = RegExp(r'^samples/(\d+)/(verify/)?$').firstMatch(rest);
           if (ms != null) {
             final sid = int.parse(ms.group(1)!);

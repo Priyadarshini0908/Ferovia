@@ -48,7 +48,7 @@ Where each feature lives. `android/` below means `app/app/src/main/java/com/fero
 | AI recommendation | `backend/intelligence/ai_service.py` | AI advice, with a rule-based fallback. |
 | PDF report | `backend/batches/report.py` | `build_report`: the batch PDF. |
 | Sync | `backend/core/views.py` (`SyncView`) | `/api/sync/`: tells clients what changed, using ETag. |
-| Certificates, signature, activity log, stats | `backend/core/profile_extras.py`, `backend/core/activity.py` | `/api/auth/certifications/`, `/signature/`, `/activity/`, `/stats/`; the middleware that records actions. Models `Certification`, `UserSignature`, `ActivityLog` in `core/models.py`. |
+| Certificates, activity log, stats | `backend/core/profile_extras.py`, `backend/core/activity.py` | `/api/auth/certifications/`, `/activity/`, `/stats/`; the middleware that records actions. Models `Certification`, `UserSignature`, `ActivityLog` in `core/models.py`. |
 | ML prediction | `backend/intelligence/ml_views.py`, `ml_service.py`, `ml_features.py` | `POST /api/ml/predict/`: titre and Yp/s (random forest) and an anomaly check (isolation forest). Model file in `backend/intelligence/ml_model/`. |
 | Demo data | `backend/core/management/commands/seed_demo.py` | Creates the demo accounts and batches. |
 
@@ -100,7 +100,6 @@ The phone app. Tabs: Home, Batches, Alerts, Settings. A batch opens a tabbed pag
 | Shared widgets and test ids | `lib/widgets/common.dart` | `tagged()` gives each key widget a Key and a Semantics identifier for Appium. |
 | Screens | `lib/screens/` | Login, dashboard (Home), batches, batch detail with its tabs, batch form, alerts, profile/Settings, users and roles. The simulator, AFIE and ML prediction are in `screens/batch/analysis_tab.dart`. |
 | State | `lib/state/` | One controller per screen area (ChangeNotifier). |
-| Signature pad | `lib/widgets/signature_pad.dart` | Draws and exports the PNG. |
 | Tests | `flutter_app/test/` | Widget and logic tests with a fake backend (`test_helpers.dart`). |
 
 ## Brand

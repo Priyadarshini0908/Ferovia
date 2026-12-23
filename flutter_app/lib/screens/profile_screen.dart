@@ -11,7 +11,6 @@ import '../state/profile_controller.dart';
 import '../state/theme_controller.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import '../widgets/signature_pad.dart';
 import 'organisms_screen.dart';
 import 'settings_screen.dart';
 
@@ -23,7 +22,7 @@ String initialsOf(User? u) {
   return (parts.first[0] + parts.last[0]).toUpperCase();
 }
 
-/// Redesigned profile: gradient header, stats, training, signature, activity, permissions, preferences.
+/// Redesigned profile: gradient header, stats, training, activity, permissions, preferences.
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
@@ -51,8 +50,6 @@ class ProfileScreen extends StatelessWidget {
         _Stats(stats: pc.stats, perms: perms),
         const SectionTitle('Training and certifications', 'profile_certs_title'),
         _Certs(pc: pc),
-        const SectionTitle('Digital signature', 'profile_signature_title'),
-        _SignatureCard(pc: pc),
         const SectionTitle('Recent activity', 'profile_activity_title'),
         _Activity(pc: pc),
         const SectionTitle('Preferences', 'profile_prefs_title'),
@@ -277,101 +274,6 @@ class _CertTile extends StatelessWidget {
           PillChip(text, color: color, tag: 'profile_cert_${i}_state', icon: c.expired ? Icons.warning_amber_rounded : null),
         ]),
       ),
-    );
-  }
-}
-
-class _SignatureCard extends StatelessWidget {
-  final ProfileController pc;
-  const _SignatureCard({required this.pc});
-  @override
-  Widget build(BuildContext context) {
-    final bytes = pc.signatureBytes;
-    final fx = context.fx;
-    return AppCard(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (bytes == null)
-          tagged('profile_signature_empty', Text('You have not saved a signature yet. Draw it once; it then appears under the samples you QC-verify and in PDF reports.', style: TextStyle(color: fx.textSecondary)))
-        else
-          tagged(
-            'profile_signature_image',
-            Container(
-              height: 90,
-              width: double.infinity,
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
-              child: Image.memory(bytes, fit: BoxFit.contain, alignment: Alignment.centerLeft, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-            ),
-            label: 'Saved signature',
-          ),
-        const SizedBox(height: 12),
-        Row(children: [
-          Expanded(
-            child: PrimaryButton(
-              text: bytes == null ? 'Draw signature' : 'Draw again',
-              tag: 'profile_signature_edit_btn',
-              icon: Icons.draw_outlined,
-              onPressed: () => showModalBottomSheet<void>(
-                context: context,
-                isScrollControlled: true,
-                backgroundColor: context.fx.surface,
-                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-                builder: (_) => ChangeNotifierProvider.value(value: pc, child: const _SignatureSheet()),
-              ),
-            ),
-          ),
-          if (bytes != null) ...[
-            const SizedBox(width: 10),
-            SizedBox(width: 120, child: SecondaryButton(text: 'Remove', tag: 'profile_signature_remove_btn', onPressed: pc.removeSignature)),
-          ],
-        ]),
-      ]),
-    );
-  }
-}
-
-class _SignatureSheet extends StatefulWidget {
-  const _SignatureSheet();
-  @override
-  State<_SignatureSheet> createState() => _SignatureSheetState();
-}
-
-class _SignatureSheetState extends State<_SignatureSheet> {
-  final _pad = GlobalKey<SignaturePadState>();
-  bool _has = false;
-
-  Future<void> _save() async {
-    final nav = Navigator.of(context);
-    final pc = context.read<ProfileController>();
-    final png = await _pad.currentState?.toPng();
-    if (png == null) return;
-    final ok = await pc.saveSignature(png);
-    if (!mounted) return;
-    if (ok) {
-      nav.pop();
-      showMessage(context, 'Signature saved.');
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final pc = context.watch<ProfileController>();
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Draw your signature', style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 4),
-        Text('Use your finger. It is stored on your account.', style: TextStyle(color: context.fx.textSecondary, fontSize: 12.5)),
-        const SizedBox(height: 12),
-        SignaturePad(key: _pad, onChanged: (v) => setState(() => _has = v)),
-        if (pc.signatureError != null) ...[const SizedBox(height: 8), ErrorBanner(pc.signatureError!, tag: 'profile_signature_error')],
-        const SizedBox(height: 12),
-        Row(children: [
-          Expanded(child: SecondaryButton(text: 'Clear', tag: 'profile_signature_clear_btn', onPressed: () => _pad.currentState?.clear())),
-          const SizedBox(width: 10),
-          Expanded(child: PrimaryButton(text: 'Save', tag: 'profile_signature_save_btn', loading: pc.signatureBusy, onPressed: _has ? _save : null)),
-        ]),
-      ]),
     );
   }
 }

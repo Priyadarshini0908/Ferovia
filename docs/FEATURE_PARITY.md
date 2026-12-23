@@ -21,7 +21,7 @@ Checked by reading both code bases on 2026-12-20 (screens, controllers, test ids
 | Traceability chain and PDF report | Yes | Yes |
 | Analysis tab: Kinetic Simulator, AFIE, AI recommendation, ML prediction | Yes | Yes |
 | Alerts: list, severity filter, acknowledge, unread badge | Yes | Yes |
-| Settings: My account (employee ID in the header, training, signature, activity, permissions; no ID badge) | Yes | Yes |
+| Settings: My account (employee ID in the header, training, activity, permissions; no ID badge) | Yes | Yes |
 | Settings: Users and employees (add, designation, employee ID, deactivate, reset password) | Yes | Yes |
 | Settings: Roles and permissions | Yes | Yes |
 | Settings: Organism presets editor | Yes | Yes |

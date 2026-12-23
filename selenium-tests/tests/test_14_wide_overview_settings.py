@@ -1,5 +1,5 @@
-"""Overview matches the phone app (stepper, header card, six tiles, yield and quality, open alerts); no Digital ID badge; the dark signature
-box; Settings lists Organism presets, Alert thresholds and Sample defaults by permission; a wide screen gets a side navigation and uses the
+"""Overview matches the phone app (stepper, header card, six tiles, yield and quality, open alerts); no Digital ID badge; no signature section on My account;
+Settings lists Organism presets, Alert thresholds and Sample defaults by permission; a wide screen gets a side navigation and uses the
 width; Home shows at most five tasks with a View all link; no character the font cannot draw."""
 import os
 import re
@@ -134,16 +134,15 @@ def test_profile_for_every_role_says_the_role_once_and_shows_real_counters(fresh
         assert label not in summary, (label, summary)                   # these live in the card at the top, not repeated below
 
 
-def test_signature_box_fits_the_dark_theme_and_has_a_hint(fresh):
-    go(fresh, "profile", "admin"); assert has(fresh, "profile_signature_canvas", 40)
-    css = fresh.execute_script("const w=document.querySelector('.sig-wrap'); const c=getComputedStyle(w); return {bg:c.backgroundColor, bw:c.borderTopWidth, bs:c.borderTopStyle}")
-    assert css["bg"] not in ("rgb(255, 255, 255)", "#fff", "white"), f"still a white box: {css}"
-    assert css["bs"] != "none" and float(css["bw"].replace("px", "")) >= 1.5, f"no visible border: {css}"
-    assert "draw your signature here" in find(fresh, "profile_signature_hint_text").text.lower()
-    fresh.execute_script("const c=document.querySelector('[data-testid=profile_signature_canvas]'); const r=c.getBoundingClientRect();"
-                         "for (const [t,x] of [['pointerdown',20],['pointermove',60],['pointerup',60]]) c.dispatchEvent(new PointerEvent(t,{clientX:r.left+x,clientY:r.top+40,pointerId:1,bubbles:true}));")
-    time.sleep(0.3)
-    assert not find(fresh, "profile_signature_hint_text").is_displayed(), "the hint should disappear once you draw"
+@pytest.mark.parametrize("role", ROLES)
+def test_my_account_has_no_signature_section(fresh, role):
+    """The digital signature was removed: no card, pad, Clear/Save buttons or saved image, and the page never asks the server for one."""
+    go(fresh, "profile", role); assert has(fresh, "profile_stat_batches_text", 40) and has(fresh, "profile_activity_title_text", 40)
+    for tid in ("profile_signature_title_text", "profile_signature_canvas", "profile_signature_hint_text", "profile_signature_clear_btn", "profile_signature_save_btn", "profile_signature_img", "profile_signature_delete_btn"):
+        assert not fresh.find_elements(By.CSS_SELECTOR, f"[data-testid={tid}]"), tid
+    assert "signature" not in find(fresh, "app_root").text.lower()
+    asked = fresh.execute_script("return performance.getEntriesByType('resource').map(e => e.name).filter(n => /signature/i.test(n))")
+    assert asked == [], f"the page still asks for a signature: {asked}"
 
 
 @pytest.mark.parametrize("role,thresholds,defaults", [("admin", True, True), ("engineer", True, False), ("operator", False, False), ("qc", False, False)])

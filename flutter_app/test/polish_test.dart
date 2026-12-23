@@ -94,19 +94,6 @@ void main() {
       }
       await close(t);
     });
-
-    testWidgets('the signature box is themed (not white) and says where to draw', (t) async {
-      await _openSettings(t, engineerPerms);
-      await scrollTo(t, 'profile_signature_edit_btn');
-      await t.tap(byTag('profile_signature_edit_btn'));
-      await t.pumpAndSettle();
-      expect(find.text('Draw your signature here'), findsOneWidget);
-      final box = t.widget<Container>(find.descendant(of: byTag('signature_pad'), matching: find.byType(Container)).first);
-      final deco = box.decoration! as BoxDecoration;
-      expect(deco.color, isNot(Colors.white));
-      expect((deco.border! as Border).top.width, greaterThanOrEqualTo(1.5));
-      await close(t);
-    });
   });
 
   group('lifecycle stepper', () {

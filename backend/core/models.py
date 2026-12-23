@@ -150,7 +150,8 @@ class Certification(models.Model):
 
 
 class UserSignature(models.Model):
-    """The employee's drawn signature (PNG, stored as base64 text), shown on the samples they QC-verify and in PDF reports."""
+    """NO LONGER USED: the drawn-signature feature was removed from both apps, the API and the PDF report. The table is kept on purpose:
+    dropping it would delete the stored images for good and the live database has no backup. Remove it with a migration only when that is decided."""
 
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="signature")
     image_png_b64 = models.TextField()

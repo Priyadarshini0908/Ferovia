@@ -1,3 +1,10 @@
+# Digital signature removed (23 Dec 2026, on your request)
+- **Removed:** the "Digital signature" section of My account in the web app and the phone app (card, pad, Clear, Save, Remove, saved-signature display); the signature under verified samples on the phone; the signature image in the PDF report (the "QC verified, name, date" text stays); the API endpoints `api/auth/signature/` and `api/batches/<id>/samples/<id>/signature/` (they now answer 404) and the activity-log entry "Saved the digital signature"; the phone's `signature_pad.dart`; the web pad code and its CSS.
+- **What else depended on it:** the PDF report table cell; the phone's sample card; the activity log rule; the profile page's data loading (both apps); backend tests (signature API, verifier signature, PDF with a signature), phone tests (pad, saved signature, white bar, themed box, section titles), the web Selenium dark-box test, the login-suite profile test, the button-sweep skip list, and five docs (README, CODE_MAP, FEATURE_PARITY, flutter README, VIVA_PREP). Nothing else read the stored signature. All of those tests were rewritten to assert the section is gone (and that the app never asks for a signature), not deleted.
+- **Decision for you:** I did **not** drop the database table `core_usersignature` that holds the saved signature images. Dropping it needs a migration that runs on the live database during the Render deploy, destroys the stored images for good, and the live database has no backup. The model is still in `backend/core/models.py`, marked unused; nothing can read or write it. If you want it gone, say so and I will add the migration (the images are not recoverable afterwards).
+
+---
+
 # Morning summary, 23 Dec 2026 (after the demo-day evening): what was done, real numbers, what is open
 
 ## Read this first

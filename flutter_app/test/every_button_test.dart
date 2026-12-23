@@ -8,7 +8,7 @@ import 'phase2_test.dart' show boot, close, openTab;
 import 'test_helpers.dart';
 import 'ui_fixes_test.dart' show loadAppFont, openFirstBatch;
 
-final _skip = RegExp(r'sign out|log out|delete|abort|confirm|release|reset|deactivate|remove|clear signature|start|pause|complete|prepare|reopen|downstream|verify|reject|upload|import|take photo|choose|report|download|pdf', caseSensitive: false);
+final _skip = RegExp(r'sign out|log out|delete|abort|confirm|release|reset|deactivate|remove|start|pause|complete|prepare|reopen|downstream|verify|reject|upload|import|take photo|choose|report|download|pdf', caseSensitive: false);
 
 String _label(WidgetTester t, Element e) {
   final texts = find.descendant(of: find.byElementPredicate((x) => x == e), matching: find.byType(Text));

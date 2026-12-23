@@ -1,4 +1,4 @@
-"""Training / certifications, digital signature, activity log and profile stats: who may do what, and that nothing else changed."""
+"""Training / certifications, activity log and profile stats: who may do what, and that nothing else changed."""
 
 import base64
 import struct
@@ -11,7 +11,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from batches.models import Batch, BatchStatus, Sample
-from core.models import ActivityLog, Certification, User, UserSignature
+from core.models import ActivityLog, Certification, User
 from core.testing import account
 
 pytestmark = pytest.mark.django_db
@@ -97,64 +97,30 @@ def test_certification_rejects_a_valid_until_before_the_issue_date_and_a_missing
     assert c.post(reverse("certification-list"), {"name": "x"}, format="json").status_code == 400
 
 
-# ------------------------------------------------------------------ signature
-def test_signature_save_read_replace_and_delete_belong_to_the_owner():
-    me, other = _user("qc"), _user("operator")
-    c = _client(me)
-    assert c.get(reverse("signature")).data == {"has_signature": False, "image": None, "updated_at": None}
-    r = c.put(reverse("signature"), {"image": _data_url(_png())}, format="json")
-    assert r.status_code == 200 and r.data["has_signature"] is True and r.data["image"].startswith("data:image/png;base64,")
-    assert c.get(reverse("signature")).data["has_signature"] is True
-    assert _client(other).get(reverse("signature")).data["has_signature"] is False   # not shared through this endpoint
-    # plain base64 works too, and replaces the earlier one
-    assert c.put(reverse("signature"), {"image": base64.b64encode(_png(200, 60)).decode()}, format="json").status_code == 200
-    assert UserSignature.objects.filter(user=me).count() == 1
-    assert c.delete(reverse("signature")).status_code == 204
-    assert c.get(reverse("signature")).data["has_signature"] is False
+# ------------------------------------------------------------------ the digital signature was removed
+@pytest.mark.parametrize("method", ["get", "put", "delete"])
+def test_the_signature_endpoint_is_gone(method):
+    c = _client(_user("qc"))
+    assert getattr(c, method)("/api/auth/signature/", **({"data": {"image": "x"}, "format": "json"} if method == "put" else {})).status_code == 404
 
 
-@pytest.mark.parametrize("payload,why", [
-    ({}, "missing"),
-    ({"image": "not base64 !!!"}, "bad base64"),
-    ({"image": base64.b64encode(b"GIF89a" + b"0" * 100).decode()}, "not a PNG"),
-    ({"image": base64.b64encode(_png(5000, 10)).decode()}, "too wide"),
-    ({"image": base64.b64encode(_png(120, 40) + b"0" * 300_000).decode()}, "too big"),
-])
-def test_signature_rejects_anything_that_is_not_a_small_png(payload, why):
-    r = _client(_user("qc")).put(reverse("signature"), payload, format="json")
-    assert r.status_code == 400, why
-    assert UserSignature.objects.count() == 0
-
-
-def test_signature_requires_login():
-    assert APIClient().get(reverse("signature")).status_code == 401
-    assert APIClient().put(reverse("signature"), {"image": _data_url(_png())}, format="json").status_code == 401
-
-
-def test_the_verifier_signature_is_available_through_the_verified_sample_only():
+def test_the_sample_signature_endpoint_is_gone_and_verification_still_names_who_and_when():
     qc, viewer = _user("qc"), _user("plain")
     b = _batch()
     s = Sample.objects.create(batch=b, time_h=1, biomass_g_l=1)
-    url = reverse("batch-sample-signature", args=[b.id, s.id])
-    assert _client(viewer).get(url).data == {"verified": False, "signed_by": "", "image": None}
-    _client(qc).put(reverse("signature"), {"image": _data_url(_png())}, format="json")
-    assert _client(qc).post(reverse("batch-sample-verify", args=[b.id, s.id])).status_code == 200
-    r = _client(viewer).get(url)   # a view-only account can see who signed
-    assert r.data["verified"] is True and r.data["signed_by"] and r.data["image"].startswith("data:image/png;base64,")
-    assert APIClient().get(url).status_code == 401
+    assert _client(viewer).get(f"/api/batches/{b.id}/samples/{s.id}/signature/").status_code == 404
+    r = _client(qc).post(reverse("batch-sample-verify", args=[b.id, s.id]))
+    assert r.status_code == 200 and r.data["qc_verified"] is True and r.data["qc_verified_by"] and r.data["qc_verified_at"]
+    assert "signature" not in str(r.data).lower()
 
 
-def test_the_pdf_report_still_builds_with_and_without_a_signature():
+def test_the_pdf_report_builds_with_a_verified_sample_and_names_the_verifier():
     qc, admin = _user("qc"), _user("admin")
     b = _batch()
     s = Sample.objects.create(batch=b, time_h=1, biomass_g_l=1, substrate_g_l=5, product_g_l=1)
     _client(qc).post(reverse("batch-sample-verify", args=[b.id, s.id]))
-    plain = _client(admin).get(reverse("batch-report", args=[b.id]))
-    assert plain.status_code == 200 and plain.content.startswith(b"%PDF")
-    _client(qc).put(reverse("signature"), {"image": _data_url(_png())}, format="json")
-    signed = _client(admin).get(reverse("batch-report", args=[b.id]))
-    assert signed.status_code == 200 and signed.content.startswith(b"%PDF")
-    assert len(signed.content) > len(plain.content)   # the drawing is in the file
+    r = _client(admin).get(reverse("batch-report", args=[b.id]))
+    assert r.status_code == 200 and r.content.startswith(b"%PDF")
 
 
 # ------------------------------------------------------------------ activity log and stats

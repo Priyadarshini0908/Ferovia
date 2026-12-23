@@ -16,7 +16,7 @@ from test_07_batch_crud_forms import PFX, _api_create, _running_batch, clean_aft
 
 ROLES = ["engineer", "operator", "qc", "admin"]
 SKIP = re.compile(r"logout|confirm_btn|_delete_btn|delete_confirm|batch_detail_(prepare|start|pause|complete|downstream|release|abort|reopen)_btn|"
-                  r"reset_password|deactivate|_remove_btn|signature_clear|nav_|_verify_btn|_reject_btn|sample_\d+_delete|import_csv|import_btn|upload|report|pdf|download|ack|acknowledge|mark|read_all|save_btn_live", re.I)
+                  r"reset_password|deactivate|_remove_btn|nav_|_verify_btn|_reject_btn|sample_\d+_delete|import_csv|import_btn|upload|report|pdf|download|ack|acknowledge|mark|read_all|save_btn_live", re.I)
 COLLECT = """return [...document.querySelectorAll('button[data-testid], a[data-testid], [role=button][data-testid], summary[data-testid]')]
   .filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; })
   .map(e => ({tid: e.getAttribute('data-testid'), disabled: !!e.disabled || e.getAttribute('aria-disabled') === 'true',

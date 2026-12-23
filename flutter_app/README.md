@@ -21,8 +21,8 @@ From a terminal instead: `flutter run -d <device id>` (list with `flutter device
 ## What is in it
 
 Login with token refresh, role-driven screens (everything follows the account's permission codes, never role names), Dashboard, Batches (search, status chips, create and edit, detail with charts,
-manual and CSV readings, lab samples with QC verify and the verifier's signature, KPIs, PDF report download), Alerts with acknowledge and a badge, Kinetic Simulator (base model and presets),
-AFIE and AI advice, Profile (ID badge with QR code, certificates with expiry warning, drawn signature, activity log, stats, permission chips, dark/light, preferences) and, for Admins, Settings (employees, roles, certificates).
+manual and CSV readings, lab samples with QC verify (who and when), KPIs, PDF report download), Alerts with acknowledge and a badge, Kinetic Simulator (base model and presets),
+AFIE and AI advice, Profile (ID badge with QR code, certificates with expiry warning, activity log, stats, permission chips, dark/light, preferences) and, for Admins, Settings (employees, roles, certificates).
 Test ids for Appium are set as both `Key` and `Semantics.identifier` using the same names as the Kotlin app's test tags.
 
 Not built: extended-model options and what-if in the simulator, batch photo upload, batch delete, organism/threshold editing, push notifications.

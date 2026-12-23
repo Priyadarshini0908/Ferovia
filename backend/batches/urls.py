@@ -3,7 +3,6 @@
 from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 
-from core.profile_extras import SampleSignatureView
 
 from .downstream_api import DownstreamStepView, DownstreamView, ProductQCView, SampleRejectView, TraceView
 from .upstream_api import CalibrationView, MediaView, SeedTrainView, SterilisationView, StrainView, UpstreamView
@@ -40,7 +39,6 @@ urlpatterns = [
     path("batches/<int:pk>/samples/", BatchSamplesView.as_view(), name="batch-samples"),
     path("batches/<int:pk>/samples/<int:sid>/", BatchSampleDetailView.as_view(), name="batch-sample-detail"),
     path("batches/<int:pk>/samples/<int:sid>/verify/", BatchSampleVerifyView.as_view(), name="batch-sample-verify"),
-    path("batches/<int:pk>/samples/<int:sid>/signature/", SampleSignatureView.as_view(), name="batch-sample-signature"),
     path("batches/<int:pk>/samples/import-csv/", BatchSamplesCsvImportView.as_view(), name="batch-samples-import"),
     path("batches/<int:pk>/golden-compare/", BatchGoldenCompareView.as_view(), name="batch-golden-compare"),
     path("batches/<int:pk>/report.pdf", BatchReportView.as_view(), name="batch-report"),

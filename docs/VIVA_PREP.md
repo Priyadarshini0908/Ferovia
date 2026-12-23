@@ -25,7 +25,7 @@ Monod growth (Monod 1949), Luedeking-Piret product formation (1959), the Rosso c
 
 ## What does the app not do?
 * No live sensor connection, no control of equipment (it only records and advises).
-* Not validated for GMP use. It has role-based access, an activity log, QC sign-off and a signature pad, but it is **not** 21 CFR Part 11 compliant (no certified electronic signatures, no audited time source, no validation package).
+* Not validated for GMP use. It has role-based access, an activity log, QC sign-off (who verified a sample and when), but it is **not** 21 CFR Part 11 compliant (no certified electronic signatures, no audited time source, no validation package).
 * Fed-batch and continuous processes are not modelled.
 * The Kotlin Android app is not adapted to the new lifecycle gates; the Flutter app is the phone app.
 * Alert thresholds (the organism temperature, pH and DO limits) and Sample defaults (the OD600-to-biomass factor) are edited in Settings, as views of the organism records.

@@ -36,7 +36,6 @@ _RULES = [
     ("POST", r"^/api/alerts/\d+/mark-read/$", "alert_acknowledged", "Acknowledged an alert"),
     ("POST", r"^/api/auth/change-password/$", "password_changed", "Changed the password"),
     ("PATCH", r"^/api/auth/profile/$", "profile_updated", "Updated the profile"),
-    ("PUT", r"^/api/auth/signature/$", "signature_saved", "Saved the digital signature"),
     ("POST", r"^/api/afie/evaluate/$", "afie_run", "Ran an AFIE check"),
     ("POST", r"^/api/ai/recommend/$", "ai_advice", "Asked for AI advice"),
     ("POST", r"^/api/digital-twin/v2/simulate/$", "simulation_run", "Ran the Kinetic Simulator"),

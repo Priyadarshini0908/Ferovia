@@ -19,7 +19,7 @@ void main() {
       for (final tag in ['profile_name_text', 'profile_email_text', 'profile_role_badge']) {
         expect(byTag(tag), findsOneWidget, reason: tag);
       }
-      for (final tag in ['profile_stats_title', 'profile_certs_title', 'profile_signature_title', 'profile_activity_title',
+      for (final tag in ['profile_stats_title', 'profile_certs_title', 'profile_activity_title',
         'profile_prefs_title']) {
         await scrollTo(t, tag);
         expect(byTag(tag), findsOneWidget, reason: tag);

@@ -109,9 +109,6 @@
     logout: () => raw("api/auth/logout/", { method: "POST", json: { refresh: store.refresh } }).catch(() => null),
     profile: () => raw("api/auth/profile/"),
     certifications: () => raw("api/auth/certifications/"),
-    signature: () => raw("api/auth/signature/"),
-    saveSignature: (image) => raw("api/auth/signature/", { method: "PUT", json: { image } }),
-    deleteSignature: () => raw("api/auth/signature/", { method: "DELETE" }),
     activity: (limit = 8) => raw(`api/auth/activity/?limit=${limit}`),
     stats: () => raw("api/auth/stats/"),
     saveProfile: (b) => raw("api/auth/profile/", { method: "PATCH", json: b }),
@@ -1565,7 +1562,7 @@
     run();
   };
 
-  /* ---- Profile extras: gradient header (with the employee ID), stat cards, certificates, signature, activity ---- */
+  /* ---- Profile extras: gradient header (with the employee ID), stat cards, certificates, activity ---- */
   const initialsOf = (n) => (n || "?").split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join("") || "?";
   const dayOf = (v) => (v ? new Date(v + (String(v).length === 10 ? "T00:00:00" : "")).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "");
   function qrBox(text, id) {
@@ -1580,39 +1577,12 @@
     if (c.state === "no_expiry") return ["ok", "No expiry"];
     return ["ok", `Valid until ${dayOf(c.valid_until)}`];
   }
-  function signaturePad(saved, onChange) {
-    const W = 480, H = 180;
-    const canvas = h("canvas", { width: W, height: H, class: "sig-canvas", "aria-label": "Draw your signature here", ...T("profile_signature_canvas") });
-    const ctx = canvas.getContext("2d");
-    ctx.lineWidth = 3; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#0f172a";
-    let drawing = false, inked = false;
-    const hint = h("div", { class: "sig-hint", ...T("profile_signature_hint_text") }, "Draw your signature here"), wrap = h("div", { class: "sig-wrap" }, canvas, hint);
-    const pos = (e) => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) * (W / r.width), (e.clientY - r.top) * (H / r.height)]; };
-    canvas.addEventListener("pointerdown", (e) => { drawing = true; inked = true; wrap.classList.add("inked"); canvas.setPointerCapture(e.pointerId); const [x, y] = pos(e); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 0.1, y + 0.1); ctx.stroke();
-      canvas.dispatchEvent(new Event("input", { bubbles: true })); });   // tells the page's live refresh not to redraw while signing
-    canvas.addEventListener("pointermove", (e) => { if (!drawing) return; const [x, y] = pos(e); ctx.lineTo(x, y); ctx.stroke(); });
-    const stop = () => { drawing = false; };
-    canvas.addEventListener("pointerup", stop); canvas.addEventListener("pointercancel", stop);
-    const status = h("div", { class: "muted", role: "status", ...T("profile_signature_status_text") });
-    const say = (t, cls) => { status.className = cls || "muted"; status.textContent = t; };
-    return h("div", {},
-      saved ? h("div", { class: "sig-saved" }, h("img", { src: saved, alt: "Your saved signature", ...T("profile_signature_img") }), h("span", { class: "muted" }, "Saved signature")) : h("div", { class: "muted", ...T("profile_signature_empty_text") }, "No signature saved yet. Draw it below; it appears next to the samples you QC-verify and in PDF reports."),
-      wrap,
-      h("div", { class: "row", style: "margin-top:8px" },
-        h("button", { class: "btn ghost", type: "button", ...T("profile_signature_clear_btn"), onclick: () => { ctx.clearRect(0, 0, W, H); inked = false; wrap.classList.remove("inked"); say(""); } }, "Clear"),
-        h("button", { class: "btn", type: "button", ...T("profile_signature_save_btn"), onclick: async () => {
-          if (!inked) return say("Draw your signature first.", "bad-text");
-          try { await api.saveSignature(canvas.toDataURL("image/png")); pxCache.at = 0; say("Signature saved.", "ok"); onChange(); } catch (x) { say(x.message, "bad-text"); }
-        } }, "Save signature"),
-        saved ? h("button", { class: "btn ghost", type: "button", ...T("profile_signature_delete_btn"), onclick: async () => { try { await api.deleteSignature(); pxCache.at = 0; onChange(); } catch (x) { say(x.message, "bad-text"); } } }, "Remove") : null),
-      status);
-  }
   const pxCache = { at: 0, data: null };
   async function loadProfileExtras() {
     if (pxCache.data && Date.now() - pxCache.at < 30000) return pxCache.data;
-    const [certs, sig, act, stats] = await Promise.allSettled([api.certifications(), api.signature(), api.activity(8), api.stats()]);
+    const [certs, act, stats] = await Promise.allSettled([api.certifications(), api.activity(8), api.stats()]);
     const ok = (r) => (r.status === "fulfilled" ? r.value : null);
-    pxCache.data = { certs: ok(certs), sig: ok(sig), act: ok(act), stats: ok(stats) }; pxCache.at = Date.now();
+    pxCache.data = { certs: ok(certs), act: ok(act), stats: ok(stats) }; pxCache.at = Date.now();
     return pxCache.data;
   }
   const section = (title, id, ...kids) => h("section", { class: "psec" }, h("h2", T(id), title), ...kids);
@@ -1643,7 +1613,6 @@
             h("div", { class: "muted", style: "font-size:12px" }, [c.kind === "training" ? "Training" : "Certification", c.issuer, c.issued_on ? `issued ${dayOf(c.issued_on)}` : ""].filter(Boolean).join(" · "))),
             h("span", { class: `status ${cls}`, ...T(`profile_cert_${i}_status_text`) }, txt)); }))
           : h("div", { class: "empty-state", ...T("profile_certs_empty_text") }, px.certs ? "No training or certifications recorded yet. An Admin adds them." : "Certificates could not be loaded.")));
-      parts.push(section("Digital signature", "profile_signature_title_text", signaturePad(px.sig && px.sig.has_signature ? px.sig.image : null, () => { pxCache.at = 0; loadProfileExtras().then(render); })));
       const acts = (px.act && px.act.results) || [];
       parts.push(section("Recent activity", "profile_activity_title_text", acts.length ? h("ul", { class: "acts", ...T("profile_activity_list") }, acts.map((a, i) =>
         h("li", { ...T(`profile_activity_${i}_text`) }, h("span", {}, a.text), h("span", { class: "muted" }, new Date(a.at).toLocaleString())))) : h("div", { class: "empty-state", ...T("profile_activity_empty_text") }, px.act ? "No activity yet. What you create, verify or acknowledge shows up here." : "Activity could not be loaded.")));

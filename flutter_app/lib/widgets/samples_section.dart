@@ -246,20 +246,6 @@ class _SamplesSectionState extends State<SamplesSection> {
       ]),
       if (s.qcVerified && s.qcVerifiedBy != null)
         Padding(padding: const EdgeInsets.only(top: 6), child: Text('Verified by ${s.qcVerifiedBy}', style: TextStyle(fontSize: 11, color: fx.textMuted))),
-      if (widget.ctrl.signatures[s.id] != null)
-        Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: tagged(
-            'batch_detail_sample_${i}_signature_image',
-            Container(
-              height: 44,
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8), border: Border.all(color: fx.border)),
-              child: Image.memory(widget.ctrl.signatures[s.id]!, fit: BoxFit.contain, alignment: Alignment.centerLeft, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-            ),
-            label: 'Signature of ${s.qcVerifiedBy ?? 'the verifier'}',
-          ),
-        ),
       if (canVerify && !s.qcVerified || canReject && !s.qcRejected || canChange || canDelete) const SizedBox(height: 8),
       Wrap(spacing: 8, children: [
         if (canVerify && !s.qcVerified)

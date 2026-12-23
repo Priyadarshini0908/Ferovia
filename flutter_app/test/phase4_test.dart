@@ -187,92 +187,30 @@ void main() {
     });
   });
 
-  group('signature', () {
-    Future<void> openPad(WidgetTester t, FakeBackend be) async {
+  group('the digital signature was removed', () {
+    testWidgets('My account has no signature card, pad or buttons, and the other sections are still there', (t) async {
+      final be = FakeBackend();
       await openProfile(t, be);
-      await scrollTo(t, 'profile_signature_edit_btn');
-      await t.tap(byTag('profile_signature_edit_btn'));
-      await t.pumpAndSettle();
-    }
+      for (final tag in ['profile_stats_title', 'profile_certs_title', 'profile_activity_title', 'profile_prefs_title']) {
+        await scrollTo(t, tag);
+        expect(byTag(tag), findsOneWidget, reason: tag);
+      }
+      for (final tag in ['profile_signature_title', 'profile_signature_edit_btn', 'profile_signature_remove_btn', 'profile_signature_image', 'signature_pad']) {
+        expect(byTag(tag), findsNothing, reason: tag);
+      }
+      expect(find.textContaining('signature'), findsNothing);
+      expect(be.signatureRequests, isEmpty);
+      await close(t);
+    });
 
-    testWidgets('Save stays disabled until something is drawn; drawing saves a real PNG and shows it', (t) async {
+    testWidgets('a QC-verified sample still says who verified it, with no signature image and no signature request', (t) async {
       final be = FakeBackend();
-      await openPad(t, be);
-      FilledButton save() => t.widget<FilledButton>(find.descendant(of: byTag('profile_signature_save_btn'), matching: find.byType(FilledButton)));
-      expect(save().onPressed, isNull);
-      await t.drag(byTag('signature_pad'), const Offset(120, 40));
-      await t.pump();
-      expect(save().onPressed, isNotNull);
-      await t.runAsync(() async {
-        await t.tap(byTag('profile_signature_save_btn'));
-        await Future<void>.delayed(const Duration(milliseconds: 800));
-      });
-      await t.pumpAndSettle();
-      expect(be.lastSignatureBody, isNotNull);
-      final image = (jsonDecode(be.lastSignatureBody!) as Map<String, dynamic>)['image'] as String;
-      expect(image, startsWith('data:image/png;base64,'));
-      final bytes = base64Decode(image.split(',').last);
-      expect(bytes.sublist(1, 4), 'PNG'.codeUnits);
-      expect(byTag('profile_signature_image'), findsOneWidget);
-      expect(find.text('Signature saved.'), findsOneWidget);
-      await close(t);
-    });
-
-    testWidgets('Clear empties the pad', (t) async {
-      final be = FakeBackend();
-      await openPad(t, be);
-      await t.drag(byTag('signature_pad'), const Offset(80, 30));
-      await t.pump();
-      await t.tap(byTag('profile_signature_clear_btn'));
-      await t.pump();
-      expect(t.widget<FilledButton>(find.descendant(of: byTag('profile_signature_save_btn'), matching: find.byType(FilledButton))).onPressed, isNull);
-      await close(t);
-    });
-
-    testWidgets('a server refusal is shown and nothing is saved', (t) async {
-      final be = FakeBackend()..signatureStatus = 400;
-      await openPad(t, be);
-      await t.drag(byTag('signature_pad'), const Offset(100, 20));
-      await t.pump();
-      await t.runAsync(() async {
-        await t.tap(byTag('profile_signature_save_btn'));
-        await Future<void>.delayed(const Duration(milliseconds: 800));
-      });
-      await t.pumpAndSettle();
-      expect(byTag('profile_signature_error'), findsOneWidget);
-      expect(be.signature, isNull);
-      await close(t);
-    });
-
-    testWidgets('a saved signature is shown and can be removed', (t) async {
-      final be = FakeBackend()..signature = {'image': 'data:image/png;base64,$tinyPng'};
-      await openProfile(t, be);
-      await scrollTo(t, 'profile_signature_image');
-      expect(byTag('profile_signature_image'), findsOneWidget);
-      await t.tap(byTag('profile_signature_remove_btn'));
-      await t.pumpAndSettle();
-      expect(be.signature, isNull);
-      expect(byTag('profile_signature_empty'), findsOneWidget);
-      await close(t);
-    });
-
-    testWidgets('a QC-verified sample shows the verifier signature in the batch detail', (t) async {
-      final be = FakeBackend();
-      await boot(t, be, perms: lab);
-      await openFirstBatch(t, tab: 'process');
-      await scrollTo(t, 'batch_detail_sample_1_signature_image');
-      expect(byTag('batch_detail_sample_1_signature_image'), findsOneWidget);
-      expect(byTag('batch_detail_sample_0_signature_image'), findsNothing);
-      await close(t);
-    });
-
-    testWidgets('a blank or 1-pixel stored signature shows nothing (no white bar) but the sample still says who verified it', (t) async {
-      final be = FakeBackend()..tinySignature = true;
       await boot(t, be, perms: lab);
       await openFirstBatch(t, tab: 'process');
       await scrollTo(t, 'batch_detail_sample_1_row');
       expect(find.textContaining('Verified by'), findsOneWidget);
       expect(byTag('batch_detail_sample_1_signature_image'), findsNothing);
+      expect(be.signatureRequests, isEmpty);
       await close(t);
     });
   });

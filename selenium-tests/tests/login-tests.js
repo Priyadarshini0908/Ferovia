@@ -447,12 +447,12 @@ describe("Ferovia web: login-tests.js", function () {
         const items = await driver.findElements(By.css('[data-testid^="profile_permission_chip_"][data-testid$="_text"]'));
         assert.strictEqual(items.length, 0, "permission chips are still shown"); assert.strictEqual(await present("profile_permissions_title_text"), false, "the Permissions section is still shown"); return `${badge}, no permission section`;
       });
-      tc(id("ROLE_UI"), "Roles", `${role}: profile header with the employee ID, stats, certificates, signature (with its hint) and activity are shown; there is no Digital ID badge`, "Open the profile", "All profile sections present", async () => {
+      tc(id("ROLE_UI"), "Roles", `${role}: profile header with the employee ID, stats, certificates and activity are shown; there is no signature section and no Digital ID badge`, "Open the profile", "All profile sections present", async () => {
         await signedIn(role, "profile"); await seen("profile_summary_card", 20000);
-        for (const tid of ["profile_header_card", "profile_avatar_text", "profile_employee_id_text", "profile_stats_row", "profile_certs_title_text", "profile_signature_canvas", "profile_activity_title_text"]) await seen(tid, 20000);
+        for (const tid of ["profile_header_card", "profile_avatar_text", "profile_employee_id_text", "profile_stats_row", "profile_certs_title_text", "profile_activity_title_text"]) await seen(tid, 20000);
         assert.strictEqual(await present("profile_id_badge"), false, "the Digital ID badge is still there");
         assert.strictEqual(await present("profile_qr_code"), false, "the ID QR code is still there");
-        await seen("profile_signature_hint_text", 20000);
+        for (const tid of ["profile_signature_title_text", "profile_signature_canvas", "profile_signature_hint_text", "profile_signature_clear_btn", "profile_signature_save_btn", "profile_signature_img"]) assert.strictEqual(await present(tid), false, `${tid}: the removed signature section is still there`);
         assert.strictEqual(await present("profile_capabilities_list"), false, 'the old "What you can do" list is still there');
       });
       tc(id("ROLE_UI"), "Roles", `${role}: the theme toggle switches to light and the choice is remembered after a reload`, "Open the profile, press the theme button, reload", "data-theme=light before and after the reload", async () => {
