@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| Build Number | 88 |
-| Execution Date | 2026-12-23 04:35 UTC |
+| Build Number | 89 |
+| Execution Date | 2026-12-23 05:09 UTC |
 | Git Commit | ebcf8bceacb222b2f11abc602d9450665d012228 |
-| Branch | remove-signature |
+| Branch | main |
 | APK Version | 1.0.0 |
 | Device | sdk_gphone64_x86_64 |
 | Android Version | 14 |
@@ -14,7 +14,7 @@
 | Skipped / Blocked | 3 / 0 |
 | Pass % / Fail % | 99.75% / 0.25% |
 | Critical failures | 0 of 107 (0.0%) |
-| Duration (sum of shards) | 8672.1s |
+| Duration (sum of shards) | 8765.3s |
 | **Gate** | **PASS**  |
 
 ## PASSED TESTS
@@ -424,4 +424,4 @@
 ## Top failing modules
 - File Upload: 1 failed
 
-Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-88/execution-report.html
+Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-89/execution-report.html
