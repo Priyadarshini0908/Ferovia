@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Build Number | 96 |
-| Execution Date | 2026-12-30 03:09 UTC |
+| Build Number | 97 |
+| Execution Date | 2026-12-31 03:15 UTC |
 | Git Commit | ebcf8bceacb222b2f11abc602d9450665d012228 |
 | Branch | main |
 | APK Version | 1.0.0 |
@@ -14,7 +14,7 @@
 | Skipped / Blocked | 3 / 0 |
 | Pass % / Fail % | 99.75% / 0.25% |
 | Critical failures | 0 of 107 (0.0%) |
-| Duration (sum of shards) | 8969.7s |
+| Duration (sum of shards) | 9013.7s |
 | **Gate** | **PASS**  |
 
 ## PASSED TESTS
@@ -424,4 +424,4 @@
 ## Top failing modules
 - File Upload: 1 failed
 
-Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-96/execution-report.html
+Live report: https://Priyadarshini0908.github.io/Ferovia/reports/history/build-97/execution-report.html
